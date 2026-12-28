@@ -7,9 +7,24 @@
  */
 
 export type GetApiOrgOrgIdAnalyzeParams = {
+  /**
+   * 未指定自定义时间范围时统计的天数，默认 60。
+   */
   days?: number
+  /**
+   * 自定义开始日期（Unix 秒时间戳）。
+   */
   from?: number
+  /**
+   * 自定义结束日期（Unix 秒时间戳）。
+   */
   to?: number
+  /**
+   * 可选的分组 ID 筛选。
+   */
   groupId?: number
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
 }

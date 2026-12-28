@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量标记视频观看进度的请求参数。
+ */
 export interface RequestSetWatched {
+  /** 征集表 ID 或短 ID。 */
   id: string
+  /** 目标视频 BV 号列表。 */
   bvids: string[]
+  /** 是否标记为已观看。 */
   watched: boolean
 }

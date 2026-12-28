@@ -7,9 +7,16 @@
  */
 import type { ResponseReservationPointModel } from './responseReservationPointModel'
 
+/**
+ * 单场直播预约增长趋势。
+ */
 export interface ResponseReservationTrendModel {
+  /** 预约 ID。 */
   sid: number
+  /** 预约标题。 */
   title: string
+  /** 预计开播时间戳。 */
   planStart: number
+  /** 预约人数历史采样点列表。 */
   points: ResponseReservationPointModel[]
 }

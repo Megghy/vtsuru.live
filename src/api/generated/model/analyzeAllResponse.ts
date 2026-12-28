@@ -13,12 +13,21 @@ import type { AnalyzeSummary } from './analyzeSummary'
 import type { AnalyzeTopChatter } from './analyzeTopChatter'
 import type { AnalyzeTopSpender } from './analyzeTopSpender'
 
+/**
+ * 主播直播数据分析聚合响应。
+ */
 export interface AnalyzeAllResponse {
   summary: AnalyzeSummary
+  /** 按时间戳索引的图表趋势数据。 */
   chartData: AnalyzeAllResponseChartData
+  /** 直播场次明细列表。 */
   sessions: AnalyzeSessionItem[]
+  /** 分区统计列表。 */
   areaStats: AnalyzeAreaStat[]
+  /** 付费排行榜。 */
   topSpenders: AnalyzeTopSpender[]
+  /** 弹幕排行榜。 */
   topChatters: AnalyzeTopChatter[]
+  /** 非直播时段事件列表。 */
   offlineEvents: AnalyzeOfflineEvent[]
 }

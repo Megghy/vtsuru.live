@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 可编辑下拉字段的单个选项。
+ */
 export interface EditableFieldOption {
+  /** 选项展示文案。 */
   label: string
+  /** 选项提交值。 */
   value: string
 }

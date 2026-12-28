@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重复提交同一视频的处理策略。
+ *
+ * 可选值：0 = MergeRecommendations（合并推荐记录。）；1 = Reject（拒绝重复提交。）
+ */
 export enum DuplicateVideoPolicy {
   MergeRecommendations = 0,
   Reject = 1,

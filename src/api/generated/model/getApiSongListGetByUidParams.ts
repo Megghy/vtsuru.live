@@ -8,7 +8,7 @@
 
 export type GetApiSongListGetByUidParams = {
   /**
-   * 用户B站Id
+   * 目标主播 B 站 UID。
    */
   uId?: number
 }

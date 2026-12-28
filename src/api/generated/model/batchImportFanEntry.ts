@@ -6,28 +6,65 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量导入的单条粉丝档案数据。
+ */
 export interface BatchImportFanEntry {
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
+  /** 粉丝展示昵称。 */
   displayName: string
-  /** @nullable */
+  /**
+   * 主播备注称呼。
+   * @nullable
+   */
   nickname?: string | null
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 关系阶段标签。
+   * @nullable
+   */
   relationStage?: string | null
-  /** @nullable */
+  /**
+   * 是否设为星标。
+   * @nullable
+   */
   isStarred?: boolean | null
-  /** @nullable */
+  /**
+   * 档案标签列表。
+   * @nullable
+   */
   tags?: string[] | null
-  /** @nullable */
+  /**
+   * 偏好与喜好备注。
+   * @nullable
+   */
   likes?: string | null
-  /** @nullable */
+  /**
+   * 忌讳与雷区备注。
+   * @nullable
+   */
   taboos?: string | null
-  /** @nullable */
+  /**
+   * 备注正文。
+   * @nullable
+   */
   note?: string | null
 }

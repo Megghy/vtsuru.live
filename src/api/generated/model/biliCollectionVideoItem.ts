@@ -7,19 +7,36 @@
  */
 import type { BiliVideoPageItem } from './biliVideoPageItem'
 
+/**
+ * 收藏夹、合集或视频解析出的单个视频条目。
+ */
 export interface BiliCollectionVideoItem {
+  /** 视频 BV 号。 */
   bvid: string
+  /** 视频 AV 号。 */
   aid: number
+  /** 视频标题。 */
   title: string
+  /** 封面图 HTTPS 地址。 */
   cover: string
+  /** 作者昵称。 */
   ownerName: string
+  /** 作者 B 站 UID。 */
   ownerMid: number
+  /** 视频时长（秒）。 */
   duration: number
+  /** 播放量。 */
   play: number
+  /** 点赞数。 */
   like: number
+  /** 投币数。 */
   coin: number
+  /** 收藏数。 */
   favorite: number
+  /** 发布时间戳（Unix 秒）。 */
   pubdate: number
+  /** 分 P 列表。 */
   pages: BiliVideoPageItem[]
+  /** 视频标签列表。 */
   tags: string[]
 }

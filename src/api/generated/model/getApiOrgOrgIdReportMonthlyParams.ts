@@ -7,10 +7,28 @@
  */
 
 export type GetApiOrgOrgIdReportMonthlyParams = {
+  /**
+   * 统计年份，默认当前年份。
+   */
   year?: number
+  /**
+   * 统计月份，默认当前月份。
+   */
   month?: number
+  /**
+   * 可选的自定义开始日期（Unix 秒时间戳）。
+   */
   from?: number
+  /**
+   * 可选的自定义结束日期（Unix 秒时间戳）。
+   */
   to?: number
+  /**
+   * 判定有效开播日的单日最低分钟数，范围 10 到 720，默认 120。
+   */
   minEffectiveMinutes?: number
+  /**
+   * 可选的主播分组 ID 筛选。
+   */
   groupId?: number
 }

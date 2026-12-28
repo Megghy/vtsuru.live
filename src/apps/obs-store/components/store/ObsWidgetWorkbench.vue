@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useObsWorkbench } from '../../sync/previewContext'
+import '../shared/obsThemes.css'
 import { useClipboard } from '@vueuse/core'
 import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
@@ -8,6 +9,9 @@ import { toast } from 'vue-sonner'
 import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
 import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel } from '@/apps/obs-store/sync'
+import ObsPreviewBackdropControl from '@/shared/obs/ObsPreviewBackdropControl.vue'
+import ObsPreviewBackdropLayer from '@/shared/obs/ObsPreviewBackdropLayer.vue'
+import ObsQuickPushButton from '@/shared/obs/ObsQuickPushButton.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -67,6 +71,14 @@ const obsAbsoluteUrl = computed(() =>
     params: { channel: props.channelId },
   }),
 )
+
+const parsedRecommendedSize = computed(() => {
+  const match = props.recommendedSize.match(/(\d+)\s*[×xX*]\s*(\d+)/)
+  if (!match) return { width: 800, height: 600, fitCanvas: false }
+  const width = Math.max(16, Number(match[1]))
+  const height = Math.max(16, Number(match[2]))
+  return { width, height, fitCanvas: width >= 1920 && height >= 1080 }
+})
 
 function handleChannelSubmit() {
   const parsed = parseObsSyncChannel(channelDraft.value)
@@ -161,6 +173,15 @@ const workbench = useObsWorkbench()
               重试
             </Button>
 
+            <ObsQuickPushButton
+              v-if="!workbench"
+              :url="obsAbsoluteUrl"
+              :default-source-name="`VTsuru - ${title}`"
+              :width="parsedRecommendedSize.width"
+              :height="parsedRecommendedSize.height"
+              :fit-canvas="parsedRecommendedSize.fitCanvas"
+            />
+
             <Button
               v-if="!workbench"
               variant="outline"
@@ -198,6 +219,7 @@ const workbench = useObsWorkbench()
               <span class="text-xs font-semibold text-foreground">OBS 实时监视器</span>
               <div class="flex flex-wrap items-center gap-2">
                 <slot name="stage-actions" />
+                <ObsPreviewBackdropControl />
                 <ToggleGroup
                   type="single"
                   :model-value="previewBg"
@@ -216,7 +238,10 @@ const workbench = useObsWorkbench()
               :class="[`obs-stage-${previewBg}`, previewClass]"
               :style="{ minHeight: `${stageMinHeight}px` }"
             >
-              <slot name="preview" />
+              <ObsPreviewBackdropLayer />
+              <div class="relative z-10 w-full flex-center">
+                <slot name="preview" />
+              </div>
             </div>
 
             <div v-if="!workbench" class="mt-2 flex-between gap-2 text-[11px] text-muted-foreground">

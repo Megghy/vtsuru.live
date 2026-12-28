@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问切换过渡动画类型。
+ *
+ * 可选值：0 = Fade（淡入淡出。）；1 = Slide（滑动切换。）；2 = Scale（缩放切换。）；3 = None（无动画。）
+ */
 export enum QuestionDisplayTransition {
   Fade = 0,
   Slide = 1,

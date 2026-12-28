@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 讨论区话题排序方式。
+ *
+ * 可选值：0 = Time（按时间排序。）；1 = Comment（按评论数排序。）；2 = Like（按点赞数排序。）
+ */
 export enum ForumTopicSortTypes {
   Time = 0,
   Comment = 1,

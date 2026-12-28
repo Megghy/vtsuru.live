@@ -52,6 +52,9 @@ export const getPostApiAccountBiliAuthCompleteUrl = () => {
   return `/api/account/bili-auth/complete`
 }
 
+/**
+ * @summary 使用绑定证明完成 B 站账号关联、注册或密码重置并签发登录令牌。
+ */
 export const postApiAccountBiliAuthComplete = async (
   completeAccountBiliAuthRequest?: CompleteAccountBiliAuthRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -82,6 +85,9 @@ export const getPostApiAccountBiliAuthExchangeUrl = () => {
   return `/api/account/bili-auth/exchange`
 }
 
+/**
+ * @summary 使用已完成的 B 站认证凭据直接兑换登录态或关联当前账号。
+ */
 export const postApiAccountBiliAuthExchange = async (
   exchangeAccountBiliAuthRequest?: ExchangeAccountBiliAuthRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -112,6 +118,9 @@ export const getPostApiAccountBiliAuthPrepareUrl = () => {
   return `/api/account/bili-auth/prepare`
 }
 
+/**
+ * @summary 校验已完成的 B 站认证凭据并签发一次性账号绑定证明。
+ */
 export const postApiAccountBiliAuthPrepare = async (
   prepareAccountBiliAuthRequest?: PrepareAccountBiliAuthRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -152,6 +161,12 @@ export const getPostApiAccountBindBiliUrl = (params?: PostApiAccountBindBiliPara
   return stringifiedParams.length > 0 ? `/api/account/bind-bili?${stringifiedParams}` : `/api/account/bind-bili`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 通过 B 站开放平台身份码绑定主播账号。
+ */
 export const postApiAccountBindBili = async (
   params?: PostApiAccountBindBiliParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -178,6 +193,10 @@ export const getPostApiAccountBlackListAddBiliUrl = (params?: PostApiAccountBlac
     : `/api/account/black-list/add-bili`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定 B 站观众加入黑名单。
+ */
 export const postApiAccountBlackListAddBili = async (
   params?: PostApiAccountBlackListAddBiliParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -204,6 +223,10 @@ export const getPostApiAccountBlackListAddUrl = (params?: PostApiAccountBlackLis
     : `/api/account/black-list/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定站内用户加入黑名单。
+ */
 export const postApiAccountBlackListAdd = async (
   params?: PostApiAccountBlackListAddParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -230,6 +253,10 @@ export const getPostApiAccountBlackListDeleteBiliUrl = (params?: PostApiAccountB
     : `/api/account/black-list/delete-bili`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定 B 站观众移出黑名单。
+ */
 export const postApiAccountBlackListDeleteBili = async (
   params?: PostApiAccountBlackListDeleteBiliParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -256,6 +283,10 @@ export const getPostApiAccountBlackListDeleteUrl = (params?: PostApiAccountBlack
     : `/api/account/black-list/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定站内用户移出黑名单。
+ */
 export const postApiAccountBlackListDelete = async (
   params?: PostApiAccountBlackListDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -280,6 +311,12 @@ export const getPostApiAccountChangeBiliUrl = (params?: PostApiAccountChangeBili
   return stringifiedParams.length > 0 ? `/api/account/change-bili?${stringifiedParams}` : `/api/account/change-bili`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 更新当前已绑定主播账号的 B 站身份码。
+ */
 export const postApiAccountChangeBili = async (
   params?: PostApiAccountChangeBiliParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -304,6 +341,10 @@ export const getPostApiAccountChangeNameUrl = (params?: PostApiAccountChangeName
   return stringifiedParams.length > 0 ? `/api/account/change-name?${stringifiedParams}` : `/api/account/change-name`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 修改当前账号的用户名。
+ */
 export const postApiAccountChangeName = async (
   params?: PostApiAccountChangeNameParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -318,6 +359,10 @@ export const getPostApiAccountChangePasswordUrl = () => {
   return `/api/account/change-password`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 修改或首次设置当前账号的登录密码并刷新令牌。
+ */
 export const postApiAccountChangePassword = async (
   changePasswordRequest?: ChangePasswordRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -348,6 +393,9 @@ export const getPostApiAccountDemoLoginUrl = () => {
   return `/api/account/demo-login`
 }
 
+/**
+ * @summary 免注册登录只读演示账号。
+ */
 export const postApiAccountDemoLogin = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfTempResponseAloginModel> => {
@@ -361,6 +409,9 @@ export const getPostApiAccountLoginUrl = () => {
   return `/api/account/login`
 }
 
+/**
+ * @summary 使用用户名或邮箱及密码登录。
+ */
 export const postApiAccountLogin = async (
   loginModel?: LoginModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -391,6 +442,10 @@ export const getPostApiAccountPageAliasUrl = () => {
   return `/api/account/page-alias`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 设置或清除当前账号的公开展示页别名。
+ */
 export const postApiAccountPageAlias = async (
   updatePageAliasRequest?: UpdatePageAliasRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -421,6 +476,10 @@ export const getPostApiAccountRefreshTokenUrl = () => {
   return `/api/account/refresh-token`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 刷新并签发新的短期登录令牌。
+ */
 export const postApiAccountRefreshToken = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {
@@ -434,6 +493,10 @@ export const getPostApiAccountRegisterUrl = () => {
   return `/api/account/register`
 }
 
+/**
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 注册新账号并返回登录令牌。
+ */
 export const postApiAccountRegister = async (
   registerModel?: RegisterModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -464,6 +527,10 @@ export const getPostApiAccountResetBiliAuthUrl = () => {
   return `/api/account/reset-bili-auth`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 解绑当前账号关联的 B 站用户认证并吊销其会话。
+ */
 export const postApiAccountResetBiliAuth = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -477,6 +544,10 @@ export const getPostApiAccountResetBiliUrl = () => {
   return `/api/account/reset-bili`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 解绑 B 站主播身份并清理关联的粉丝、舰长与快照数据。
+ */
 export const postApiAccountResetBili = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -500,6 +571,10 @@ export const getPostApiAccountResetEmailUrl = (params?: PostApiAccountResetEmail
   return stringifiedParams.length > 0 ? `/api/account/reset-email?${stringifiedParams}` : `/api/account/reset-email`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 校验验证码并将账号邮箱改绑为新地址。
+ */
 export const postApiAccountResetEmail = async (
   params?: PostApiAccountResetEmailParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -526,6 +601,10 @@ export const getPostApiAccountResetEmailCodeUrl = (params?: PostApiAccountResetE
     : `/api/account/reset-email/code`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 向新邮箱发送改绑验证码。
+ */
 export const postApiAccountResetEmailCode = async (
   params?: PostApiAccountResetEmailCodeParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -552,6 +631,10 @@ export const getPostApiAccountResetPasswordUrl = (params?: PostApiAccountResetPa
     : `/api/account/reset-password`
 }
 
+/**
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 向指定邮箱发送密码重置邮件。
+ */
 export const postApiAccountResetPassword = async (
   params?: PostApiAccountResetPasswordParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -566,6 +649,10 @@ export const getPostApiAccountResetTokenUrl = () => {
   return `/api/account/reset-token`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 重置账号的长期访问令牌。
+ */
 export const postApiAccountResetToken = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {
@@ -579,6 +666,9 @@ export const getGetApiAccountSelfUrl = () => {
   return `/api/account/self`
 }
 
+/**
+ * @summary 获取当前登录账号的详细信息。
+ */
 export const getApiAccountSelf = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseAccountInfo> => {
@@ -592,6 +682,9 @@ export const getPostApiAccountSelfUrl = () => {
   return `/api/account/self`
 }
 
+/**
+ * @summary 获取当前登录账号的详细信息。
+ */
 export const postApiAccountSelf = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseAccountInfo> => {
@@ -605,6 +698,9 @@ export const getPostApiAccountSendVerifyEmailUrl = () => {
   return `/api/account/send-verify-email`
 }
 
+/**
+ * @summary 向当前账号绑定邮箱发送验证邮件。
+ */
 export const postApiAccountSendVerifyEmail = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -618,6 +714,10 @@ export const getPostApiAccountSettingsFanProfileUrl = () => {
   return `/api/account/settings/fan-profile`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新粉丝档案与名片相关设置。
+ */
 export const postApiAccountSettingsFanProfile = async (
   settingFanProfile?: SettingFanProfile,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -648,6 +748,10 @@ export const getPostApiAccountSettingsIndexUrl = () => {
   return `/api/account/settings/index`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新个人主页设置（不直接修改视频列表）。
+ */
 export const postApiAccountSettingsIndex = async (
   settingIndex?: SettingIndex,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -678,6 +782,10 @@ export const getPostApiAccountSettingsMusicRequestUrl = () => {
   return `/api/account/settings/music-request`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新音乐点播功能设置。
+ */
 export const postApiAccountSettingsMusicRequest = async (
   settingMusicRequest?: SettingMusicRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -708,6 +816,10 @@ export const getPostApiAccountSettingsPointUrl = () => {
   return `/api/account/settings/point`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新积分与签到设置。
+ */
 export const postApiAccountSettingsPoint = async (
   settingPoint?: SettingPoint,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -738,6 +850,10 @@ export const getPostApiAccountSettingsPublicStatsUrl = () => {
   return `/api/account/settings/public-stats`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新公开统计展示设置。
+ */
 export const postApiAccountSettingsPublicStats = async (
   settingPublicStats?: SettingPublicStats,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -768,6 +884,10 @@ export const getPostApiAccountSettingsQuestionBoxUrl = () => {
   return `/api/account/settings/question-box`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新提问箱设置（保留运行期黑名单状态）。
+ */
 export const postApiAccountSettingsQuestionBox = async (
   settingQuestionBox?: SettingQuestionBox,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -798,6 +918,10 @@ export const getPostApiAccountSettingsQuestionDisplayUrl = () => {
   return `/api/account/settings/question-display`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新提问箱展示样式设置。
+ */
 export const postApiAccountSettingsQuestionDisplay = async (
   settingQuestionDisplay?: SettingQuestionDisplay,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -828,6 +952,10 @@ export const getPostApiAccountSettingsQueueUrl = () => {
   return `/api/account/settings/queue`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新排队功能设置。
+ */
 export const postApiAccountSettingsQueue = async (
   settingQueue?: SettingQueue,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -858,6 +986,10 @@ export const getPostApiAccountSettingsSendEmailUrl = () => {
   return `/api/account/settings/send-email`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新邮件通知发送设置。
+ */
 export const postApiAccountSettingsSendEmail = async (
   settingSendEmail?: SettingSendEmail,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -888,6 +1020,10 @@ export const getPostApiAccountSettingsSongRequestUrl = () => {
   return `/api/account/settings/song-request`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新点歌功能设置。
+ */
 export const postApiAccountSettingsSongRequest = async (
   settingSongRequest?: SettingSongRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -918,6 +1054,10 @@ export const getPostApiAccountSettingsTemplatesUrl = () => {
   return `/api/account/settings/templates`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新歌单或日程展示模板设置。
+ */
 export const postApiAccountSettingsTemplates = async (
   updateTemplateSettingsRequest?: UpdateTemplateSettingsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -960,6 +1100,10 @@ export const getPostApiAccountUpdateConsumptionSettingUrl = (params?: PostApiAcc
     : `/api/account/update-consumption-setting`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 更新单项积分扣费配置。
+ */
 export const postApiAccountUpdateConsumptionSetting = async (
   postApiAccountUpdateConsumptionSettingBody?: unknown,
   params?: PostApiAccountUpdateConsumptionSettingParams,
@@ -991,6 +1135,10 @@ export const getPostApiAccountUpdateEnableFunctionsUrl = () => {
   return `/api/account/update-enable-functions`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新当前账号启用的功能列表。
+ */
 export const postApiAccountUpdateEnableFunctions = async (
   functionTypes?: FunctionTypes[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1031,6 +1179,9 @@ export const getGetApiAccountVerifyUrl = (params?: GetApiAccountVerifyParams) =>
   return stringifiedParams.length > 0 ? `/api/account/verify?${stringifiedParams}` : `/api/account/verify`
 }
 
+/**
+ * @summary 使用邮件链接中的令牌完成邮箱验证。
+ */
 export const getApiAccountVerify = async (
   params?: GetApiAccountVerifyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1057,6 +1208,9 @@ export const getPostApiAccountVerifyResetPasswordUrl = (params?: PostApiAccountV
     : `/api/account/verify/reset-password`
 }
 
+/**
+ * @summary 凭重置邮件令牌重置账号密码。
+ */
 export const postApiAccountVerifyResetPassword = async (
   params?: PostApiAccountVerifyResetPasswordParams,
   options?: Parameters<typeof vtsuruMutator>[1],

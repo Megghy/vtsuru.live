@@ -8,11 +8,32 @@
 import type { PointOrderStatus } from './pointOrderStatus'
 
 export type GetApiOrgOrgIdPointsOrdersParams = {
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
+  /**
+   * 可选的下单观众 B 站 UID 筛选。
+   */
   customerId?: number
+  /**
+   * 可选的订单状态筛选。
+   */
   status?: PointOrderStatus
+  /**
+   * 可选的下单起始时间（Unix 秒时间戳）。
+   */
   from?: number
+  /**
+   * 可选的下单截止时间（Unix 秒时间戳）。
+   */
   to?: number
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页条数，范围 1 到 500，默认 200。
+   */
   pageSize?: number
 }

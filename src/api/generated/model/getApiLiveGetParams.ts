@@ -7,13 +7,16 @@
  */
 
 export type GetApiLiveGetParams = {
+  /**
+   * 直播场次 ID。
+   */
   id?: string
   /**
-   * 是否将表情包转换为表情链接
+   * 是否将表情包转换为表情链接。
    */
   useEmoji?: boolean
   /**
-   * 是否包含弹幕
+   * 是否返回弹幕与互动事件列表。
    */
   includeDanmakus?: boolean
 }

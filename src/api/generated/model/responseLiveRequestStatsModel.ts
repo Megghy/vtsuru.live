@@ -7,13 +7,24 @@
  */
 import type { RequestRankItem } from './requestRankItem'
 
+/**
+ * 直播点播汇总统计信息。
+ */
 export interface ResponseLiveRequestStatsModel {
+  /** 历史点播总数。 */
   totalCount: number
+  /** 当前队列待唱或演唱中数量。 */
   waitingCount: number
+  /** 今日新增点播数。 */
   todayRequestCount: number
+  /** 今日已完成点播数。 */
   todayFinishedCount: number
+  /** 累计 SC 金额。 */
   totalScPrice: number
+  /** 累计有效消耗积分（不含已退还）。 */
   totalPointCost: number
+  /** 热门点播曲目排行（最多 10 项）。 */
   topSongs: RequestRankItem[]
+  /** 活跃点播观众排行（最多 10 项）。 */
   topRequesters: RequestRankItem[]
 }

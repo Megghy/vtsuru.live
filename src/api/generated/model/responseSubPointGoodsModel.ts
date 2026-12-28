@@ -13,32 +13,63 @@ import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
 import type { VirtualKeyUsageRecord } from './virtualKeyUsageRecord'
 
+/**
+ * 积分商品子选项（款式）响应模型
+ */
 export interface ResponseSubPointGoodsModel {
+  /** 子选项 ID */
   id: number
+  /** 子选项名称 */
   name: string
-  /** @nullable */
+  /**
+   * 子选项描述
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 子选项剩余库存，为空表示不限量
+   * @nullable
+   */
   count?: number | null
+  /** 当前生效价格（积分，含父商品折扣） */
   price: number
+  /** 子选项原价（积分） */
   originalPrice: number
+  /** 子选项标签列表 */
   tags: string[]
   type: GoodsTypes
-  /** @nullable */
+  /**
+   * 站外信息收集链接
+   * @nullable
+   */
   collectUrl?: string | null
+  /** 是否内嵌展示信息收集链接 */
   embedCollectUrl: boolean
+  /** 是否允许重复兑换 */
   isAllowRebuy: boolean
+  /** 单人最大兑换次数 */
   maxBuyCount: number
+  /** 当前观众是否满足大航海免费兑换条件 */
   canFreeBuy: boolean
   allowGuardLevel: GuardLevel
   setting: TempRequestGoodsSetting
   cover?: APIFileModel
+  /** 子选项试听/试看预览列表 */
   previews: ResponseGoodsPreviewModel[]
-  /** @nullable */
+  /**
+   * 虚拟商品交付内容（仅管理端返回）
+   * @nullable
+   */
   content?: string | null
-  /** @nullable */
+  /**
+   * 虚拟商品待发放卡密列表（仅管理端返回）
+   * @nullable
+   */
   virtualKeys?: string[] | null
-  /** @nullable */
+  /**
+   * 已发放的虚拟卡密消耗记录（仅管理端返回）
+   * @nullable
+   */
   consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
   keySelectionMode?: VirtualKeySelectionMode
 }

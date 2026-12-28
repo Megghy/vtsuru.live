@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织大航海成员汇总数据。
+ */
 export interface OrgGuardsSummary {
+  /** 在位大航海总人数。 */
   totalGuards: number
+  /** 总督人数。 */
   governorCount: number
+  /** 提督人数。 */
   admiralCount: number
+  /** 舰长人数。 */
   captainCount: number
+  /** 本月大航海总收益。 */
   monthGuardIncome: number
 }

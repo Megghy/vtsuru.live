@@ -7,7 +7,16 @@
  */
 
 export type PostApiLiveRequestAddFromWebParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   target?: number
+  /**
+   * 歌单曲目 Key。
+   */
   song?: string
+  /**
+   * 是否同时使用积分插队。
+   */
   usePriority?: boolean
 }

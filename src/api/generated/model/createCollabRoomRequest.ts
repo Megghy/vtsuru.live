@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建 PNGTuber 联动房间的请求参数。
+ */
 export interface CreateCollabRoomRequest {
-  /** @nullable */
+  /**
+   * 可选的自定义房间码。
+   * @nullable
+   */
   code?: string | null
-  /** @nullable */
+  /**
+   * 可选的房间口令。
+   * @nullable
+   */
   passcode?: string | null
 }

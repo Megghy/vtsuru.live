@@ -6,12 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建 OBS 场景项目的请求参数。
+ */
 export interface RequestCreateSceneProject {
   /**
+   * 项目名称，最长 100 个字符；留空时自动生成默认名称。
    * @maxLength 100
    * @nullable
    */
   name?: string | null
-  /** @nullable */
+  /**
+   * 初始场景草稿 JSON；留空时使用默认单场景模板。
+   * @nullable
+   */
   draftJson?: string | null
 }

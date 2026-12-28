@@ -13,29 +13,54 @@ import type { GuardLevel } from './guardLevel'
 import type { GuardLevelMatchMode } from './guardLevelMatchMode'
 import type { GuardQuantityMode } from './guardQuantityMode'
 
+/**
+ * 自动发放规则响应模型
+ */
 export interface GrantRuleResponseModel {
+  /** 规则 ID */
   id: number
+  /** 规则名称 */
   name: string
+  /** 是否启用 */
   enabled: boolean
   triggerType: GrantTriggerType
   guardLevel: GuardLevel
   guardMatchMode: GuardLevelMatchMode
+  /** 关联商品 ID */
   goodsId: number
-  /** @nullable */
+  /**
+   * 关联款式 ID
+   * @nullable
+   */
   subItemId?: number | null
+  /** 关联商品名称 */
   goodsName: string
-  /** @nullable */
+  /**
+   * 关联款式名称
+   * @nullable
+   */
   subItemName?: string | null
   goodsType: GoodsTypes
   goodsStatus: GoodsStatus
-  /** @nullable */
+  /**
+   * 关联商品或款式的剩余库存，为空表示不限量
+   * @nullable
+   */
   remainingStock?: number | null
   quantityMode: GuardQuantityMode
+  /** 单次发放份数 */
   quantity: number
   limitMode: GrantLimitMode
-  /** @nullable */
+  /**
+   * 领取有效天数
+   * @nullable
+   */
   expireDays?: number | null
-  /** @nullable */
+  /**
+   * 备注说明
+   * @nullable
+   */
   remark?: string | null
+  /** 规则创建 Unix 时间戳（毫秒） */
   createAt: number
 }

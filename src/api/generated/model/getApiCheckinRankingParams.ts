@@ -7,7 +7,16 @@
  */
 
 export type GetApiCheckinRankingParams = {
+  /**
+   * 目标主播站内 ID。
+   */
   vId?: number
+  /**
+   * 返回名次上限（1–100）。
+   */
   count?: number
+  /**
+   * 可选起始时间筛选。
+   */
   startTime?: string
 }

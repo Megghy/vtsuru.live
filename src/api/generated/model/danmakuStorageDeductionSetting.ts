@@ -7,10 +7,17 @@
  */
 import type { StorageTypes } from './storageTypes'
 
+/**
+ * 弹幕存储扣费设置。
+ */
 export interface DanmakuStorageDeductionSetting {
   storageType?: StorageTypes
+  /** 是否无限制存储。 */
   isUnlimited?: boolean
+  /** 按时间限制时的保留天数。 */
   limitDays?: number
+  /** 按场次限制时的保留场次数。 */
   limitCount?: number
+  /** 是否启用弹幕存储扣费。 */
   isEnabled: boolean
 }

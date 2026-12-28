@@ -8,15 +8,29 @@
 import type { ResponsePointGuardDuplicateEntryModel } from './responsePointGuardDuplicateEntryModel'
 import type { ResponsePointGuardDuplicateLevelCounts } from './responsePointGuardDuplicateLevelCounts'
 
+/**
+ * 重复上舰事件分组模型
+ */
 export interface ResponsePointGuardDuplicateGroupModel {
+  /** 数据来源类型 */
   sourceType: string
-  /** @nullable */
+  /**
+   * 关联直播场次 ID
+   * @nullable
+   */
   liveId?: string | null
-  /** @nullable */
+  /**
+   * 关联直播标题
+   * @nullable
+   */
   liveTitle?: string | null
+  /** 分组内基准记录 Unix 时间戳（毫秒） */
   anchorAt: number
+  /** 分组内最晚记录 Unix 时间戳（毫秒） */
   lastAt: number
+  /** 分组内重复条数 */
   duplicateCount: number
   levelCounts: ResponsePointGuardDuplicateLevelCounts
+  /** 分组内全部上舰事件条目 */
   entries: ResponsePointGuardDuplicateEntryModel[]
 }

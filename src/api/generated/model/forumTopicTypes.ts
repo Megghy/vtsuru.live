@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 论坛帖子类型。
+ *
+ * 可选值：0 = Default（普通主题帖。）；1 = Vote（投票帖。）
+ */
 export enum ForumTopicTypes {
   Default = 0,
   Vote = 1,

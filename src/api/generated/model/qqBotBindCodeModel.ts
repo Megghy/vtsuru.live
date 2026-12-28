@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 群绑定码生成结果。
+ */
 export interface QqBotBindCodeModel {
+  /** 一次性群绑定码。 */
   code: string
+  /** 绑定码过期时间。 */
   expiresAt: string
+  /** 给用户的群内绑定操作说明。 */
   instruction: string
 }

@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工单分类类型。
+ *
+ * 可选值：0 = Bug（缺陷反馈。）；1 = Feature（功能建议。）；2 = Account（账号问题。）；3 = Other（其他问题。）
+ */
 export enum SupportTicketType {
   Bug = 0,
   Feature = 1,

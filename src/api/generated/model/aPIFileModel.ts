@@ -6,17 +6,30 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 已上传文件的返回模型。
+ */
 export interface APIFileModel {
+  /** 文件记录 ID。 */
   id: number
-  /** @nullable */
+  /**
+   * 文件访问地址。
+   * @nullable
+   */
   path?: string | null
   /**
+   * 原始文件名。
    * @maxLength 100
    * @nullable
    */
   name?: string | null
-  /** @nullable */
+  /**
+   * 文件哈希值（按场景可能为空）。
+   * @nullable
+   */
   hash?: string | null
+  /** 文件大小（字节）。 */
   size: number
+  /** 所属存储区名称。 */
   store: string
 }

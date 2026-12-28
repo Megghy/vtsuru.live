@@ -7,6 +7,12 @@
  */
 
 export type PostApiQueueCancelFromWebParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   target?: number
+  /**
+   * 待撤回的排队记录 ID。
+   */
   id?: number
 }

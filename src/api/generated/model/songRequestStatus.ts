@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 点歌队列状态。
+ *
+ * 可选值：0 = Waiting（等待演唱。）；1 = Singing（正在演唱。）；2 = Finish（已演唱完成。）；3 = Cancel（已取消。）
+ */
 export enum SongRequestStatus {
   Waiting = 0,
   Singing = 1,

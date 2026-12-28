@@ -6,15 +6,33 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 歌曲歌词解析结果。
+ */
 export interface MusicLyricResult {
-  /** @nullable */
+  /**
+   * 主 LRC 歌词文本。
+   * @nullable
+   */
   lrc?: string | null
-  /** @nullable */
+  /**
+   * 翻译歌词文本。
+   * @nullable
+   */
   tlyric?: string | null
-  /** @nullable */
+  /**
+   * 音译或罗马音歌词文本。
+   * @nullable
+   */
   romalrc?: string | null
-  /** @nullable */
+  /**
+   * 逐字歌词文本。
+   * @nullable
+   */
   yrc?: string | null
-  /** @nullable */
+  /**
+   * 歌词来源标识。
+   * @nullable
+   */
   source?: string | null
 }

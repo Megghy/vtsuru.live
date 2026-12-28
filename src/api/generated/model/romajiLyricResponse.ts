@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 日语歌词罗马音转换结果。
+ */
 export interface RomajiLyricResponse {
-  /** @nullable */
+  /**
+   * 生成的罗马音 LRC 文本，无法生成时为空。
+   * @nullable
+   */
   romalrc?: string | null
 }

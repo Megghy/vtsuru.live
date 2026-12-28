@@ -7,11 +7,19 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 直播场次内的单条事件摘要。
+ */
 export interface OrgLiveEventItem {
+  /** 事件发生时间（Unix 秒时间戳）。 */
   time: number
+  /** 触发事件的用户名。 */
   name: string
+  /** 弹幕或事件文本内容。 */
   message: string
   type: EventDataTypes
+  /** 数量。 */
   num: number
+  /** 金额；无收益查看权限时置为 0。 */
   price: number
 }

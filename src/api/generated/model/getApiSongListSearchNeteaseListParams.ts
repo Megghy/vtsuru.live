@@ -8,10 +8,11 @@
 
 export type GetApiSongListSearchNeteaseListParams = {
   /**
-   * 搜索关键词
+   * 搜索关键词。
    */
   keyword?: string
   /**
+   * 返回候选数量上限（1 至 20）。
    * @minimum 1
    * @maximum 20
    */

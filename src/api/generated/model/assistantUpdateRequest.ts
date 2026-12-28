@@ -11,5 +11,6 @@ import type { ProposalEditItem } from './proposalEditItem'
  * 编辑提案请求: 按预览下标提交各可编辑字段的新值。服务端保留权威字段 (日期/周/目标 ID 等)。
  */
 export interface AssistantUpdateRequest {
+  /** 需要修改的预览项字段集合。 */
   items: ProposalEditItem[]
 }

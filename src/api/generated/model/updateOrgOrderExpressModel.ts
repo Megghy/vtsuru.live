@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新单个代管订单快递信息的请求参数。
+ */
 export interface UpdateOrgOrderExpressModel {
+  /** 订单 ID。 */
   orderId: number
+  /** 快递单号，最长 100 个字符。 */
   trackingNumber: string
-  /** @nullable */
+  /**
+   * 快递公司名称，最长 20 个字符。
+   * @nullable
+   */
   expressCompany?: string | null
 }

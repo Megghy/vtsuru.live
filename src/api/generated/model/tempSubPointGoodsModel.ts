@@ -11,51 +11,86 @@ import type { RequestGoodsPreviewModel } from './requestGoodsPreviewModel'
 import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
 
+/**
+ * 积分商品子选项（款式）请求模型
+ */
 export interface TempSubPointGoodsModel {
-  /** @nullable */
+  /**
+   * 子选项 ID，新增时为空
+   * @nullable
+   */
   id?: number | null
   /**
+   * 子选项名称，最多 200 个字符
    * @minLength 0
    * @maxLength 200
    */
   name: string
+  /** 子选项积分价格 */
   price: number
-  /** @nullable */
+  /**
+   * 子选项库存，为空表示不限量
+   * @nullable
+   */
   stock?: number | null
   /**
+   * 子选项描述，最多 500 个字符
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   description?: string | null
   type?: GoodsTypes
-  /** @nullable */
+  /**
+   * 子选项标签列表
+   * @nullable
+   */
   tags?: string[] | null
   cover?: APIFileModel
   /**
+   * 信息收集链接，null 表示继承父商品，空字符串表示显式本站收集，其他表示站外链接
    * @minLength 0
    * @maxLength 300
    * @nullable
    */
   collectUrl?: string | null
-  /** @nullable */
+  /**
+   * 是否内嵌展示信息收集链接，null 表示继承父商品
+   * @nullable
+   */
   embedCollectUrl?: boolean | null
-  /** @nullable */
+  /**
+   * 是否允许重复兑换，null 表示继承父商品
+   * @nullable
+   */
   isAllowRebuy?: boolean | null
-  /** @nullable */
+  /**
+   * 最大兑换次数，null 表示继承父商品
+   * @nullable
+   */
   maxBuyCount?: number | null
   /**
+   * 虚拟商品交付内容，null 表示继承父商品
    * @minLength 0
    * @maxLength 10000
    * @nullable
    */
   content?: string | null
-  /** @nullable */
+  /**
+   * 虚拟商品卡密列表，null 表示继承父商品
+   * @nullable
+   */
   virtualKeys?: string[] | null
   keySelectionMode?: VirtualKeySelectionMode
   setting?: TempRequestGoodsSetting
-  /** @nullable */
+  /**
+   * 默认选中数量
+   * @nullable
+   */
   defaultQuantity?: number | null
-  /** @nullable */
+  /**
+   * 子选项试听/试看预览列表
+   * @nullable
+   */
   previews?: RequestGoodsPreviewModel[] | null
 }

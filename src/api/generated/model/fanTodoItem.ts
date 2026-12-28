@@ -6,15 +6,31 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝约定与待办条目。
+ */
 export interface FanTodoItem {
+  /** 待办条目 ID。 */
   id: string
+  /** 待办内容。 */
   content: string
-  /** @nullable */
+  /**
+   * 截止日期。
+   * @nullable
+   */
   dueDate?: string | null
+  /** 是否已完成。 */
   done: boolean
-  /** @nullable */
+  /**
+   * 完成时间。
+   * @nullable
+   */
   doneAt?: string | null
-  /** @nullable */
+  /**
+   * 来源直播场次 ID。
+   * @nullable
+   */
   sourceLiveId?: string | null
+  /** 创建时间。 */
   createdAt: string
 }

@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 服务订单时间线记录类型。
+ *
+ * 可选值：0 = Message（留言消息。）；1 = Status（状态变更。）；2 = Appointment（预约时间变更。）；3 = Delivery（交付内容。）；4 = Refund（退款记录。）
+ */
 export enum ServiceTimelineType {
   Message = 0,
   Status = 1,

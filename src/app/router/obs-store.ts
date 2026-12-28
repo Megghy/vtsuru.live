@@ -430,5 +430,62 @@ export default {
         title: '加入连麦语音房间',
       },
     },
+    {
+      path: 'gift-receipt-manage',
+      name: 'obs-store-gift-receipt-manage',
+      component: async () => import('@/apps/obs-store/components/gift-receipt/GiftReceiptViewer.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: '心意小票机控制台',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'gift-receipt',
+      name: 'obs-store-gift-receipt-display',
+      component: async () => import('@/apps/obs-store/components/gift-receipt/GiftReceiptDisplay.vue'),
+      meta: {
+        title: '心意小票机',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'gift-typewriter-manage',
+      name: 'obs-store-gift-typewriter-manage',
+      component: async () => import('@/apps/obs-store/components/gift-typewriter/GiftTypewriterViewer.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: '礼物打字机控制台',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'gift-typewriter',
+      name: 'obs-store-gift-typewriter-display',
+      component: async () => import('@/apps/obs-store/components/gift-typewriter/GiftTypewriterDisplay.vue'),
+      meta: {
+        title: '礼物打字机',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'fireworks-manage',
+      name: 'obs-store-fireworks-manage',
+      component: async () => import('@/apps/obs-store/components/fireworks/FireworksViewer.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: '礼物与节点烟花控制台',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'fireworks',
+      name: 'obs-store-fireworks-display',
+      component: async () => import('@/apps/obs-store/components/fireworks/FireworksDisplay.vue'),
+      meta: {
+        title: '礼物与节点烟花',
+        forceReload: true,
+      },
+    },
   ],
 }

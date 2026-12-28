@@ -6,15 +6,29 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站视频解析结果。
+ */
 export interface ResponseBiliVideoResolve {
+  /** 视频 BV 号。 */
   bvid: string
+  /** 视频标题。 */
   title: string
+  /** 视频封面 URL。 */
   cover: string
+  /** 投稿 UP 主昵称。 */
   ownerName: string
+  /** 投稿 UP 主 UID。 */
   ownerUid: number
+  /** 视频时长（秒）。 */
   duration: number
+  /** 解析得到的分 P 序号（从 1 开始）。 */
   page: number
+  /** 视频总分 P 数。 */
   pageCount: number
-  /** @nullable */
+  /**
+   * 链接中携带的起始播放时间（秒）。
+   * @nullable
+   */
   startTime?: number | null
 }

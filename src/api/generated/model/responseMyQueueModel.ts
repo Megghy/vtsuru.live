@@ -9,26 +9,53 @@ import type { QueueFrom } from './queueFrom'
 import type { QueueStatus } from './queueStatus'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 当前观众的个人排队历史记录响应模型。
+ */
 export interface ResponseMyQueueModel {
+  /** 排队记录 ID。 */
   id: number
+  /** 目标主播用户 ID。 */
   target: number
   owner: ResponseUserBasicInfo
   status: QueueStatus
   from: QueueFrom
-  /** @nullable */
+  /**
+   * 排队备注内容。
+   * @nullable
+   */
   content?: string | null
-  /** @nullable */
+  /**
+   * 关联礼物价值。
+   * @nullable
+   */
   giftPrice?: number | null
-  /** @nullable */
+  /**
+   * 消耗积分数量。
+   * @nullable
+   */
   pointCost?: number | null
+  /** 积分是否已退回。 */
   pointRefunded: boolean
+  /** 优先插队等级。 */
   priorityLevel: number
-  /** @nullable */
+  /**
+   * 所属车队批次号。
+   * @nullable
+   */
   batchNo?: number | null
+  /** 创建时间戳（Unix 秒）。 */
   createAt: number
-  /** @nullable */
+  /**
+   * 开始处理时间戳（Unix 秒）。
+   * @nullable
+   */
   startAt?: number | null
-  /** @nullable */
+  /**
+   * 完成或取消时间戳（Unix 秒）。
+   * @nullable
+   */
   finishAt?: number | null
+  /** 当前是否允许观众自助撤回。 */
   canCancel: boolean
 }

@@ -1,0 +1,112 @@
+/*
+ * OBS 组件库跨组件高定套系皮肤（和纸手账 / 线框星事 / 晴昼诗帧）与浅色底自动适配
+ * 通过在 OBSLayout 与 ObsWidgetWorkbench 全局引入，覆盖所有复用 ObsWidgetTheme 的组件。
+ */
+
+.theme-washi .chk-card,
+.theme-washi .alert-card,
+.theme-washi .counter-container,
+.theme-washi .hype-meter-card,
+.theme-washi .hud-shell,
+.theme-washi .hud-metric-item,
+.theme-washi .point-shell,
+.theme-washi .np-card,
+.theme-washi .schedule-shell,
+.theme-washi .va-stage,
+.theme-washi .mb-card,
+.theme-washi .sp-card,
+.theme-washi .vc-shell,
+.theme-washi .goal-container,
+.theme-washi .board-shell {
+  background: linear-gradient(180deg, rgba(253, 248, 238, 0.96), rgba(245, 236, 220, 0.95)) !important;
+  color: #2c221a !important;
+  border: 1px solid rgba(146, 118, 86, 0.42) !important;
+  box-shadow:
+    0 10px 26px rgba(44, 34, 26, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65) !important;
+  text-shadow: none !important;
+}
+
+.theme-wireframe .chk-card,
+.theme-wireframe .alert-card,
+.theme-wireframe .counter-container,
+.theme-wireframe .hype-meter-card,
+.theme-wireframe .hud-shell,
+.theme-wireframe .hud-metric-item,
+.theme-wireframe .point-shell,
+.theme-wireframe .np-card,
+.theme-wireframe .schedule-shell,
+.theme-wireframe .va-stage,
+.theme-wireframe .mb-card,
+.theme-wireframe .sp-card,
+.theme-wireframe .vc-shell,
+.theme-wireframe .goal-container,
+.theme-wireframe .board-shell {
+  background: rgba(10, 14, 24, 0.44) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  border-radius: 6px !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 4px 4px 0 rgba(255, 255, 255, 0.18) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+}
+
+.theme-lyric .chk-card,
+.theme-lyric .alert-card,
+.theme-lyric .counter-container,
+.theme-lyric .hype-meter-card,
+.theme-lyric .hud-shell,
+.theme-lyric .hud-metric-item,
+.theme-lyric .point-shell,
+.theme-lyric .np-card,
+.theme-lyric .schedule-shell,
+.theme-lyric .va-stage,
+.theme-lyric .mb-card,
+.theme-lyric .sp-card,
+.theme-lyric .vc-shell,
+.theme-lyric .goal-container,
+.theme-lyric .board-shell {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.74), rgba(30, 41, 59, 0.56)) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32) !important;
+  letter-spacing: 0.02em;
+}
+
+/* 浅色直播背景自动适配：增强描边与暗色墨水文字对比度 */
+.is-light-backdrop.theme-wireframe .chk-card,
+.is-light-backdrop.theme-wireframe .alert-card,
+.is-light-backdrop.theme-wireframe .goal-container,
+.is-light-backdrop.theme-wireframe .mb-card,
+.is-light-backdrop.theme-wireframe .board-shell {
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.82) !important;
+  box-shadow: 4px 4px 0 rgba(15, 23, 42, 0.15) !important;
+  text-shadow: none !important;
+}
+
+.is-light-backdrop.theme-lyric .chk-card,
+.is-light-backdrop.theme-lyric .alert-card,
+.is-light-backdrop.theme-lyric .goal-container,
+.is-light-backdrop.theme-lyric .mb-card,
+.is-light-backdrop.theme-lyric .board-shell,
+.is-light-backdrop.theme-glass .alert-card,
+.is-light-backdrop.theme-glass .goal-container,
+.is-light-backdrop.theme-glass .mb-card,
+.is-light-backdrop.theme-glass .board-shell,
+.is-light-backdrop.theme-card .alert-card,
+.is-light-backdrop.theme-card .goal-container,
+.is-light-backdrop.theme-card .mb-card,
+.is-light-backdrop.theme-card .board-shell,
+.is-light-backdrop.theme-minimal .alert-card,
+.is-light-backdrop.theme-minimal .goal-container,
+.is-light-backdrop.theme-minimal .mb-card,
+.is-light-backdrop.theme-minimal .board-shell {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12) !important;
+  text-shadow: none !important;
+}

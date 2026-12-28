@@ -7,8 +7,13 @@
  */
 import type { SongRequestStatus } from './songRequestStatus'
 
+/**
+ * 批量更新点播状态的请求参数。
+ */
 export interface BatchLiveRequestStatusModel {
+  /** 目标点播记录 ID 数组。 */
   ids: number[]
   status: SongRequestStatus
+  /** 取消时是否退还消耗的积分。 */
   refundPoint: boolean
 }

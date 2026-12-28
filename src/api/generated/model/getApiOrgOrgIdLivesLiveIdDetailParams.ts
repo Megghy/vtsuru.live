@@ -7,5 +7,8 @@
  */
 
 export type GetApiOrgOrgIdLivesLiveIdDetailParams = {
+  /**
+   * 最大返回事件条数，范围 50 到 1000，默认 300。
+   */
   maxEvents?: number
 }

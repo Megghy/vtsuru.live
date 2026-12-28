@@ -28,6 +28,10 @@ export const getDeleteApiObsSceneIdUrl = (id: number) => {
   return `/api/obs-scene/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定 OBS 场景项目。
+ */
 export const deleteApiObsSceneId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -42,6 +46,10 @@ export const getGetApiObsSceneIdUrl = (id: number) => {
   return `/api/obs-scene/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定 OBS 场景项目的详情。
+ */
 export const getApiObsSceneId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -56,6 +64,10 @@ export const getPostApiObsSceneIdDraftUrl = (id: number) => {
   return `/api/obs-scene/${id}/draft`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存指定 OBS 场景项目的草稿内容。
+ */
 export const postApiObsSceneIdDraft = async (
   id: number,
   requestSaveDraft?: RequestSaveDraft,
@@ -87,6 +99,10 @@ export const getPutApiObsSceneIdDraftUrl = (id: number) => {
   return `/api/obs-scene/${id}/draft`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存指定 OBS 场景项目的草稿内容。
+ */
 export const putApiObsSceneIdDraft = async (
   id: number,
   requestSaveDraft?: RequestSaveDraft,
@@ -118,6 +134,10 @@ export const getPostApiObsSceneIdPublishUrl = (id: number) => {
   return `/api/obs-scene/${id}/publish`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 发布指定 OBS 场景项目并向订阅端推送更新。
+ */
 export const postApiObsSceneIdPublish = async (
   id: number,
   requestPublishScene?: RequestPublishScene,
@@ -149,6 +169,10 @@ export const getPostApiObsSceneIdRotateKeyUrl = (id: number) => {
   return `/api/obs-scene/${id}/rotate-key`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 重置指定 OBS 场景项目的公开分享密钥。
+ */
 export const postApiObsSceneIdRotateKey = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -163,6 +187,10 @@ export const getPostApiObsSceneIdSwitchSceneUrl = (id: number) => {
   return `/api/obs-scene/${id}/switch-scene`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 切换指定 OBS 场景项目的当前激活子场景并广播变更。
+ */
 export const postApiObsSceneIdSwitchScene = async (
   id: number,
   requestSwitchScene?: RequestSwitchScene,
@@ -194,6 +222,10 @@ export const getPostApiObsSceneAssetsUploadVfxUrl = () => {
   return `/api/obs-scene/assets/upload-vfx`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上传场景 VFX、动画或滤镜素材文件。
+ */
 export const postApiObsSceneAssetsUploadVfx = async (
   postApiObsSceneAssetsUploadVfxBody?: PostApiObsSceneAssetsUploadVfxBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -214,6 +246,10 @@ export const getPostApiObsSceneAssetsUploadUrl = () => {
   return `/api/obs-scene/assets/upload`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上传场景图片素材并转码为 WebP。
+ */
 export const postApiObsSceneAssetsUpload = async (
   postApiObsSceneAssetsUploadBody?: PostApiObsSceneAssetsUploadBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -234,6 +270,10 @@ export const getPostApiObsSceneCreateUrl = () => {
   return `/api/obs-scene/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建新的 OBS 场景项目。
+ */
 export const postApiObsSceneCreate = async (
   requestCreateSceneProject?: RequestCreateSceneProject,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -264,6 +304,10 @@ export const getGetApiObsSceneListUrl = () => {
   return `/api/obs-scene/list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的 OBS 场景项目列表。
+ */
 export const getApiObsSceneList = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseSceneProjectSummary> => {
@@ -289,6 +333,9 @@ export const getGetApiObsScenePublicShareKeyUrl = (shareKey: string, params?: Ge
     : `/api/obs-scene/public/${shareKey}`
 }
 
+/**
+ * @summary 通过分享密钥获取已发布的 OBS 场景公开快照。
+ */
 export const getApiObsScenePublicShareKey = async (
   shareKey: string,
   params?: GetApiObsScenePublicShareKeyParams,

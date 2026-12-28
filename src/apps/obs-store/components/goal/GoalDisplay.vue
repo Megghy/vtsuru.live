@@ -1,21 +1,20 @@
 <script setup lang="ts">
-import { Check, Flag } from 'lucide-vue-next'
+import { Check, Flag, Sparkles, TimerOff } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { createEventDeduper, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import {
   computeGoalEventDelta,
   computeGoalProgressPercent,
-  formatCountdownClock,
+  getCountdownClockState,
   getNextMilestone,
   getSortedMilestones,
-  getVisibleRemainingMs,
 } from './goalEngine'
 import { DEFAULT_GOAL_STATE } from './types'
 import type { GoalAction, GoalState } from './types'
@@ -40,7 +39,6 @@ const { state, onAction, userId } = useObsBridge<GoalState, GoalAction>({
   role: 'viewer',
 })
 
-// 当 OBS 端携带登录态且开启 directTrackOnObs 时，在本地保留临时增量（服务端新快照到达时归零防重复）
 const localProgressOffset = ref(0)
 const localAddedMs = ref(0)
 const directDeduper = createEventDeduper(400)
@@ -58,7 +56,6 @@ watch(
     if (!prev) return
     const [nextEnd, nextPaused] = next
     const [prevEnd, prevPaused] = prev
-    // 仅当服务端时间基准实际变更且并非单纯暂停/继续切换时才清空本地偏移
     const endChanged = nextEnd !== prevEnd
     const pausedChanged = nextPaused !== prevPaused
     if (endChanged && pausedChanged) return
@@ -73,7 +70,9 @@ const effectiveState = computed<GoalState>(() => ({
   ...state.value,
   current: effectiveCurrent.value,
   countdownEndAt: state.value.countdownEndAt + localAddedMs.value,
-  pausedRemainingMs: state.value.pausedRemainingMs + localAddedMs.value,
+  pausedRemainingMs: state.value.overtimeMode
+    ? state.value.pausedRemainingMs + localAddedMs.value
+    : Math.max(0, state.value.pausedRemainingMs + localAddedMs.value),
 }))
 
 const showProgress = computed(() => state.value.mode === 'goal' || state.value.mode === 'combo')
@@ -100,12 +99,46 @@ function syncClockTimer() {
 watch([showCountdown, () => state.value.countdownPaused], syncClockTimer, { immediate: true })
 
 let unbindAction: (() => void) | undefined
+let audioCtx: AudioContext | null = null
+
+function playZeroAlertChime() {
+  if (state.value.zeroSoundEnabled === false) return
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    audioCtx ??= new AudioCtx()
+    if (audioCtx.state === 'suspended') void audioCtx.resume()
+    const notes = [587.33, 880, 1174.66]
+    notes.forEach((freq, idx) => {
+      if (!audioCtx) return
+      const osc = audioCtx.createOscillator()
+      const gain = audioCtx.createGain()
+      const t = audioCtx.currentTime + idx * 0.14
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(freq, t)
+      gain.gain.setValueAtTime(0.001, t)
+      gain.gain.exponentialRampToValueAtTime(0.11, t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32)
+      osc.connect(gain)
+      gain.connect(audioCtx.destination)
+      osc.start(t)
+      osc.stop(t + 0.34)
+    })
+  } catch {
+    // 浏览器未交互拦截音频时静默忽略
+  }
+}
 
 onUnmounted(() => {
   if (clockTimer !== undefined) clearInterval(clockTimer)
   if (deltaTimer !== undefined) clearTimeout(deltaTimer)
   unbindAction?.()
   danmakuClient.offEvent('all', handleDirectEvent)
+  if (audioCtx) {
+    void audioCtx.close().catch(() => {})
+    audioCtx = null
+  }
 })
 
 const progressPercent = computed(() => computeGoalProgressPercent(effectiveCurrent.value, state.value.target))
@@ -123,20 +156,39 @@ const allMilestonesDone = computed(
   () => sortedMilestones.value.length > 0 && nextMilestone.value === null,
 )
 
-const remainingMs = computed(() => getVisibleRemainingMs(effectiveState.value, nowMs.value))
-const formattedClock = computed(() => formatCountdownClock(remainingMs.value))
+const clockState = computed(() => getCountdownClockState(effectiveState.value, nowMs.value))
+
+// 归零触发一次提示音
+const zeroNotifiedEndAt = ref(0)
+watch(
+  () => [clockState.value.isZero, clockState.value.isOvertime, effectiveState.value.countdownEndAt] as const,
+  ([isZero, isOvertime, endAt]) => {
+    if ((isZero || isOvertime) && endAt > 0 && zeroNotifiedEndAt.value !== endAt) {
+      zeroNotifiedEndAt.value = endAt
+      playZeroAlertChime()
+    }
+  },
+)
 
 // 飘字提示动效
 const deltaBanner = ref('')
+const deltaTone = ref<'normal' | 'negative' | 'crit'>('normal')
 let deltaTimer: ReturnType<typeof setTimeout> | undefined
 
-function showDelta(text: string) {
+function showDelta(text: string, isCrit = false) {
   if (!text) return
   deltaBanner.value = text
+  if (isCrit || text.includes('暴击')) {
+    deltaTone.value = 'crit'
+  } else if (text.includes('-')) {
+    deltaTone.value = 'negative'
+  } else {
+    deltaTone.value = 'normal'
+  }
   if (deltaTimer) clearTimeout(deltaTimer)
   deltaTimer = setTimeout(() => {
     deltaBanner.value = ''
-  }, 2200)
+  }, 2400)
 }
 
 function handleDirectEvent(event: EventModel) {
@@ -155,10 +207,10 @@ function handleDirectEvent(event: EventModel) {
   if (res.addedProgress > 0) {
     localProgressOffset.value = Number((localProgressOffset.value + res.addedProgress).toFixed(2))
   }
-  if (res.addedSeconds > 0) {
+  if (res.addedSeconds !== 0) {
     localAddedMs.value += res.addedSeconds * 1000
   }
-  showDelta(res.deltaText)
+  showDelta(res.deltaText, res.isCrit)
 }
 
 watch(
@@ -169,7 +221,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        // 独立 OBS 源无 OpenLive 会话时静默降级为纯云端桥接同步
+        // 独立 OBS 源无 OpenLive 会话时降级为云端桥接同步
       }
     } else {
       danmakuClient.offEvent('all', handleDirectEvent)
@@ -189,7 +241,9 @@ watch(
 
 onMounted(() => {
   unbindAction = onAction((action) => {
-    if (action.type === 'DELTA_TIME' || action.type === 'DELTA_PROGRESS') {
+    if (action.type === 'DELTA_TIME') {
+      showDelta(action.label, Boolean(action.isCrit))
+    } else if (action.type === 'DELTA_PROGRESS') {
       showDelta(action.label)
     }
   })
@@ -202,7 +256,14 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 <template>
   <div
     class="goal-obs-root"
-    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode, 'is-no-shadow': props.noShadow }]"
+    :class="[
+      `theme-${state.theme}`,
+      {
+        'is-inline': props.inlineMode,
+        'is-no-shadow': props.noShadow,
+        'is-light-backdrop': Boolean(state.lightBackdrop),
+      },
+    ]"
     :style="{ '--goal-accent': state.accentColor, fontFamily: customFontCss }"
   >
     <div class="goal-container">
@@ -221,24 +282,47 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
           <div
             v-if="deltaBanner"
             class="goal-delta-chip"
+            :class="`is-${deltaTone}`"
           >
-            {{ deltaBanner }}
+            <Sparkles
+              v-if="deltaTone === 'crit'"
+              class="delta-chip-icon"
+            />
+            <span>{{ deltaBanner }}</span>
           </div>
         </Transition>
 
         <div
           v-if="showCountdown"
           class="goal-clock"
-          :class="{ 'is-paused': state.countdownPaused }"
+          :class="{
+            'is-paused': state.countdownPaused,
+            'is-overtime': clockState.isOvertime,
+            'is-zero': clockState.isZero,
+          }"
         >
-          <span class="clock-text">{{ formattedClock }}</span>
+          <span class="clock-text">{{ clockState.formatted }}</span>
           <span
             v-if="state.countdownPaused"
             class="clock-status"
           >
             PAUSED
           </span>
+          <span
+            v-else-if="clockState.isOvertime"
+            class="clock-status is-overtime-tag"
+          >
+            OVERTIME
+          </span>
         </div>
+      </div>
+
+      <div
+        v-if="showCountdown && clockState.isZero && state.zeroBannerText"
+        class="goal-zero-banner"
+      >
+        <TimerOff class="size-3.5 shrink-0" />
+        <span>{{ state.zeroBannerText }}</span>
       </div>
 
       <template v-if="showProgress">
@@ -377,6 +461,14 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   line-height: 1;
 }
 
+.goal-clock.is-overtime .clock-text {
+  color: #fbbf24;
+}
+
+.goal-clock.is-zero .clock-text {
+  color: #fb7185;
+}
+
 .clock-status {
   font-size: 9px;
   font-weight: 700;
@@ -386,16 +478,38 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   letter-spacing: 0.08em;
 }
 
+.clock-status.is-overtime-tag {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
 .goal-clock.is-paused {
   opacity: 0.78;
 }
 
+.goal-zero-banner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--goal-accent, #f43f5e) 22%, rgba(0, 0, 0, 0.25));
+  border: 1px solid color-mix(in srgb, var(--goal-accent, #f43f5e) 55%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .goal-delta-chip {
   position: absolute;
-  top: -14px;
+  top: -15px;
   right: 12px;
   z-index: 2;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--goal-accent, #f43f5e);
   color: #fff;
@@ -403,6 +517,22 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   font-weight: 700;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   pointer-events: none;
+}
+
+.goal-delta-chip.is-negative {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+}
+
+.goal-delta-chip.is-crit {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #1c1917;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.65);
+}
+
+.delta-chip-icon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 
 .delta-pop-enter-active,
@@ -431,6 +561,11 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
+}
+
+.is-light-backdrop .goal-bar-track,
+.theme-washi .goal-bar-track {
+  background: rgba(15, 23, 42, 0.12);
 }
 
 .goal-bar-fill {
@@ -495,6 +630,12 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.is-light-backdrop .milestone-pill,
+.theme-washi .milestone-pill {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.14);
 }
 
 .milestone-pill.is-done {

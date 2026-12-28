@@ -7,6 +7,12 @@
  */
 
 export type PostApiVideoCollectRemoveVideoParams = {
+  /**
+   * 征集表 ID 或短 ID。
+   */
   id?: string
+  /**
+   * 视频 BV 号。
+   */
   bvid?: string
 }

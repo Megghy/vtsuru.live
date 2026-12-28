@@ -7,8 +7,12 @@
  */
 
 export type PostApiQaUpdateTagParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
   /**
+   * 新标签名称（最多 20 字），传空表示移除标签。
    * @maxLength 20
    */
   tag?: string

@@ -7,9 +7,14 @@
  */
 
 export type PostApiTtsMimoVoicesCustomBody = {
+  /** 音色名称。 */
   name?: string
+  /** 音色类型：clone 或 design。 */
   type?: string
+  /** 音色文字描述（design 类型必填）。 */
   description?: string
+  /** 导演提示或语气说明。 */
   directorNote?: string
+  /** 参考音频文件（clone 类型必填，mp3/wav，不超过 10MB）。 */
   audioFile?: Blob | File
 }

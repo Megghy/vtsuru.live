@@ -7,13 +7,26 @@
  */
 import type { SettingIndexLinks } from './settingIndexLinks'
 
+/**
+ * 个人公开主页展示设置。
+ */
 export interface SettingIndex {
-  /** @nullable */
+  /**
+   * 主页公告或通知文本。
+   * @nullable
+   */
   notification?: string | null
+  /** 主页展示的精选视频 BV 号列表。 */
   videos: string[]
+  /** 主页自定义外链映射表（标题到 URL）。 */
   links: SettingIndexLinks
+  /** 自定义外链显示顺序列表。 */
   linkOrder: string[]
+  /** 经典主页隐藏的自动展示模块列表。 */
   hiddenSections: string[]
-  /** @nullable */
+  /**
+   * 是否允许在 VTsuru 公开索引页展示本主播主页。
+   * @nullable
+   */
   allowDisplayInIndex?: boolean | null
 }

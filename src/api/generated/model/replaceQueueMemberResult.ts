@@ -7,8 +7,13 @@
  */
 import type { ResponseQueueModel } from './responseQueueModel'
 
+/**
+ * 更换当前车队成员结果响应模型。
+ */
 export interface ReplaceQueueMemberResult {
+  /** 被移出或顺延的排队记录 ID。 */
   replacedId: number
+  /** 实际执行的处理方式。 */
   action: string
   replacement?: ResponseQueueModel
 }

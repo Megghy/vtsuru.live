@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站 V2 认证任务状态信息。
+ */
 export interface ResponseBiliAuthStatusV2 {
+  /** 认证任务过期 Unix 时间戳（秒）。 */
   endAt: number
+  /** 认证任务开始 Unix 时间戳（秒）。 */
   startAt: number
+  /** 用于发送验证弹幕的目标直播间房间号。 */
   targetRoomId: number
+  /** 需要在目标直播间发送的验证码。 */
   code: string
 }

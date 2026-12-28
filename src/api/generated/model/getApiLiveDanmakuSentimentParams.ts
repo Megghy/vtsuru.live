@@ -7,5 +7,8 @@
  */
 
 export type GetApiLiveDanmakuSentimentParams = {
+  /**
+   * 直播场次 ID。
+   */
   liveId?: string
 }

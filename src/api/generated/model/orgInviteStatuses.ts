@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织邀请状态枚举。
+ *
+ * 可选值：0 = Active（有效且可继续使用。）；1 = Used（已达到最大使用次数。）；2 = Accepted（定向邀请已被目标用户接受。）；3 = Rejected（定向邀请已被目标用户拒绝。）；4 = Expired（已超过有效期。）；5 = Revoked（已被管理员撤销。）
+ */
 export enum OrgInviteStatuses {
   Active = 0,
   Used = 1,

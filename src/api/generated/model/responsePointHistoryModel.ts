@@ -8,14 +8,25 @@
 import type { EventDataTypes } from './eventDataTypes'
 import type { PointFrom } from './pointFrom'
 
+/**
+ * 积分变动历史记录模型
+ */
 export interface ResponsePointHistoryModel {
+  /** 记录 ID */
   id: number
+  /** 积分变动值（正为获得，负为消耗） */
   point: number
+  /** 观众身份标识 OUId */
   ouId?: string
   type?: EventDataTypes
   from: PointFrom
+  /** 记录创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 事件或兑换数量
+   * @nullable
+   */
   count?: number | null
+  /** 按来源类型附带的扩展详情对象 */
   extra: unknown
 }

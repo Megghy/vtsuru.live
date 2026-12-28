@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问箱已屏蔽来源汇总响应。
+ */
 export interface ResponseQABlockedSenders {
+  /** 已屏蔽的匿名来源 IP 哈希数量。 */
   anonymousHashCount: number
+  /** 已屏蔽的 B 站 UID 列表。 */
   blockedBiliUids: number[]
 }

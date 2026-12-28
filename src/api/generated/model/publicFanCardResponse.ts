@@ -6,22 +6,45 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 公开展示的粉丝名片响应。
+ */
 export interface PublicFanCardResponse {
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
+  /** 展示昵称。 */
   displayName: string
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
+  /** 希望被称呼的昵称。 */
   preferredNickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 公开的生日月份（1 到 12，隐藏时为空）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 公开的生日日期（1 到 31，隐藏时为空）。
+   * @nullable
+   */
   birthdayDay?: number | null
+  /** 公开的喜好内容。 */
   likes: string
+  /** 公开的互动偏好说明。 */
   interactionPreference: string
+  /** 自我介绍正文。 */
   bio: string
+  /** 当前是否在舰。 */
   isActiveGuard: boolean
+  /** 大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 大航海累计陪伴天数。 */
   accompanyDays: number
+  /** 名片最近更新时间。 */
   updatedAt: string
 }

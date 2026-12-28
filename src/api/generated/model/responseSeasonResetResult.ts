@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分赛季重置结果
+ */
 export interface ResponseSeasonResetResult {
+  /** 受影响的账户数量 */
   affectedUsers: number
+  /** 重置前总积分 */
   totalBefore: number
+  /** 重置后结转总积分 */
   totalAfter: number
+  /** 本次清除的总积分 */
   totalCleared: number
 }

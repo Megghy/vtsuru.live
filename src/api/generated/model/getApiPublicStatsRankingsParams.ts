@@ -7,8 +7,20 @@
  */
 
 export type GetApiPublicStatsRankingsParams = {
+  /**
+   * 主播用户 ID 或用户名。
+   */
   id?: string
+  /**
+   * 排行榜类型，支持 danmaku、medal、song_request。
+   */
   type?: string
+  /**
+   * 统计天数（限制在 7 至 60 之间）。
+   */
   days?: number
+  /**
+   * 返回条目数量上限（限制在 1 至 50 之间）。
+   */
   limit?: number
 }

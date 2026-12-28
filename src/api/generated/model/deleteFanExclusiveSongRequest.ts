@@ -6,10 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除粉丝专属曲目请求。
+ */
 export interface DeleteFanExclusiveSongRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 专属曲目 ID。 */
   songId: string
 }

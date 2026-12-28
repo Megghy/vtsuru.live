@@ -7,6 +7,10 @@
  */
 import type { RequestReorderCategoryItem } from './requestReorderCategoryItem'
 
+/**
+ * 批量调整积分商品分类顺序请求模型
+ */
 export interface RequestReorderGoodsCategoriesModel {
+  /** 待调整的分类排序列表 */
   items: RequestReorderCategoryItem[]
 }

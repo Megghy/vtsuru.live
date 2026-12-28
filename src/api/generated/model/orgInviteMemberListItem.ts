@@ -8,23 +8,47 @@
 import type { OrgInviteStatuses } from './orgInviteStatuses'
 import type { OrgMemberRoles } from './orgMemberRoles'
 
+/**
+ * 组织成员邀请列表项。
+ */
 export interface OrgInviteMemberListItem {
+  /** 邀请令牌。 */
   token: string
+  /** 加入链接。 */
   joinUrl: string
+  /** 过期时间（Unix 秒时间戳）。 */
   expiresAt: number
   status: OrgInviteStatuses
   role: OrgMemberRoles
+  /** 创建者用户 ID。 */
   createdByUserId: number
-  /** @nullable */
+  /**
+   * 创建者显示名称。
+   * @nullable
+   */
   createdByName?: string | null
-  /** @nullable */
+  /**
+   * 定向目标用户 ID。
+   * @nullable
+   */
   targetUserId?: number | null
-  /** @nullable */
+  /**
+   * 定向目标用户显示名称。
+   * @nullable
+   */
   targetUserName?: string | null
+  /** 已使用次数。 */
   usedCount: number
-  /** @nullable */
+  /**
+   * 最大使用次数限制。
+   * @nullable
+   */
   maxUses?: number | null
-  /** @nullable */
+  /**
+   * 最近使用时间（Unix 秒时间戳）。
+   * @nullable
+   */
   lastUsedAt?: number | null
+  /** 是否已被撤销。 */
   isRevoked: boolean
 }

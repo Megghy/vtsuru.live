@@ -8,15 +8,15 @@
 
 export type GetApiNotificationGetParams = {
   /**
-   * 当前页码
+   * 页码，从 0 开始。
    */
   pn?: number
   /**
-   * 每页容量
+   * 每页条数（限制在 1 至 100 之间）。
    */
   ps?: number
   /**
-   * 是否只返回未读通知
+   * 是否仅返回未读通知。
    */
   unread?: boolean
 }

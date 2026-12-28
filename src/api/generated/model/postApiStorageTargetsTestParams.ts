@@ -7,5 +7,8 @@
  */
 
 export type PostApiStorageTargetsTestParams = {
+  /**
+   * 存储目标 ID。
+   */
   id?: number
 }

@@ -11,8 +11,11 @@ import type { EditableFieldOption } from './editableFieldOption'
  * 预览项里一个可编辑字段的元数据 + 当前值。
  */
 export interface EditableField {
+  /** 字段键名。 */
   key: string
+  /** 字段显示标签。 */
   label: string
+  /** 字段当前值。 */
   value: string
   /**
    * 原值 (修改前), 用于只读对比展示。新增项为空。

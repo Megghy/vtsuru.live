@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 商品预览媒体类型。
+ *
+ * 可选值：0 = Audio（音频预览。）；1 = Video（视频预览。）；2 = Bilibili（B 站视频预览。）
+ */
 export enum GoodsPreviewKind {
   Audio = 0,
   Video = 1,

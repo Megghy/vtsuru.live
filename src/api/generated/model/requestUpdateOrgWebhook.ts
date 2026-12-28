@@ -6,14 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新组织 Webhook 推送配置的请求参数。
+ */
 export interface RequestUpdateOrgWebhook {
-  /** @nullable */
+  /**
+   * Webhook 目标 URL；留空表示停用推送。
+   * @nullable
+   */
   webhookUrl?: string | null
-  /** @nullable */
+  /**
+   * 可选的新签名密钥，最长 128 字符。
+   * @nullable
+   */
   webhookSecret?: string | null
+  /** 为 true 时清除已保存的签名密钥。 */
   clearSecret: boolean
+  /** 是否在主播开播时推送。 */
   webhookNotifyLiveStart: boolean
+  /** 是否在主播下播时推送。 */
   webhookNotifyLiveStop: boolean
+  /** 是否推送每日开播简报。 */
   webhookNotifyDailySummary: boolean
+  /** 出口代理配置标识（仅用于前后端契约对齐，由服务端决定）。 */
   webhookRelayConfigured: boolean
 }

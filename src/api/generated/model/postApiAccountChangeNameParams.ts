@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountChangeNameParams = {
+  /**
+   * 新用户名（2–16 位字母、数字、汉字或下划线）。
+   */
   name?: string
 }

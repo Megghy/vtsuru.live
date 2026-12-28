@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换商品置顶状态请求模型
+ */
 export interface RequestToggleGoodsPinModel {
+  /** 商品 ID */
   id: number
+  /** 是否置顶 */
   isPinned: boolean
 }

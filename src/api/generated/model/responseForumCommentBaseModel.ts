@@ -8,13 +8,23 @@
 import type { ForumUserInfo } from './forumUserInfo'
 import type { ResponseForumCommentReplyBaseModel } from './responseForumCommentReplyBaseModel'
 
+/**
+ * 讨论区评论基础信息。
+ */
 export interface ResponseForumCommentBaseModel {
+  /** 评论 ID。 */
   id: number
   user: ForumUserInfo
+  /** 评论正文内容。 */
   content: string
+  /** 楼中楼回复列表。 */
   replies: ResponseForumCommentReplyBaseModel[]
+  /** 评论点赞数。 */
   likeCount: number
+  /** 发布时间（Unix 毫秒时间戳）。 */
   sendAt: number
+  /** 当前用户是否已点赞。 */
   isLiked: boolean
+  /** 是否已删除。 */
   isDeleted: boolean
 }

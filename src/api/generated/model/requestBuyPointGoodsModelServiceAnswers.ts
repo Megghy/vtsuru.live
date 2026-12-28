@@ -7,6 +7,7 @@
  */
 
 /**
+ * 服务类商品表单回答
  * @nullable
  */
 export type RequestBuyPointGoodsModelServiceAnswers = { [key: string]: string } | null

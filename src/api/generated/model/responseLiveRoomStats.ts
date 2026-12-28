@@ -6,17 +6,38 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站直播间实时统计信息。
+ */
 export interface ResponseLiveRoomStats {
-  /** @nullable */
+  /**
+   * 高能榜在线人数。
+   * @nullable
+   */
   onlineRank?: number | null
-  /** @nullable */
+  /**
+   * 高能榜在线人数展示文本。
+   * @nullable
+   */
   onlineRankText?: string | null
-  /** @nullable */
+  /**
+   * 直播间人气值或在线指标。
+   * @nullable
+   */
   popularity?: number | null
-  /** @nullable */
+  /**
+   * 直播间累计点赞数。
+   * @nullable
+   */
   totalLikes?: number | null
-  /** @nullable */
+  /**
+   * 累计看过人数。
+   * @nullable
+   */
   watchedCount?: number | null
-  /** @nullable */
+  /**
+   * 累计看过人数展示文本。
+   * @nullable
+   */
   watchedText?: string | null
 }

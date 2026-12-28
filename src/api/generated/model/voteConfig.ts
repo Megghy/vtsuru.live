@@ -9,44 +9,85 @@ import type { VoteMultiMode } from './voteMultiMode'
 import type { VoteResultMode } from './voteResultMode'
 import type { VoteTemplateItem } from './voteTemplateItem'
 
+/**
+ * 弹幕投票功能与 OBS 展示配置。
+ */
 export interface VoteConfig {
+  /** 是否启用弹幕投票。 */
   isEnabled: boolean
+  /** 是否在 OBS 上实时展示票数结果。 */
   showResults: boolean
+  /** 默认投票持续时长（秒）。 */
   voteDurationSeconds: number
+  /** 参与投票的弹幕指令前缀。 */
   voteCommand: string
+  /** 结束投票的弹幕指令。 */
   voteEndCommand: string
+  /** 是否允许观众直接发送选项序号或文本投票。 */
   allowDirectVote: boolean
+  /** 默认投票标题。 */
   voteTitle: string
+  /** 是否允许多选。 */
   allowMultipleVotes: boolean
   multiVoteMode: VoteMultiMode
+  /** 是否允许观众新增自定义选项。 */
   allowCustomOptions: boolean
+  /** 允许新增的自定义选项上限。 */
   maxCustomOptions: number
+  /** 默认选项列表。 */
   defaultOptions: string[]
+  /** OBS 挂件主题名称。 */
   theme: string
+  /** 是否启用圆角外观。 */
   roundedCorners: boolean
+  /** OBS 挂件展示位置。 */
   displayPosition: string
+  /** 是否允许送礼计票。 */
   allowGiftVoting: boolean
-  /** @nullable */
+  /**
+   * 参与计票的最低礼物金额。
+   * @nullable
+   */
   minGiftPrice?: number | null
+  /** 礼物折算票数的步进金额。 */
   giftVoteStep: number
   voteResultMode: VoteResultMode
+  /** 是否要求持有粉丝牌。 */
   requireFansMedal: boolean
+  /** 是否要求佩戴主播粉丝牌。 */
   requireWearingFansMedal: boolean
+  /** 最低粉丝牌等级。 */
   minFansMedalLevel: number
+  /** 是否仅限大航海成员参与。 */
   requireGuard: boolean
+  /** 舰长票数权重。 */
   guardWeightJianzhang: number
+  /** 提督票数权重。 */
   guardWeightTidu: number
+  /** 总督票数权重。 */
   guardWeightZongdu: number
+  /** 自定义字体名称。 */
   fontFamily: string
+  /** 字体缩放比例。 */
   fontScale: number
+  /** 卡片圆角半径（像素）。 */
   borderRadius: number
+  /** 卡片背景不透明度。 */
   cardOpacity: number
+  /** 背景模糊半径（像素）。 */
   backdropBlur: number
+  /** 主题强调色。 */
   accentColor: string
+  /** 领先选项颜色。 */
   leadingColor: string
+  /** 对决模式左侧颜色。 */
   duelLeftColor: string
+  /** 对决模式右侧颜色。 */
   duelRightColor: string
+  /** 是否显示最近投票动态。 */
   showRecentVoter: boolean
+  /** 结束后结果停留展示秒数。 */
   resultHoldSeconds: number
+  /** 云端保存的投票模板列表。 */
   templates: VoteTemplateItem[]
 }

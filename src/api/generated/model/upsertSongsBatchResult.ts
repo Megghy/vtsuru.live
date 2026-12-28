@@ -7,8 +7,14 @@
  */
 import type { ResponseSongModel } from './responseSongModel'
 
+/**
+ * 批量新增或更新曲目结果模型。
+ */
 export interface UpsertSongsBatchResult {
+  /** 新增成功的歌曲列表。 */
   added: ResponseSongModel[]
+  /** 更新成功的歌曲列表。 */
   updated: ResponseSongModel[]
+  /** 跳过的歌曲数量。 */
   skipped: number
 }

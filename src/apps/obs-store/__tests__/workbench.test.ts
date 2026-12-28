@@ -32,13 +32,13 @@ describe('ObsComponentWorkbench', () => {
     wrapper.unmount()
   })
 
-  it('盲盒只显示礼物模拟按钮', () => {
+  it('盲盒显示礼物与弹幕查询模拟按钮', () => {
     const wrapper = mount(ObsComponentWorkbench, {
       props: { component: { ...getObsComponentById('mystery-box')!, manageComponent: undefined }, guestPreview: true },
       global: { stubs: { SimpleTooltip: { template: '<slot />' } } },
     })
     const buttons = wrapper.get('[aria-label="直播事件联动测试"]').findAll('button')
-    expect(buttons.map(button => button.text())).toEqual(['模拟礼物 (¥10)'])
+    expect(buttons.map(button => button.text())).toEqual(['模拟礼物 (¥10)', '模拟弹幕'])
     wrapper.unmount()
   })
 

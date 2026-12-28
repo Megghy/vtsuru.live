@@ -7,9 +7,15 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  ApiKeyRotateRequest,
+  ApiKeyToggleRequest,
+  ApiKeyUpdateRequest,
   CreateRequest,
+  GetApiApiKeyLogsParams,
+  ResponseResultOfApiKeyAuditLogList,
   ResponseResultOfBoolean,
   ResponseResultOfCreateResult,
+  ResponseResultOfKeyInfo,
   ResponseResultOfKeyList,
   RevokeRequest,
 } from '../model'
@@ -18,6 +24,10 @@ export const getPostApiApiKeyCreateUrl = () => {
   return `/api/api-key/create`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 创建一个新的 API 密钥。
+ */
 export const postApiApiKeyCreate = async (
   createRequest?: CreateRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -48,6 +58,10 @@ export const getGetApiApiKeyListUrl = () => {
   return `/api/api-key/list`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 查询当前账号的所有 API 密钥及可选权限范围。
+ */
 export const getApiApiKeyList = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfKeyList> => {
@@ -57,10 +71,42 @@ export const getApiApiKeyList = async (
   })
 }
 
+export const getGetApiApiKeyLogsUrl = (params?: GetApiApiKeyLogsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/api-key/logs?${stringifiedParams}` : `/api/api-key/logs`
+}
+
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 查询当前账号下 API 密钥的最近调用审计日志。
+ */
+export const getApiApiKeyLogs = async (
+  params?: GetApiApiKeyLogsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfApiKeyAuditLogList> => {
+  return vtsuruMutator<ResponseResultOfApiKeyAuditLogList>(getGetApiApiKeyLogsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getPostApiApiKeyRevokeUrl = () => {
   return `/api/api-key/revoke`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 吊销指定的 API 密钥。
+ */
 export const postApiApiKeyRevoke = async (
   revokeRequest?: RevokeRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -84,5 +130,107 @@ export const postApiApiKeyRevoke = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(revokeRequest),
+  })
+}
+
+export const getPostApiApiKeyRotateUrl = () => {
+  return `/api/api-key/rotate`
+}
+
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 轮换指定 API 密钥的凭据，生成新密钥并使旧密钥立即失效，同时保留全部权限与管控配置。
+ */
+export const postApiApiKeyRotate = async (
+  apiKeyRotateRequest?: ApiKeyRotateRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfCreateResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfCreateResult>(getPostApiApiKeyRotateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(apiKeyRotateRequest),
+  })
+}
+
+export const getPostApiApiKeyToggleUrl = () => {
+  return `/api/api-key/toggle`
+}
+
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 暂停或恢复指定的 API 密钥。
+ */
+export const postApiApiKeyToggle = async (
+  apiKeyToggleRequest?: ApiKeyToggleRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKeyInfo> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfKeyInfo>(getPostApiApiKeyToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(apiKeyToggleRequest),
+  })
+}
+
+export const getPostApiApiKeyUpdateUrl = () => {
+  return `/api/api-key/update`
+}
+
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 在线更新指定 API 密钥的权限范围、来源白名单、频率限制与策略配置。
+ */
+export const postApiApiKeyUpdate = async (
+  apiKeyUpdateRequest?: ApiKeyUpdateRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKeyInfo> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfKeyInfo>(getPostApiApiKeyUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(apiKeyUpdateRequest),
   })
 }

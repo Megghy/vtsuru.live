@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 情绪倾向显著的代表性弹幕样本。
+ */
 export interface SentimentHighlight {
+  /** 弹幕发送时间戳（Unix 毫秒）。 */
   timeMs: number
+  /** 发送者昵称。 */
   senderName: string
+  /** 弹幕文本。 */
   text: string
+  /** 情绪标签（positive、neutral 或 negative）。 */
   label: string
+  /** 情绪极性分。 */
   polarity: number
 }

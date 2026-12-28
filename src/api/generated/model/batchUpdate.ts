@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量更新字符串数组字段（歌手或标签）请求模型。
+ */
 export interface BatchUpdate {
+  /** 目标歌曲唯一键值数组。 */
   ids: string[]
+  /** 目标字符串值数组。 */
   data: string[]
 }

@@ -6,29 +6,41 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 复制周程表请求模型。
+ */
 export interface RequestCopyScheduleModel {
   /**
+   * 源 ISO 周年份。
    * @minimum 1
    * @maximum 9999
    */
   sourceYear: number
   /**
+   * 源 ISO 周次。
    * @minimum 1
    * @maximum 53
    */
   sourceWeek: number
   /**
+   * 目标 ISO 周年份。
    * @minimum 1
    * @maximum 9999
    */
   targetYear: number
   /**
+   * 目标 ISO 周次。
    * @minimum 1
    * @maximum 53
    */
   targetWeek: number
+  /** 源周程乐观锁期望版本号。 */
   sourceVersion: string
+  /** 目标周程乐观锁期望版本号。 */
   targetVersion: string
-  /** @minLength 1 */
+  /**
+   * 复制模式（merge 合并，replace 覆盖）。
+   * @minLength 1
+   */
   mode: string
 }

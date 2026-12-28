@@ -8,105 +8,150 @@
 import type { SongPlatform } from './songPlatform'
 import type { SongRequestOption } from './songRequestOption'
 
+/**
+ * 添加歌曲请求模型。
+ */
 export interface AddSongModel {
   /**
+   * 歌曲名称。
    * @minLength 0
    * @maxLength 200
    */
   name: string
   /**
+   * 歌曲译名。
    * @minLength 0
    * @maxLength 200
    * @nullable
    */
   translateName?: string | null
+  /** 外部平台歌曲数字 ID。 */
   id: number
   from: SongPlatform
+  /** 歌手/原唱列表。 */
   author: string[]
   /**
+   * 歌曲试听或播放链接。
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   url?: string | null
   /**
+   * 歌曲外部页面链接。
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   externalUrl?: string | null
   /**
+   * 歌曲备注说明。
    * @minLength 0
    * @maxLength 250
    * @nullable
    */
   description?: string | null
-  /** @nullable */
+  /**
+   * 歌曲语种列表。
+   * @nullable
+   */
   language?: string[] | null
-  /** @nullable */
+  /**
+   * 歌曲标签列表。
+   * @nullable
+   */
   tags?: string[] | null
   options?: SongRequestOption
   /**
+   * 歌曲封面地址。
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   cover?: string | null
-  /** @nullable */
+  /**
+   * 手动排序序号。
+   * @nullable
+   */
   sortOrder?: number | null
-  /** @nullable */
+  /**
+   * 是否置顶。
+   * @nullable
+   */
   isPinned?: boolean | null
-  /** @nullable */
+  /**
+   * 是否暂不接歌。
+   * @nullable
+   */
   isDisabled?: boolean | null
-  /** @nullable */
+  /**
+   * 歌曲别名列表。
+   * @nullable
+   */
   aliases?: string[] | null
   /**
+   * 演唱熟练度标记。
    * @minLength 0
    * @maxLength 50
    * @nullable
    */
   proficiency?: string | null
   /**
+   * 升降调文本描述。
    * @minLength 0
    * @maxLength 50
    * @nullable
    */
   keyShift?: string | null
-  /** @nullable */
+  /**
+   * 升降调半音数。
+   * @nullable
+   */
   keyShiftSemitones?: number | null
   /**
+   * 伴奏音频链接。
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   instrumentalUrl?: string | null
   /**
+   * 外部平台歌曲字符串标识。
    * @minLength 0
    * @maxLength 120
    * @nullable
    */
   sourceId?: string | null
-  /** @nullable */
+  /**
+   * 歌曲时长（毫秒）。
+   * @nullable
+   */
   durationMs?: number | null
   instrumentalPlatform?: SongPlatform
   /**
+   * 伴奏来源平台歌曲标识。
    * @minLength 0
    * @maxLength 120
    * @nullable
    */
   instrumentalSourceId?: string | null
   /**
+   * 歌词来源标识。
    * @minLength 0
    * @maxLength 50
    * @nullable
    */
   lyricSource?: string | null
   /**
+   * 歌词来源歌曲标识。
    * @minLength 0
    * @maxLength 120
    * @nullable
    */
   lyricSourceId?: string | null
-  /** @nullable */
+  /**
+   * 歌词时间偏移量（毫秒）。
+   * @nullable
+   */
   lyricOffsetMs?: number | null
 }

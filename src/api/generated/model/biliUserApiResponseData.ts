@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站用户信息响应数据容器。
+ */
 export interface BiliUserApiResponseData {
+  /** 原始 B 站名片对象 JSON。 */
   card?: unknown
 }

@@ -13,9 +13,13 @@ import type { AssistantTokenUsageDto } from './assistantTokenUsageDto'
  * 会话内单条历史消息 (含可能的提案预览)
  */
 export interface AssistantHistoryMessageDto {
+  /** 消息 ID。 */
   id: number
+  /** 消息角色（user 或 assistant）。 */
   role: string
+  /** 消息正文内容。 */
   text: string
+  /** 消息创建时间戳（Unix 毫秒）。 */
   createTime: number
   /**
    * 历史消息附带图片的访问 URL (从 fileId 解析)

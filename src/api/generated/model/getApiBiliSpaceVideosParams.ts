@@ -7,9 +7,24 @@
  */
 
 export type GetApiBiliSpaceVideosParams = {
+  /**
+   * 目标 B 站用户 UID。
+   */
   uid?: number
+  /**
+   * 页码（从 1 开始，最大 20）。
+   */
   page?: number
+  /**
+   * 每页数量。
+   */
   pageSize?: number
+  /**
+   * 可选搜索关键词（最多 64 字符）。
+   */
   keyword?: string
+  /**
+   * 可选合集 ID。
+   */
   seasonId?: number
 }

@@ -7,14 +7,26 @@
  */
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 观众商品兑换资格检查结果
+ */
 export interface ResponsePointGoodsEligibilityModel {
+  /** 是否具备兑换资格 */
   eligible: boolean
-  /** @nullable */
+  /**
+   * 不具备资格时的原因说明
+   * @nullable
+   */
   reason?: string | null
+  /** 观众当前积分余额 */
   userPoint: number
+  /** 观众已兑换次数 */
   purchasedCount: number
+  /** 是否满足大航海免费兑换条件 */
   canFreeBuy: boolean
   currentGuardLevel: GuardLevel
+  /** 本次请求的兑换数量 */
   requestCount: number
+  /** 本次兑换所需积分 */
   needPoint: number
 }

@@ -8,7 +8,7 @@
 
 export type GetApiBiliResolveVideoParams = {
   /**
-   * BV 号、AV 号、B 站视频链接或 b23.tv 短链
+   * BV 号、AV 号、B 站视频链接或 b23.tv 短链。
    */
   input?: string
 }

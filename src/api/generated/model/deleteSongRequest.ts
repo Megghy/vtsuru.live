@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除歌曲的请求参数。
+ */
 export interface DeleteSongRequest {
+  /** 待删除歌曲的唯一标识 Key。 */
   key: string
 }

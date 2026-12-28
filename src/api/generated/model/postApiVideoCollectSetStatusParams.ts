@@ -8,8 +8,20 @@
 import type { VideoStatus } from './videoStatus'
 
 export type PostApiVideoCollectSetStatusParams = {
+  /**
+   * 征集表 ID 或短 ID。
+   */
   id?: string
+  /**
+   * 视频 BV 号。
+   */
   bvid?: string
+  /**
+   * 目标审核状态。
+   */
   status?: VideoStatus
+  /**
+   * 可选拒绝理由（最长 100 字符）。
+   */
   reason?: string
 }

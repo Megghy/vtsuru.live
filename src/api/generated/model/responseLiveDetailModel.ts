@@ -8,7 +8,11 @@
 import type { DanmakuModel } from './danmakuModel'
 import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
 
+/**
+ * 直播场次详情及弹幕事件列表。
+ */
 export interface ResponseLiveDetailModel {
   live: ResponseLiveInfoModel
+  /** 弹幕与互动事件列表。 */
   danmakus: DanmakuModel[]
 }

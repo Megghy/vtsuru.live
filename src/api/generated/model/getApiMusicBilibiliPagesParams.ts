@@ -7,5 +7,8 @@
  */
 
 export type GetApiMusicBilibiliPagesParams = {
+  /**
+   * 视频 BV 号。
+   */
   bvid: string
 }

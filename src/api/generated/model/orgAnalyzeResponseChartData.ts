@@ -7,4 +7,7 @@
  */
 import type { OrgAnalyzeChartPoint } from './orgAnalyzeChartPoint'
 
+/**
+ * 按时间戳索引的图表趋势数据。
+ */
 export type OrgAnalyzeResponseChartData = { [key: string]: OrgAnalyzeChartPoint }

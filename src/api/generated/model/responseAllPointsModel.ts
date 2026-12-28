@@ -7,13 +7,25 @@
  */
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 观众在单个主播直播间的积分与签到汇总
+ */
 export interface ResponseAllPointsModel {
   owner: ResponseUserBasicInfo
+  /** 当前积分余额 */
   points: number
-  /** @nullable */
+  /**
+   * 最近一次签到 Unix 时间戳（毫秒）
+   * @nullable
+   */
   lastCheckInAt?: number | null
+  /** 连续签到天数 */
   consecutiveCheckInDays: number
+  /** 累计签到天数 */
   totalCheckInDays: number
-  /** @nullable */
+  /**
+   * 近期签到日期 Unix 时间戳列表（毫秒）
+   * @nullable
+   */
   recentCheckInDates?: number[] | null
 }

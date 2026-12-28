@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建组织邀请的返回结果。
+ */
 export interface OrgInviteResponseModel {
+  /** 邀请令牌。 */
   token: string
+  /** 过期时间（Unix 秒时间戳）。 */
   expiresAt: number
+  /** 完整加入链接。 */
   joinUrl: string
 }

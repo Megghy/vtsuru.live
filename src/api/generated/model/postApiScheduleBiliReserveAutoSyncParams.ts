@@ -7,5 +7,8 @@
  */
 
 export type PostApiScheduleBiliReserveAutoSyncParams = {
+  /**
+   * 是否启用自动同步。
+   */
   enable?: boolean
 }

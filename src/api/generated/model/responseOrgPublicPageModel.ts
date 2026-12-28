@@ -9,26 +9,56 @@ import type { ResponseOrgGroupModel } from './responseOrgGroupModel'
 import type { ResponseOrgPublicScheduleItem } from './responseOrgPublicScheduleItem'
 import type { ResponseOrgPublicStreamerItem } from './responseOrgPublicStreamerItem'
 
+/**
+ * 组织对外公开展示页完整数据。
+ */
 export interface ResponseOrgPublicPageModel {
+  /** 组织 ID。 */
   id: number
+  /** 组织名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 公开页短链标识。
+   * @nullable
+   */
   slug?: string | null
-  /** @nullable */
+  /**
+   * 组织简介。
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 组织头像 URL。
+   * @nullable
+   */
   avatarUrl?: string | null
-  /** @nullable */
+  /**
+   * 组织公开页头图 URL。
+   * @nullable
+   */
   bannerUrl?: string | null
-  /** @nullable */
+  /**
+   * 公开页标语。
+   * @nullable
+   */
   publicTagline?: string | null
-  /** @nullable */
+  /**
+   * 公开页公告内容。
+   * @nullable
+   */
   publicNotice?: string | null
+  /** 是否展示实时开播状态。 */
   showPublicLiveStatus: boolean
+  /** 是否展示本周日程。 */
   showPublicSchedule: boolean
+  /** 当前日程所属的 ISO 年份。 */
   scheduleYear: number
+  /** 当前日程所属的 ISO 周次。 */
   scheduleWeek: number
+  /** 组织主播分组列表。 */
   groups: ResponseOrgGroupModel[]
+  /** 组织公开展示的主播列表。 */
   streamers: ResponseOrgPublicStreamerItem[]
+  /** 本周所有授权主播的日程条目列表。 */
   scheduleItems: ResponseOrgPublicScheduleItem[]
 }

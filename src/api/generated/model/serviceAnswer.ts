@@ -7,9 +7,15 @@
  */
 import type { ServiceFieldType } from './serviceFieldType'
 
+/**
+ * 服务订单表单填写项答案。
+ */
 export interface ServiceAnswer {
+  /** 表单字段 ID。 */
   fieldId: string
+  /** 表单字段标题。 */
   label: string
   type: ServiceFieldType
+  /** 用户填写的答案值列表。 */
   value: string[]
 }

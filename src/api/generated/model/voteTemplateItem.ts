@@ -7,11 +7,19 @@
  */
 import type { VoteMultiMode } from './voteMultiMode'
 
+/**
+ * 弹幕投票云端模板项。
+ */
 export interface VoteTemplateItem {
+  /** 模板唯一标识。 */
   id: string
+  /** 模板名称。 */
   name: string
+  /** 默认投票标题。 */
   title: string
+  /** 预设选项列表。 */
   options: string[]
+  /** 默认持续时长（秒）。 */
   durationSeconds: number
   multiVoteMode: VoteMultiMode
 }

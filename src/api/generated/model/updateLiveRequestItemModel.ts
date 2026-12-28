@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 编辑单条点播记录的请求参数。
+ */
 export interface UpdateLiveRequestItemModel {
+  /** 点播记录 ID。 */
   id: number
-  /** @nullable */
+  /**
+   * 新的曲名，为空时沿用关联歌单曲名或原曲名。
+   * @nullable
+   */
   songName?: string | null
-  /** @nullable */
+  /**
+   * 要关联的歌单曲目 Key，可选。
+   * @nullable
+   */
   songListKey?: string | null
+  /** 是否解除已有歌单关联。 */
   clearSongListKey: boolean
 }

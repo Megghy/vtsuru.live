@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 旧版 B 站认证令牌迁移请求。
+ */
 export interface BiliAuthTokenRequest {
+  /** 旧版认证令牌或包含 auth 参数的链接。 */
   token: string
 }

@@ -8,32 +8,67 @@
 import type { SaftyLevels } from './saftyLevels'
 import type { ViolationTypes } from './violationTypes'
 
+/**
+ * 棉花糖提问箱设置。
+ */
 export interface SettingQuestionBox {
+  /** 是否允许未注册（未登录且未认证）用户提问。 */
   allowUnregistedUser: boolean
+  /** 是否允许已登录或已认证用户隐藏身份匿名提问。 */
   allowAnonymous: boolean
   saftyLevel: SaftyLevels
+  /** 是否对用户上传的图片进行安全与违规内容审查。 */
   reviewImages: boolean
-  /** @nullable */
+  /**
+   * 自定义拦截的违规分类列表，为空时使用默认拦截组合。
+   * @nullable
+   */
   blockedTags?: ViolationTypes[] | null
+  /** 提问箱是否允许上传图片。 */
   allowImageUpload: boolean
+  /** 提问箱是否允许发送语音留言。 */
   allowVoiceUpload: boolean
+  /** 是否允许未登录且未认证用户发送语音留言。 */
   allowUnregistedVoice: boolean
+  /** 语音留言最长时长（秒，范围 5 到 120）。 */
   voiceMaxDurationSeconds: number
+  /** 是否仅允许在指定话题下发送语音留言。 */
   voiceRestrictToTags: boolean
-  /** @nullable */
+  /**
+   * 允许发送语音留言的话题列表。
+   * @nullable
+   */
   voiceAllowedTags?: string[] | null
+  /** 提问页是否显示公开回复区域。 */
   showPublicReplies: boolean
-  /** @nullable */
+  /**
+   * 新提问是否默认公开展示。
+   * @nullable
+   */
   defaultPublic?: boolean | null
+  /** 是否允许已登录或已认证的提问者在收到回复后继续追问。 */
   allowFollowUp: boolean
+  /** 每条提问最多允许的追问次数（范围 1 到 10）。 */
   maxFollowUps: number
+  /** 是否暂停接收新提问。 */
   pauseAccepting: boolean
-  /** @nullable */
+  /**
+   * 暂停接收新提问时的自定义提示语。
+   * @nullable
+   */
   pauseMessage?: string | null
-  /** @nullable */
+  /**
+   * 提问箱顶部公告或投稿须知。
+   * @nullable
+   */
   notice?: string | null
-  /** @nullable */
+  /**
+   * 自定义屏蔽词列表。
+   * @nullable
+   */
   blockedKeywords?: string[] | null
+  /** 同一发送者的发件冷却时间（秒，范围 5 到 3600）。 */
   cooldownSeconds: number
+  /** 单条提问最大字数限制（范围 50 到 10000）。 */
   maxMessageLength: number
 }

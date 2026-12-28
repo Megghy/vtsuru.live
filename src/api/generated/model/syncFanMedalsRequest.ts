@@ -7,6 +7,10 @@
  */
 import type { SyncFanMedalItem } from './syncFanMedalItem'
 
+/**
+ * 批量同步粉丝团成员请求。
+ */
 export interface SyncFanMedalsRequest {
+  /** 粉丝团成员列表。 */
   members: SyncFanMedalItem[]
 }

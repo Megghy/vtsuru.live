@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单次签到处理结果。
+ */
 export interface CheckInResponse {
+  /** 是否签到成功。 */
   success: boolean
+  /** 结果说明文案。 */
   message: string
+  /** 本次获得的积分。 */
   points: number
+  /** 当前连续签到天数。 */
   consecutiveDays: number
+  /** 今日签到名次。 */
   todayRank: number
 }

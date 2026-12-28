@@ -9,37 +9,37 @@ import type { EventDataTypes } from './eventDataTypes'
 
 export type GetApiEventGetParams = {
   /**
-   * 事件类型
+   * 可选事件类型筛选。
    */
   type?: EventDataTypes
   /**
-   * 时间范围: 开始
+   * 查询开始 Unix 时间戳（秒）。
    */
   start?: number
   /**
-   * 时间范围: 结束
+   * 查询结束 Unix 时间戳（秒）。
    */
   end?: number
   /**
-   * 分页偏移
+   * 分页偏移量。
    */
   offset?: number
   /**
-   * 分页数量
+   * 每页条数（1–100）。
    * @minimum 1
    * @maximum 100
    */
   limit?: number
   /**
-   * 筛选用户 UID
+   * 可选筛选用户 B 站 UID。
    */
   uid?: number
   /**
-   * 筛选用户 OUID
+   * 可选筛选用户 OUID。
    */
   ouid?: string
   /**
-   * 筛选用户名(模糊)
+   * 可选筛选用户名（模糊匹配）。
    */
   uname?: string
 }

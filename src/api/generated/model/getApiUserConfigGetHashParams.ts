@@ -7,5 +7,8 @@
  */
 
 export type GetApiUserConfigGetHashParams = {
+  /**
+   * 配置键名。
+   */
   name?: string
 }

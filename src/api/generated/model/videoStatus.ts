@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 视频审核状态。
+ *
+ * 可选值：0 = Pending（待审核。）；1 = Accepted（已通过。）；2 = Rejected（已拒绝。）
+ */
 export enum VideoStatus {
   Pending = 0,
   Accepted = 1,

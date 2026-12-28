@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站直播预约条目响应模型。
+ */
 export interface ResponseBiliLiveReserveItem {
+  /** 预约 ID。 */
   sid: number
+  /** 预约标题。 */
   title: string
+  /** 计划开播时间戳（Unix 秒）。 */
   planStart: number
+  /** 预约过期时间戳（Unix 秒）。 */
   expire: number
+  /** 当前预约人数。 */
   total: number
+  /** 映射到的 ISO 周年份。 */
   year: number
+  /** 映射到的 ISO 周次。 */
   week: number
+  /** 映射到的星期索引（0 至 6）。 */
   dayOfWeek: number
+  /** 计划开播时间（HH:mm）。 */
   time: string
 }

@@ -9,16 +9,28 @@ import type { ForumSetting } from './forumSetting'
 import type { ForumUserInfo } from './forumUserInfo'
 import type { ForumUserLevels } from './forumUserLevels'
 
+/**
+ * 讨论区基础信息。
+ */
 export interface ResponseForumBaseModel {
   owner: ForumUserInfo
+  /** 讨论区名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 讨论区简介。
+   * @nullable
+   */
   description?: string | null
+  /** 话题总数。 */
   topicCount: number
+  /** 创建时间（Unix 毫秒时间戳）。 */
   createAt: number
   level: ForumUserLevels
+  /** 当前用户是否已提交申请或已加入讨论区。 */
   isApplied: boolean
   settings: ForumSetting
+  /** 当前用户是否为管理员。 */
   isAdmin: boolean
+  /** 当前用户是否为成员。 */
   isMember: boolean
 }

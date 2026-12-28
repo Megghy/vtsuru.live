@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointCategoriesParams = {
+  /**
+   * 主播用户名或 ID，为空时默认查询当前登录主播
+   */
   id?: string
 }

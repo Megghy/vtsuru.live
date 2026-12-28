@@ -6,12 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝近期提问箱记录项。
+ */
 export interface FanQAItem {
+  /** 提问 ID。 */
   id: number
+  /** 提问正文。 */
   question: string
-  /** @nullable */
+  /**
+   * 主播回复正文（未回复时为空）。
+   * @nullable
+   */
   answer?: string | null
-  /** @nullable */
+  /**
+   * 提问标签。
+   * @nullable
+   */
   tag?: string | null
+  /** 提问创建时间。 */
   createdAt: string
 }

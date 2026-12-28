@@ -6,13 +6,27 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播场次绑定的录播视频信息。
+ */
 export interface ResponseLiveReplayInfo {
+  /** 直播场次 ID。 */
   liveId: string
-  /** @nullable */
+  /**
+   * 录播视频 BV 号。
+   * @nullable
+   */
   replayBvid?: string | null
-  /** @nullable */
+  /**
+   * 录播视频 AV 号。
+   * @nullable
+   */
   replayAid?: number | null
-  /** @nullable */
+  /**
+   * 录播视频标题。
+   * @nullable
+   */
   replayTitle?: string | null
+  /** 录播相对于直播开播时间的偏移秒数。 */
   replayOffsetSeconds: number
 }

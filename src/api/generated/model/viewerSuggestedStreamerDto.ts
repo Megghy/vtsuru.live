@@ -6,13 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 向观众推荐可投递名片的主播 DTO。
+ */
 export interface ViewerSuggestedStreamerDto {
+  /** 主播账号 ID。 */
   streamerId: number
+  /** 主播昵称。 */
   streamerName: string
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   streamerAvatar?: string | null
+  /** 主播是否开启自填名片。 */
   enableSelfCard: boolean
+  /** 当前观众是否已向其提交名片。 */
   hasSubmitted: boolean
+  /** 当前观众是否为主播在舰成员。 */
   isActiveGuard: boolean
+  /** 当前观众在该主播处的积分余额。 */
   point: number
 }

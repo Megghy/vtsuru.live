@@ -6,13 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 已认证 B 站观众基础信息。
+ */
 export interface ResponseBiliAuthBasicModel {
+  /** 站内认证记录 ID。 */
   id: number
+  /** B 站用户 UID。 */
   userId: number
+  /** B 站开放平台 OpenId。 */
   openId: string
-  /** @nullable */
+  /**
+   * 用户头像 URL。
+   * @nullable
+   */
   avatar?: string | null
-  /** @nullable */
+  /**
+   * 用户昵称。
+   * @nullable
+   */
   name?: string | null
+  /** 认证记录创建 Unix 时间戳（秒）。 */
   createAt: number
 }

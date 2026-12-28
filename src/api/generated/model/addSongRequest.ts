@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 向点歌队列添加歌曲的请求参数。
+ */
 export interface AddSongRequest {
+  /** 歌曲名称，最长 30 个字符。 */
   name: string
 }

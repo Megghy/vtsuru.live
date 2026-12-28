@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量调整观众积分结果
+ */
 export interface ResponseBatchAdjustPointsResult {
+  /** 成功条数 */
   succeededCount: number
+  /** 失败条数 */
   failedCount: number
+  /** 失败原因列表 */
   errors: string[]
 }

@@ -8,8 +8,12 @@
 import type { DanmakuUserInfo } from './danmakuUserInfo'
 import type { ResponseSongModel } from './responseSongModel'
 
+/**
+ * 听歌队列中的单首曲目。
+ */
 export interface WaitingMusicModel {
   from: DanmakuUserInfo
   music: ResponseSongModel
+  /** 是否置顶。 */
   isPinned: boolean
 }

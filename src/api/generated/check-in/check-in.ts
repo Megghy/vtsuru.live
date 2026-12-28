@@ -38,6 +38,10 @@ export const getPostApiCheckinAdminResetUrl = (params?: PostApiCheckinAdminReset
   return stringifiedParams.length > 0 ? `/api/checkin/admin/reset?${stringifiedParams}` : `/api/checkin/admin/reset`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 重置当前主播下指定观众或全部观众的签到数据。
+ */
 export const postApiCheckinAdminReset = async (
   params?: PostApiCheckinAdminResetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -52,6 +56,10 @@ export const getGetApiCheckinAdminUsersUrl = () => {
   return `/api/checkin/admin/users`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播下所有有签到记录的观众列表。
+ */
 export const getApiCheckinAdminUsers = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseUserCheckInModel> => {
@@ -66,6 +74,7 @@ export const getPostApiCheckinBatchCheckInUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号登录。
  * @summary 批量签到接口
  */
 export const postApiCheckinBatchCheckIn = async (
@@ -109,6 +118,7 @@ export const getPostApiCheckinCheckInForUrl = (params?: PostApiCheckinCheckInFor
 }
 
 /**
+ * 认证要求：需要账号登录。
  * @summary 主播为特定用户签到接口
  */
 export const postApiCheckinCheckInFor = async (
@@ -136,6 +146,7 @@ export const getPostApiCheckinCheckInUrl = (params?: PostApiCheckinCheckInParams
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 用户签到接口
  */
 export const postApiCheckinCheckIn = async (
@@ -162,6 +173,10 @@ export const getGetApiCheckinHistoryUrl = (params?: GetApiCheckinHistoryParams) 
   return stringifiedParams.length > 0 ? `/api/checkin/history?${stringifiedParams}` : `/api/checkin/history`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询指定观众在当前直播间的历史签到日期列表。
+ */
 export const getApiCheckinHistory = async (
   params?: GetApiCheckinHistoryParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -213,6 +228,9 @@ export const getGetApiCheckinRankingUrl = (params?: GetApiCheckinRankingParams) 
   return stringifiedParams.length > 0 ? `/api/checkin/ranking?${stringifiedParams}` : `/api/checkin/ranking`
 }
 
+/**
+ * @summary 获取指定主播的观众连续签到排行榜。
+ */
 export const getApiCheckinRanking = async (
   params?: GetApiCheckinRankingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -237,6 +255,10 @@ export const getGetApiCheckinStatusUrl = (params?: GetApiCheckinStatusParams) =>
   return stringifiedParams.length > 0 ? `/api/checkin/status?${stringifiedParams}` : `/api/checkin/status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询指定观众在当前直播间的签到状态或今日预估奖励。
+ */
 export const getApiCheckinStatus = async (
   params?: GetApiCheckinStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],

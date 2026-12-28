@@ -7,5 +7,8 @@
  */
 
 export type PostApiOrgOrgIdPointsSettingsUpdateParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   streamerId?: number
 }

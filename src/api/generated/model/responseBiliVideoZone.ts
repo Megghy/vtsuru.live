@@ -7,8 +7,14 @@
  */
 import type { ResponseBiliPartitionItem } from './responseBiliPartitionItem'
 
+/**
+ * B 站主分区及其子分区列表。
+ */
 export interface ResponseBiliVideoZone {
+  /** 主分区 ID。 */
   id: number
+  /** 主分区名称。 */
   name: string
+  /** 子分区列表。 */
   subs: ResponseBiliPartitionItem[]
 }

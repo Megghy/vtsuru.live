@@ -11,19 +11,39 @@ import type { ResponseBiliAuthBasicModel } from './responseBiliAuthBasicModel'
 import type { ResponseQATextReviewInfo } from './responseQATextReviewInfo'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 收件主播视角的提问箱消息响应模型。
+ */
 export interface ResponseQAInfoToTarget {
+  /** 是否已设为公开展示。 */
   isPublic: boolean
-  /** @nullable */
+  /**
+   * 提问者是否允许公开展示。
+   * @nullable
+   */
   senderAllowsPublic?: boolean | null
+  /** 提问者是否为站点注册用户。 */
   isSenderRegisted: boolean
+  /** 是否已收藏。 */
   isFavorite: boolean
-  /** @nullable */
+  /**
+   * 是否已读。
+   * @nullable
+   */
   isReaded?: boolean | null
-  /** @nullable */
+  /**
+   * 匿名提问者留下的通知邮箱。
+   * @nullable
+   */
   anonymousEmail?: string | null
+  /** 该匿名提问是否记录了可用于拉黑的来源标识。 */
   canBlacklistAnonymous: boolean
+  /** 提问记录 ID。 */
   id: number
-  /** @nullable */
+  /**
+   * 追问所属的首条提问 ID，首条提问本身为 null。
+   * @nullable
+   */
   threadRootId?: number | null
   /** 仅在提问者视角 (get-send) 的首条提问上计算 */
   canFollowUp: boolean
@@ -32,30 +52,61 @@ export interface ResponseQAInfoToTarget {
   target: ResponseUserBasicInfo
   question: QAMessage
   answer?: QAMessage
+  /** 回复是否经过编辑。 */
   isEdited: boolean
+  /** 发送时间戳（Unix 秒）。 */
   sendAt: number
+  /** 是否为匿名提问。 */
   isAnonymous: boolean
+  /** 非匿名提问是否已通过 B 站账号认证。 */
   isSenderBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 所属话题标签。
+   * @nullable
+   */
   tag?: string | null
   reviewResult?: ResponseQATextReviewInfo
-  /** @nullable */
+  /**
+   * 提问附带的图片列表。
+   * @nullable
+   */
   questionImages?: APIFileModel[] | null
-  /** @nullable */
+  /**
+   * 回复附带的图片列表。
+   * @nullable
+   */
   answerImages?: APIFileModel[] | null
   questionVoice?: APIFileModel
-  /** @nullable */
+  /**
+   * 提问语音时长（秒）。
+   * @nullable
+   */
   questionVoiceDurationSeconds?: number | null
-  /** @nullable */
+  /**
+   * 提问语音转写文本。
+   * @nullable
+   */
   questionVoiceTranscript?: string | null
-  /** @nullable */
+  /**
+   * 提问语音转写状态。
+   * @nullable
+   */
   questionVoiceTranscriptStatus?: string | null
   answerVoice?: APIFileModel
-  /** @nullable */
+  /**
+   * 回复语音时长（秒）。
+   * @nullable
+   */
   answerVoiceDurationSeconds?: number | null
-  /** @nullable */
+  /**
+   * 匿名提问者自定义昵称。
+   * @nullable
+   */
   anonymousName?: string | null
+  /** 是否置顶。 */
   isPinned: boolean
+  /** 点赞总数。 */
   likeCount: number
+  /** 当前访问者是否已点赞。 */
   isLiked: boolean
 }

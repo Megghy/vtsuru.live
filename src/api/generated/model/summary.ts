@@ -7,17 +7,34 @@
  */
 import type { User } from './user'
 
+/**
+ * 答谢名单汇总结果。
+ */
 export interface Summary {
+  /** 统计模式（如 range 或 live）。 */
   mode: string
-  /** @nullable */
+  /**
+   * 单场模式下的直播场次 ID。
+   * @nullable
+   */
   liveId?: string | null
-  /** @nullable */
+  /**
+   * 单场模式下的直播标题。
+   * @nullable
+   */
   liveTitle?: string | null
+  /** 统计起始时间戳。 */
   startAt: number
+  /** 统计结束时间戳。 */
   endAt: number
+  /** 涉及的直播场次数。 */
   sessionCount: number
+  /** 符合条件的观众总数。 */
   totalUserCount: number
+  /** 返回观众列表的礼赠件数合计。 */
   totalItemCount: number
+  /** 全部符合条件观众的礼赠件数合计。 */
   allItemCount: number
+  /** 按规则排序并截断后的观众列表。 */
   users: User[]
 }

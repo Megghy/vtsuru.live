@@ -7,6 +7,7 @@
  */
 
 /**
+ * 响应业务数据。
  * @nullable
  */
 export type ResponseResultOfDictionaryOfStringInt32Data = { [key: string]: number } | null

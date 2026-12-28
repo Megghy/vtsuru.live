@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountBlackListAddParams = {
+  /**
+   * 目标站内用户 ID。
+   */
   id?: number
 }

@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 准备 B 站账号认证绑定响应。
+ */
 export interface PrepareAccountBiliAuthResponse {
+  /** 后续完成绑定或登录时提交的一次性凭据。 */
   proof: string
+  /** 已验证的 B 站用户 UID。 */
   userId: number
+  /** 该 B 站账号是否已关联站内账号。 */
   linked: boolean
+  /** 凭据过期 Unix 时间戳（秒）。 */
   expiresAt: number
 }

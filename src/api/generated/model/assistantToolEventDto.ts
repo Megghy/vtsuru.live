@@ -10,15 +10,29 @@
  * 返回给前端展示的工具调用状态。
  */
 export interface AssistantToolEventDto {
+  /** 工具调用事件 ID。 */
   id: string
+  /** 工具内部名称。 */
   name: string
+  /** 工具面向用户的显示标题。 */
   title: string
+  /** 执行状态（如 running、completed、failed）。 */
   status: string
-  /** @nullable */
+  /**
+   * 工具执行结果摘要。
+   * @nullable
+   */
   summary?: string | null
-  /** @nullable */
+  /**
+   * 执行失败时的错误信息。
+   * @nullable
+   */
   error?: string | null
+  /** 事件时间戳（Unix 毫秒）。 */
   time: number
-  /** @nullable */
+  /**
+   * 工具执行耗时（毫秒）。
+   * @nullable
+   */
   durationMs?: number | null
 }

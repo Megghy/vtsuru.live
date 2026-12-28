@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织成员角色。
+ *
+ * 可选值：0 = Owner（组织所有者。）；1 = Admin（组织管理员。）；2 = Member（组织普通成员。）
+ */
 export enum OrgMemberRoles {
   Owner = 0,
   Admin = 1,

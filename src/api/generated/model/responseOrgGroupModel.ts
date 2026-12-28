@@ -6,13 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织主播分组信息。
+ */
 export interface ResponseOrgGroupModel {
+  /** 分组 ID。 */
   id: number
+  /** 分组名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 分组标签颜色。
+   * @nullable
+   */
   color?: string | null
-  /** @nullable */
+  /**
+   * 分组说明。
+   * @nullable
+   */
   description?: string | null
+  /** 排序权重。 */
   sortOrder: number
+  /** 分组内有效授权主播数。 */
   streamerCount: number
 }

@@ -7,7 +7,16 @@
  */
 
 export type GetApiLiveTranscriptActiveSegmentsParams = {
+  /**
+   * 直播场次 ID。
+   */
   liveId?: string
+  /**
+   * 转写任务 ID，可选。
+   */
   jobId?: string
+  /**
+   * 起始句段索引，从 0 开始。
+   */
   sinceIndex?: number
 }

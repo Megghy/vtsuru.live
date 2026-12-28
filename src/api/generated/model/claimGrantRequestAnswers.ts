@@ -7,6 +7,7 @@
  */
 
 /**
+ * 服务类商品表单回答
  * @nullable
  */
 export type ClaimGrantRequestAnswers = { [key: string]: string } | null

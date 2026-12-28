@@ -10,29 +10,59 @@ import type { ResponseSongModel } from './responseSongModel'
 import type { SongRequestFrom } from './songRequestFrom'
 import type { SongRequestStatus } from './songRequestStatus'
 
+/**
+ * 直播点播队列记录。
+ */
 export interface ResponseSongRequestModel {
+  /** 点播记录 ID。 */
   id: number
+  /** 点播曲名。 */
   songName: string
   song?: ResponseSongModel
   status: SongRequestStatus
   from: SongRequestFrom
-  /** @nullable */
+  /**
+   * SC 或礼物金额（如有）。
+   * @nullable
+   */
   price?: number | null
-  /** @nullable */
+  /**
+   * 消耗的积分数额（如有）。
+   * @nullable
+   */
   pointCost?: number | null
+  /** 消耗积分是否已退还。 */
   pointRefunded: boolean
+  /** 插队优先级。 */
   priorityLevel: number
-  /** @nullable */
+  /**
+   * 手动排序序号，为空时按规则排序。
+   * @nullable
+   */
   sortOrder?: number | null
+  /** 是否置顶。 */
   isPinned: boolean
   user?: DanmakuUserInfo
+  /** 点播创建时间（Unix 毫秒时间戳）。 */
   createAt: number
-  /** @nullable */
+  /**
+   * 开始演唱时间（Unix 毫秒时间戳）。
+   * @nullable
+   */
   startSingAt?: number | null
-  /** @nullable */
+  /**
+   * 完成演唱时间（Unix 毫秒时间戳）。
+   * @nullable
+   */
   finishAt?: number | null
-  /** @nullable */
+  /**
+   * 点播用户匿名唯一标识（根据主播设置可能为空）。
+   * @nullable
+   */
   requestBy?: string | null
-  /** @nullable */
+  /**
+   * 关联的直播场次 ID。
+   * @nullable
+   */
   liveId?: string | null
 }

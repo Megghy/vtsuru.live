@@ -7,10 +7,17 @@
  */
 import type { ResponseBiliAuthBasicModel } from './responseBiliAuthBasicModel'
 
+/**
+ * 观众积分账户信息模型
+ */
 export interface ResponsePointUserModel {
+  /** 当前积分余额 */
   point: number
+  /** 累计订单数量 */
   orderCount: number
+  /** 是否已完成 B 站账号认证 */
   isAuthed: boolean
   info?: ResponseBiliAuthBasicModel
+  /** 最近更新时间 Unix 时间戳（毫秒） */
   updateAt: number
 }

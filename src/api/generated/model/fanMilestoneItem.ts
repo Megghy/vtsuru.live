@@ -6,11 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 自动生成的粉丝互动里程碑。
+ */
 export interface FanMilestoneItem {
+  /** 里程碑唯一键。 */
   key: string
-  /** first_seen | first_guard | peak_interact | peak_spend | milestone_lives | anniversary */
+  /** 里程碑类型（first_seen、first_guard、peak_interact、peak_spend、milestone_lives 或 anniversary）。 */
   kind: string
+  /** 里程碑标题。 */
   title: string
+  /** 里程碑达成日期。 */
   date: string
+  /** 里程碑补充详情。 */
   detail: string
 }

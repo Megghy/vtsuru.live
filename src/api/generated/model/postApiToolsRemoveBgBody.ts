@@ -7,9 +7,14 @@
  */
 
 export type PostApiToolsRemoveBgBody = {
+  /** 待处理图片文件，最大 15 MB。 */
   file?: Blob | File
+  /** 抠图模型名称。 */
   model?: string
+  /** 处理模式。 */
   mode?: string
+  /** 输出图片格式。 */
   format?: string
+  /** 输出图片质量（1–100）。 */
   quality?: number
 }

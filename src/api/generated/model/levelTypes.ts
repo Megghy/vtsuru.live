@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 通知或消息级别类型。
+ *
+ * 可选值：0 = Info（常规信息。）；1 = Success（成功。）；2 = Warn（警告。）；3 = Error（错误。）
+ */
 export enum LevelTypes {
   Info = 0,
   Success = 1,

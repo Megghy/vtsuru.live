@@ -6,17 +6,60 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * API 密钥摘要信息。
+ */
 export interface KeyInfo {
+  /** 密钥唯一 ID。 */
   id: number
+  /** 密钥名称。 */
   name: string
+  /** 用于识别的密钥前缀。 */
   keyPrefix: string
+  /** 已授予的权限范围列表。 */
   scopes: string[]
+  /** 是否处于启用状态（暂停后拒绝调用，可随时恢复）。 */
+  isEnabled: boolean
+  /** 允许调用的 IP 或 CIDR 白名单列表，空列表表示不限制来源 IP。 */
+  allowedIps: string[]
+  /** 每分钟最大请求次数上限。 */
+  rateLimitPerMinute: number
+  /**
+   * 积分调整单次绝对值上限，为空表示不限制。
+   * @nullable
+   */
+  maxPointAdjust?: number | null
+  /** 是否允许通过此密钥扣减观众积分。 */
+  allowPointDeduct: boolean
+  /** 创建 Unix 时间戳（秒）。 */
   createdAt: number
-  /** @nullable */
+  /**
+   * 最近配置更新 Unix 时间戳（秒），未更新过时为空。
+   * @nullable
+   */
+  updatedAt?: number | null
+  /**
+   * 最近使用 Unix 时间戳（秒），未使用时为空。
+   * @nullable
+   */
   lastUsedAt?: number | null
-  /** @nullable */
+  /**
+   * 最近一次调用的客户端 IP，未使用时为空。
+   * @nullable
+   */
+  lastUsedIp?: string | null
+  /** 累计调用次数（含被拦截的调用）。 */
+  totalRequests: number
+  /**
+   * 过期 Unix 时间戳（秒），永久有效时为空。
+   * @nullable
+   */
   expiresAt?: number | null
+  /** 是否已吊销。 */
   isRevoked: boolean
-  /** @nullable */
+  /**
+   * 吊销 Unix 时间戳（秒），未吊销时为空。
+   * @nullable
+   */
   revokedAt?: number | null
 }

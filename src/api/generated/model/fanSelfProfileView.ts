@@ -6,17 +6,34 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝自填名片展示视图。
+ */
 export interface FanSelfProfileView {
+  /** 粉丝希望被称呼的昵称。 */
   preferredNickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 自填生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 自填生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
+  /** 是否允许公开展示生日。 */
   showBirthdayPublicly: boolean
+  /** 是否允许公开展示名片。 */
   showCardPublicly: boolean
+  /** 自填喜好内容。 */
   likes: string
+  /** 自填互动偏好。 */
   interactionPreference: string
+  /** 自我介绍正文。 */
   bio: string
+  /** 最近提交或更新时间。 */
   updatedAt: string
 }

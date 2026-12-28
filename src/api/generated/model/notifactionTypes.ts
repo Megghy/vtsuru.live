@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 站内通知类型。
+ *
+ * 可选值：0 = System（系统通知。）；1 = QABox（提问箱通知。）；2 = Org（组织相关通知。）；3 = SupportTicket（工单回复通知。）
+ */
 export enum NotifactionTypes {
   System = 0,
   QABox = 1,

@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新工单偏好设置请求参数。
+ */
 export interface UpdateSupportTicketPreferencesModel {
+  /** 是否公开展示。 */
   isPublic: boolean
+  /** 工作人员回复时是否发送邮件通知。 */
   emailOnStaffReply: boolean
 }

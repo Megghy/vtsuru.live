@@ -6,20 +6,45 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创作中心单日增量趋势点。
+ */
 export interface ClientPandectPoint {
+  /** 日期时间戳（Unix 秒，按东八区归一化到自然日）。 */
   dateKey: number
-  /** @nullable */
+  /**
+   * 当日新增播放量。
+   * @nullable
+   */
   views?: number | null
-  /** @nullable */
+  /**
+   * 当日新增点赞数。
+   * @nullable
+   */
   likes?: number | null
-  /** @nullable */
+  /**
+   * 当日新增投币数。
+   * @nullable
+   */
   coins?: number | null
-  /** @nullable */
+  /**
+   * 当日新增收藏数。
+   * @nullable
+   */
   favs?: number | null
-  /** @nullable */
+  /**
+   * 当日新增评论数。
+   * @nullable
+   */
   replies?: number | null
-  /** @nullable */
+  /**
+   * 当日新增分享数。
+   * @nullable
+   */
   shares?: number | null
-  /** @nullable */
+  /**
+   * 当日新增充电数。
+   * @nullable
+   */
   elec?: number | null
 }

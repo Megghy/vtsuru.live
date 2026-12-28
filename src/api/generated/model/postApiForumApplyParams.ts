@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumApplyParams = {
+  /**
+   * 讨论区拥有者的用户 ID。
+   */
   owner?: number
 }

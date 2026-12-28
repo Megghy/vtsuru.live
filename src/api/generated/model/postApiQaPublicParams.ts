@@ -7,7 +7,16 @@
  */
 
 export type PostApiQaPublicParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 是否公开展示。
+   */
   public?: boolean
+  /**
+   * 当提问者不允许公开时是否强制公开。
+   */
   force?: boolean
 }

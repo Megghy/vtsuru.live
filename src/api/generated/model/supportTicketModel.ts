@@ -11,25 +11,48 @@ import type { SupportTicketSource } from './supportTicketSource'
 import type { SupportTicketStatus } from './supportTicketStatus'
 import type { SupportTicketType } from './supportTicketType'
 
+/**
+ * 工单摘要与详情模型。
+ */
 export interface SupportTicketModel {
+  /** 工单 ID。 */
   id: number
+  /** 工单标题。 */
   title: string
   type: SupportTicketType
   status: SupportTicketStatus
   source: SupportTicketSource
+  /** 是否公开展示。 */
   isPublic: boolean
+  /** 工作人员回复时是否发送邮件通知。 */
   emailOnStaffReply: boolean
+  /** 创建时间（Unix 时间戳）。 */
   createTime: number
+  /** 更新时间（Unix 时间戳）。 */
   updateTime: number
+  /** 最后一条消息时间（Unix 时间戳）。 */
   lastMessageTime: number
-  /** @nullable */
+  /**
+   * 用户已读的最后一条消息 ID。
+   * @nullable
+   */
   userLastReadMessageId?: number | null
-  /** @nullable */
+  /**
+   * 最后一条消息 ID。
+   * @nullable
+   */
   lastMessageId?: number | null
+  /** 工单关联图片列表。 */
   images: SupportTicketImageModel[]
-  /** @nullable */
+  /**
+   * 完整消息列表（列表接口为 null）。
+   * @nullable
+   */
   messages?: SupportTicketMessageModel[] | null
+  /** 消息摘要预览文本。 */
   preview: string
+  /** 非系统消息数量。 */
   messageCount: number
+  /** 当前访问者是否为工单创建者。 */
   isOwner: boolean
 }

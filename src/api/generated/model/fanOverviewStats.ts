@@ -6,13 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝档案总览统计数据。
+ */
 export interface FanOverviewStats {
+  /** 档案总数。 */
   totalProfiles: number
+  /** 星标粉丝数量。 */
   starredCount: number
+  /** 近期即将过生日的人数。 */
   upcomingBirthdays: number
+  /** 待确认候选情报总数。 */
   pendingFactsCount: number
+  /** 未完成待办总数。 */
   openTodosCount: number
+  /** 已提交自填名片的粉丝数。 */
   selfSubmittedCount: number
+  /** 当前在舰粉丝数。 */
   activeGuardsCount: number
+  /** 沉睡老粉数量。 */
   dormantOldFansCount: number
 }

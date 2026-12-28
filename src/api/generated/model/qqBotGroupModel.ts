@@ -7,11 +7,19 @@
  */
 import type { QqBotGroupNotifyModel } from './qqBotGroupNotifyModel'
 
+/**
+ * 已绑定的 QQ 群信息。
+ */
 export interface QqBotGroupModel {
+  /** 绑定记录 ID。 */
   id: number
+  /** QQ 群 OpenID。 */
   groupOpenId: string
+  /** 群脱敏标识提示。 */
   groupHint: string
+  /** 绑定时间。 */
   boundAt: string
   notify: QqBotGroupNotifyModel
+  /** 今日已推送消息次数。 */
   todayPushCount: number
 }

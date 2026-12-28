@@ -8,12 +8,22 @@
 import type { SongPlatform } from './songPlatform'
 
 export type GetApiMusicSearchParams = {
+  /**
+   * 目标音乐平台。
+   */
   platform?: SongPlatform
+  /**
+   * 搜索关键词。
+   */
   keyword: string
   /**
+   * 返回结果数量上限（范围 1 至 25）。
    * @minimum 1
    * @maximum 25
    */
   limit?: number
+  /**
+   * 5sing 平台筛选条件（大于 0 时生效）。
+   */
   filter?: number
 }

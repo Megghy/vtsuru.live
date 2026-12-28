@@ -7,6 +7,12 @@
  */
 
 export type GetApiFanProfileCalendarEventsParams = {
+  /**
+   * 年份（2000–2100），为空取今年。
+   */
   year?: number
+  /**
+   * 月份（1–12），为空取当月。
+   */
   month?: number
 }

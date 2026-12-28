@@ -9,40 +9,79 @@ import type { EventDataTypes } from './eventDataTypes'
 import type { GiftPointType } from './giftPointType'
 import type { SettingPointGiftPercentMap } from './settingPointGiftPercentMap'
 
+/**
+ * 积分与签到系统设置。
+ */
 export interface SettingPoint {
+  /** 允许获取积分的直播事件类型列表。 */
   allowType: EventDataTypes[]
+  /** 开通或续费舰长赠送的积分。 */
   jianzhangPoint: number
+  /** 开通或续费提督赠送的积分。 */
   tiduPoint: number
+  /** 开通或续费总督赠送的积分。 */
   zongduPoint: number
+  /** 指定礼物名称对应的独立积分兑换比例映射表。 */
   giftPercentMap: SettingPointGiftPercentMap
+  /** SC（醒目留言）兑换积分的比例。 */
   scPointPercent?: number
+  /** 礼物兑换积分的比例。 */
   giftPointPercent: number
   giftAllowType: GiftPointType
   /** 是否在售罄时下架 */
   shouldDiscontinueWhenSoldOut: boolean
+  /** 是否启用签到功能。 */
   enableCheckIn: boolean
+  /** 弹幕签到触发关键词。 */
   checkInKeyword: string
+  /** 签到是否发放积分。 */
   givePointsForCheckIn: boolean
+  /** 基础签到奖励积分。 */
   baseCheckInPoints: number
+  /** 是否启用连续签到额外奖励。 */
   enableConsecutiveBonus: boolean
+  /** 连续签到每天额外奖励积分。 */
   bonusPointsPerDay: number
-  /** @nullable */
+  /**
+   * 连续签到的最大额外奖励积分，为空表示不封顶。
+   * @nullable
+   */
   maxBonusPoints?: number | null
+  /** 是否允许观众在网页端自助签到。 */
   allowSelfCheckIn: boolean
+  /** 签到是否需要完成 B 站认证。 */
   requireAuth: boolean
+  /** 是否启用每日首次弹幕奖励。 */
   enableDailyFirstDanmaku: boolean
+  /** 每日首次弹幕奖励积分。 */
   dailyFirstDanmakuPoints: number
+  /** 是否启用每日首次礼物奖励。 */
   enableDailyFirstGift: boolean
+  /** 每日首次礼物奖励的固定积分。 */
   dailyFirstGiftPoints: number
+  /** 每日首次礼物奖励是否按礼物价值比例计算。 */
   useDailyFirstGiftPercent: boolean
+  /** 每日首次礼物奖励的价值比例。 */
   dailyFirstGiftPercent: number
+  /** 每日首次互动奖励是否仅在开播时生效。 */
   dailyFirstOnlyOnStreaming: boolean
+  /** 签到是否仅在开播时生效。 */
   checkInOnlyOnStreaming: boolean
-  /** @nullable */
+  /**
+   * 当前积分赛季名称。
+   * @nullable
+   */
   seasonName?: string | null
-  /** @nullable */
+  /**
+   * 下次计划赛季结算时间戳（Unix 毫秒）。
+   * @nullable
+   */
   nextResetAt?: number | null
-  /** @nullable */
+  /**
+   * 默认赛季结转比例（0 到 1）。
+   * @nullable
+   */
   defaultCarryOverRate?: number | null
+  /** 到达下次计划赛季结算时间时是否自动执行结转。 */
   autoSeasonReset: boolean
 }

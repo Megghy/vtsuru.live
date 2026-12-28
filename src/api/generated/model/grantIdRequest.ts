@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发放记录 ID 请求模型
+ */
 export interface GrantIdRequest {
+  /** 发放记录 ID */
   id: number
 }

@@ -7,7 +7,12 @@
  */
 import type { ResponseQAInfoToTarget } from './responseQAInfoToTarget'
 
+/**
+ * 收到的提问列表及待审核数量响应模型。
+ */
 export interface TempResponseRecievedQuestions {
+  /** 收到的提问列表（已过滤删除及待审核条目）。 */
   questions: ResponseQAInfoToTarget[]
+  /** 当前待审核提问数量。 */
   reviewCount: number
 }

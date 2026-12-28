@@ -8,5 +8,8 @@
 import type { ConsumptionTypes } from './consumptionTypes'
 
 export type PostApiAccountUpdateConsumptionSettingParams = {
+  /**
+   * 扣费业务类型。
+   */
   type?: ConsumptionTypes
 }

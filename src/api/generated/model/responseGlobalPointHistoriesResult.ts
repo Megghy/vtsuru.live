@@ -7,12 +7,22 @@
  */
 import type { ResponsePointHistoryItemModel } from './responsePointHistoryItemModel'
 
+/**
+ * 全局积分流水分页与汇总结果
+ */
 export interface ResponseGlobalPointHistoriesResult {
+  /** 当前页流水列表 */
   items: ResponsePointHistoryItemModel[]
+  /** 符合条件的总条数 */
   total: number
+  /** 当前页码 */
   page: number
+  /** 每页条数 */
   pageSize: number
+  /** 筛选范围内累计获得积分 */
   totalEarned: number
+  /** 筛选范围内累计消耗积分（正数） */
   totalSpent: number
+  /** 筛选范围内净变动积分 */
   netChange: number
 }

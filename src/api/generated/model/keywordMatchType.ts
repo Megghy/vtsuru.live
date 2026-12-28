@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 关键词匹配模式。
+ *
+ * 可选值：0 = Full（完全匹配。）；1 = Contains（包含关键词匹配。）；2 = Regex（正则表达式匹配。）；3 = Prefix（前缀匹配。）
+ */
 export enum KeywordMatchType {
   Full = 0,
   Contains = 1,

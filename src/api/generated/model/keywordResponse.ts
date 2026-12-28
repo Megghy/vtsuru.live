@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播间签到关键词配置响应。
+ */
 export interface KeywordResponse {
+  /** 签到触发关键词。 */
   keyword: string
+  /** 是否启用签到功能。 */
   isEnabled: boolean
+  /** 是否要求观众完成 B 站认证后才能签到。 */
   requireAuth: boolean
 }

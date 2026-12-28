@@ -8,9 +8,24 @@
 import type { ForumTopicSortTypes } from './forumTopicSortTypes'
 
 export type GetApiForumGetTopicsParams = {
+  /**
+   * 讨论区拥有者的用户名或用户 ID。
+   */
   owner?: string
+  /**
+   * 话题排序方式。
+   */
   sort?: ForumTopicSortTypes
+  /**
+   * 每页条数（范围 1 至 50）。
+   */
   pageSize?: number
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 分区 ID，为空时查询全部分区。
+   */
   section?: number
 }

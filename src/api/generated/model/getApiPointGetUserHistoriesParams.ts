@@ -7,6 +7,12 @@
  */
 
 export type GetApiPointGetUserHistoriesParams = {
+  /**
+   * 观众 B 站 UID 或 OpenId（未传 authId 时使用）
+   */
   id?: string
+  /**
+   * 已认证观众 AuthId
+   */
   authId?: number
 }

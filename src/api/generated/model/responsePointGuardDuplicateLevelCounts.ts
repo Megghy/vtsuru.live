@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重复上舰等级数量统计
+ */
 export interface ResponsePointGuardDuplicateLevelCounts {
+  /** 舰长重复数量 */
   jianzhang: number
+  /** 提督重复数量 */
   tidu: number
+  /** 总督重复数量 */
   zongdu: number
+  /** 重复总数 */
   total: number
 }

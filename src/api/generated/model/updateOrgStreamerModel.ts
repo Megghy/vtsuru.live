@@ -7,18 +7,38 @@
  */
 import type { OrgStreamerStatuses } from './orgStreamerStatuses'
 
+/**
+ * 更新组织内主播信息的请求参数。
+ */
 export interface UpdateOrgStreamerModel {
+  /** 目标主播的用户 ID。 */
   targetStreamerUserId: number
   status?: OrgStreamerStatuses
-  /** @nullable */
+  /**
+   * 可选的组织备注，最长 200 个字符。
+   * @nullable
+   */
   note?: string | null
-  /** @nullable */
+  /**
+   * 可选的目标分组 ID。
+   * @nullable
+   */
   groupId?: number | null
+  /** 为 true 时清空该主播的分组归属。 */
   clearGroup: boolean
-  /** @nullable */
+  /**
+   * 可选的主播标签文本，最长 300 个字符。
+   * @nullable
+   */
   tags?: string | null
-  /** @nullable */
+  /**
+   * 可选的月度目标有效天数（1 到 31）；小于等于 0 时清空。
+   * @nullable
+   */
   monthlyTargetDays?: number | null
-  /** @nullable */
+  /**
+   * 可选的月度目标开播分钟数（1 到 44640）；小于等于 0 时清空。
+   * @nullable
+   */
   monthlyTargetMinutes?: number | null
 }

@@ -6,12 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * Azure TTS 语音合成请求参数。
+ */
 export interface AzureTTSRequest {
+  /** 待合成的文本内容。 */
   text: string
-  /** @nullable */
+  /**
+   * 音色标识。
+   * @nullable
+   */
   voice?: string | null
-  /** @nullable */
+  /**
+   * 语言区域代码，例如 zh-CN。
+   * @nullable
+   */
   language?: string | null
+  /** 语速倍率，范围 0.5 到 2.0。 */
   rate: number
+  /** 音高倍率，范围 0.5 到 2.0。 */
   pitch: number
 }

@@ -7,6 +7,12 @@
  */
 
 export type GetApiLiveRequestPlaybackStateParams = {
+  /**
+   * 主播用户 ID，小于等于 0 时使用当前登录用户。
+   */
   id?: number
+  /**
+   * 播放来源过滤（karaoke 或 music_request），可选。
+   */
   source?: string
 }

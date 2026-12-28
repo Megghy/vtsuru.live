@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import ObsLiveStatus from '../store/ObsLiveStatus.vue'
-import { useLiveTracking } from '../../sync/useLiveTracking'
 import {
   Minus,
   Pause,
@@ -8,6 +6,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
@@ -20,9 +19,11 @@ import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
 import { createEventDeduper, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { fetchOfficialLiveStats } from '@/shared/services/officialLiveStats'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
@@ -34,13 +35,23 @@ import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import { formatUserError } from '@/shared/utils'
 
+import { useLiveTracking } from '../../sync/useLiveTracking'
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import GoalDisplay from './GoalDisplay.vue'
-import { computeGoalEventDelta, formatCountdownClock, getVisibleRemainingMs } from './goalEngine'
-import { DEFAULT_GOAL_STATE } from './types'
-import type { GoalAction, GoalMetric, GoalMilestone, GoalMode, GoalState, GoalTheme } from './types'
+import { computeGoalEventDelta, formatDeltaSecondsLabel, getCountdownClockState } from './goalEngine'
+import { DEFAULT_GOAL_STATE, SAMPLE_GOAL_TIME_RULES } from './types'
+import type {
+  GoalAction,
+  GoalMetric,
+  GoalMilestone,
+  GoalMode,
+  GoalState,
+  GoalTheme,
+  GoalTimeRule,
+  GoalTimeRuleTrigger,
+} from './types'
 
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
@@ -103,7 +114,7 @@ const metricOptions: { label: string; value: GoalMetric; defaultUnit: string; de
   { label: '仅手动增减', value: 'manual', defaultUnit: '', defaultTitle: '直播自定义目标' },
 ]
 
-const clockDisplay = computed(() => formatCountdownClock(getVisibleRemainingMs(state.value, nowMs.value)))
+const clockState = computed(() => getCountdownClockState(state.value, nowMs.value))
 
 function handleMetricChange(metric: GoalMetric) {
   const meta = metricOptions.find((m) => m.value === metric)
@@ -127,30 +138,37 @@ function handleProgressDelta(amount: number) {
   sendAction({ type: 'DELTA_PROGRESS', amount, label })
 }
 
-function handleTimeDelta(seconds: number) {
+function handleTimeDelta(seconds: number, isCrit = false) {
   const addMs = seconds * 1000
   const now = Date.now()
-  const label = seconds >= 0 ? `+${Math.round(seconds / 60)}m` : `${Math.round(seconds / 60)}m`
+  const label = formatDeltaSecondsLabel(seconds, isCrit, Math.max(1, Number(state.value.critMultiplier ?? 2)))
   if (state.value.countdownPaused) {
-    const nextMs = Math.max(0, state.value.pausedRemainingMs + addMs)
+    const rawNext = state.value.pausedRemainingMs + addMs
+    const nextMs = state.value.overtimeMode ? rawNext : Math.max(0, rawNext)
     updateState({ pausedRemainingMs: nextMs, lastDeltaTick: now, lastDeltaText: label })
+  } else if (state.value.overtimeMode) {
+    const baseEnd = state.value.countdownEndAt || now
+    updateState({ countdownEndAt: baseEnd + addMs, lastDeltaTick: now, lastDeltaText: label })
   } else {
     const baseEnd = Math.max(now, state.value.countdownEndAt || now)
     updateState({ countdownEndAt: Math.max(now, baseEnd + addMs), lastDeltaTick: now, lastDeltaText: label })
   }
-  sendAction({ type: 'DELTA_TIME', seconds, label })
+  sendAction({ type: 'DELTA_TIME', seconds, label, isCrit })
 }
 
 function toggleCountdown() {
   const now = Date.now()
   if (state.value.countdownPaused) {
-    const remaining = Math.max(0, state.value.pausedRemainingMs)
+    const remaining = state.value.overtimeMode
+      ? state.value.pausedRemainingMs
+      : Math.max(0, state.value.pausedRemainingMs)
     updateState({
       countdownPaused: false,
       countdownEndAt: now + remaining,
     })
   } else {
-    const remaining = Math.max(0, state.value.countdownEndAt - now)
+    const rawRemaining = state.value.countdownEndAt - now
+    const remaining = state.value.overtimeMode ? rawRemaining : Math.max(0, rawRemaining)
     updateState({
       countdownPaused: true,
       pausedRemainingMs: remaining,
@@ -167,7 +185,6 @@ function resetCountdown(minutes = 60) {
   })
 }
 
-/** 一键从后端/B站同步当前真实基数（总舰长/粉丝数/本场点赞） */
 async function syncRealMetricBaseline() {
   isSyncingExternal.value = true
   try {
@@ -218,7 +235,8 @@ const canSyncBaseline = computed(
 // 里程碑编辑
 function addMilestone() {
   const list = [...(state.value.milestones ?? [])]
-  const nextTarget = list.length > 0 ? Math.max(...list.map((m) => m.target)) + 10 : Math.max(10, Math.round(state.value.target / 2))
+  const nextTarget =
+    list.length > 0 ? Math.max(...list.map((m) => m.target)) + 10 : Math.max(10, Math.round(state.value.target / 2))
   list.push({
     id: `ms-${Date.now()}`,
     target: nextTarget,
@@ -244,6 +262,44 @@ function removeMilestone(index: number) {
   updateState({ milestones: list })
 }
 
+// 规则化加减时编辑
+function addTimeRule() {
+  const list = [...(state.value.timeRules ?? [])]
+  list.push({
+    id: `rule-${Date.now()}`,
+    enabled: true,
+    label: '自定义规则',
+    trigger: 'gift',
+    keyword: '',
+    minYuan: 1,
+    deltaSeconds: 60,
+    multiplyByCount: true,
+  })
+  updateState({ timeRules: list })
+}
+
+function updateTimeRule(index: number, patch: Partial<GoalTimeRule>, debounced = false) {
+  const list = [...(state.value.timeRules ?? [])]
+  if (!list[index]) return
+  list[index] = { ...list[index], ...patch }
+  if (debounced) {
+    updateStateDebounced({ timeRules: list })
+  } else {
+    updateState({ timeRules: list })
+  }
+}
+
+function removeTimeRule(index: number) {
+  const list = [...(state.value.timeRules ?? [])]
+  list.splice(index, 1)
+  updateState({ timeRules: list })
+}
+
+function loadSampleRules() {
+  updateState({ timeRules: structuredClone(SAMPLE_GOAL_TIME_RULES) })
+  toast.success('已载入常用加减时规则模板')
+}
+
 function handleIncomingEvent(event: EventModel) {
   if (!autoTrackEvents.value) return
   if (
@@ -267,14 +323,26 @@ function handleIncomingEvent(event: EventModel) {
   })
   if (!res) return
   updateState(res.patch)
-  if (res.addedSeconds > 0) {
-    sendAction({ type: 'DELTA_TIME', seconds: res.addedSeconds, label: res.deltaText })
+  if (res.addedSeconds !== 0) {
+    sendAction({ type: 'DELTA_TIME', seconds: res.addedSeconds, label: res.deltaText, isCrit: res.isCrit })
   } else {
     sendAction({ type: 'DELTA_PROGRESS', amount: res.addedProgress, label: res.deltaText })
   }
 }
 
-function simulateEvent(kind: 'guard' | 'sc' | 'gift' | 'like') {
+function simulateEvent(kind: 'guard' | 'sc' | 'gift' | 'like' | 'deduct' | 'crit') {
+  if (kind === 'deduct') {
+    handleTimeDelta(-180, false)
+    toast.success('已模拟触发减时：-3m')
+    return
+  }
+  if (kind === 'crit') {
+    const mult = Math.max(2, Number(state.value.critMultiplier ?? 2))
+    handleTimeDelta(300 * mult, true)
+    toast.success(`已模拟触发暴击加时：×${mult}`)
+    return
+  }
+
   const payload =
     kind === 'guard'
       ? { type: EventDataTypes.Guard, priceYuan: 198, guardLevel: GuardLevel.Jianzhang, num: 1 }
@@ -290,26 +358,30 @@ function simulateEvent(kind: 'guard' | 'sc' | 'gift' | 'like') {
     return
   }
   updateState(res.patch)
-  if (res.addedSeconds > 0) {
-    sendAction({ type: 'DELTA_TIME', seconds: res.addedSeconds, label: res.deltaText })
+  if (res.addedSeconds !== 0) {
+    sendAction({ type: 'DELTA_TIME', seconds: res.addedSeconds, label: res.deltaText, isCrit: res.isCrit })
   } else {
     sendAction({ type: 'DELTA_PROGRESS', amount: res.addedProgress, label: res.deltaText })
   }
   toast.success(`已模拟触发: ${res.deltaText}`)
 }
 
-watch(autoTrackEvents, async (enabled) => {
-  if (enabled) {
-    danmakuClient.onEvent('all', handleIncomingEvent)
-    try {
-      await danmakuClient.ensureOpenlive()
-    } catch {
-      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+watch(
+  autoTrackEvents,
+  async (enabled) => {
+    if (enabled) {
+      danmakuClient.onEvent('all', handleIncomingEvent)
+      try {
+        await danmakuClient.ensureOpenlive()
+      } catch {
+        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+      }
+    } else {
+      danmakuClient.offEvent('all', handleIncomingEvent)
     }
-  } else {
-    danmakuClient.offEvent('all', handleIncomingEvent)
-  }
-}, { immediate: true })
+  },
+  { immediate: true },
+)
 
 onUnmounted(() => {
   if (clockTimer !== undefined) clearInterval(clockTimer)
@@ -320,8 +392,8 @@ onUnmounted(() => {
 <template>
   <ObsWidgetWorkbench
     component-id="goal"
-    title="目标进度与耐久加钟"
-    version="v1.1"
+    title="目标进度与规则化加班机"
+    version="v2.0"
     obs-path="/obs-store/goal"
     recommended-size="460 × 170 px"
     :channel-id="channelId"
@@ -421,8 +493,17 @@ onUnmounted(() => {
         class="space-y-2 rounded-md border border-border bg-background p-3"
       >
         <div class="flex-between text-xs">
-          <span class="text-muted-foreground">耐久倒计时</span>
-          <span class="font-mono font-bold text-sm tabular-nums">{{ clockDisplay }}</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-muted-foreground">耐久倒计时</span>
+            <Badge
+              v-if="clockState.isOvertime"
+              variant="secondary"
+              size="xs"
+            >
+              已超时正计
+            </Badge>
+          </div>
+          <span class="font-mono font-bold text-sm tabular-nums">{{ clockState.formatted }}</span>
         </div>
         <div class="flex flex-wrap gap-1.5">
           <Button
@@ -496,11 +577,22 @@ onUnmounted(() => {
           单品礼物×5
         </Button>
         <Button
+          v-if="state.mode !== 'goal'"
           size="xs"
           variant="outline"
-          @click="simulateEvent('like')"
+          @click="simulateEvent('deduct')"
         >
-          +10 赞
+          减时 -3m
+        </Button>
+        <Button
+          v-if="state.mode !== 'goal'"
+          size="xs"
+          variant="outline"
+          class="gap-1"
+          @click="simulateEvent('crit')"
+        >
+          <Sparkles class="size-3" />
+          暴击加时
         </Button>
       </div>
     </template>
@@ -662,7 +754,7 @@ onUnmounted(() => {
 
         <template v-if="state.mode !== 'goal'">
           <FormField
-            label="每 1 元礼物/SC 加钟 (秒)"
+            label="每 1 元默认加钟 (秒)"
             class="min-w-0"
           >
             <NumberField
@@ -673,7 +765,7 @@ onUnmounted(() => {
           </FormField>
 
           <FormField
-            label="舰长加钟 (秒)"
+            label="舰长默认加钟 (秒)"
             class="min-w-0"
           >
             <NumberField
@@ -684,7 +776,7 @@ onUnmounted(() => {
           </FormField>
 
           <FormField
-            label="提督加钟 (秒)"
+            label="提督默认加钟 (秒)"
             class="min-w-0"
           >
             <NumberField
@@ -695,7 +787,7 @@ onUnmounted(() => {
           </FormField>
 
           <FormField
-            label="总督加钟 (秒)"
+            label="总督默认加钟 (秒)"
             class="min-w-0"
           >
             <NumberField
@@ -704,8 +796,198 @@ onUnmounted(() => {
               @update:model-value="(v) => updateState({ secondsPerZongdu: v ?? 0 })"
             />
           </FormField>
+
+          <FormField
+            label="暴击触发概率 (%)"
+            description="0 表示关闭暴击"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.critChance ?? 0"
+              :min="0"
+              :max="100"
+              @update:model-value="(v) => updateState({ critChance: v ?? 0 })"
+            />
+          </FormField>
+
+          <FormField
+            label="暴击倍率 (×)"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.critMultiplier ?? 2"
+              :min="1.5"
+              :max="5"
+              :step="0.5"
+              @update:model-value="(v) => updateState({ critMultiplier: v ?? 2 })"
+            />
+          </FormField>
+
+          <FormField
+            label="归零提示文案"
+            class="min-w-0"
+          >
+            <Input
+              :model-value="state.zeroBannerText ?? ''"
+              placeholder="倒计时已结束"
+              @update:model-value="(v) => updateStateDebounced({ zeroBannerText: String(v) })"
+            />
+          </FormField>
         </template>
       </div>
+
+      <!-- 规则化加减时表 -->
+      <template v-if="state.mode !== 'goal'">
+        <Separator />
+
+        <div class="space-y-3">
+          <div class="flex-between flex-wrap gap-2">
+            <div>
+              <div class="text-xs font-semibold text-foreground">规则化加减时映射表</div>
+              <div class="text-[11px] text-muted-foreground">
+                命中规则时优先按规则计算（支持填负数实现送特定礼物减时）；未命中则回退上方默认换算
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <Button
+                size="xs"
+                variant="secondary"
+                @click="loadSampleRules"
+              >
+                载入示例规则
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                class="gap-1"
+                @click="addTimeRule"
+              >
+                <Plus class="size-3.5" />
+                新增规则
+              </Button>
+            </div>
+          </div>
+
+          <div
+            v-if="state.timeRules?.length"
+            class="space-y-2"
+          >
+            <div
+              v-for="(rule, idx) in state.timeRules"
+              :key="rule.id"
+              class="rounded-md border border-border bg-card/60 p-2.5 space-y-2"
+            >
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                <div class="md:col-span-2 min-w-0">
+                  <Select
+                    :model-value="rule.trigger"
+                    @update:model-value="(v) => updateTimeRule(idx, { trigger: v as GoalTimeRuleTrigger })"
+                  >
+                    <SelectTrigger class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="gift">礼物</SelectItem>
+                      <SelectItem value="sc">SC</SelectItem>
+                      <SelectItem value="guard">上舰</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div
+                  v-if="rule.trigger === 'gift'"
+                  class="md:col-span-3 min-w-0"
+                >
+                  <Input
+                    :model-value="rule.keyword ?? ''"
+                    placeholder="礼物名关键词（空=任意）"
+                    @update:model-value="(v) => updateTimeRule(idx, { keyword: String(v) }, true)"
+                  />
+                </div>
+                <div
+                  v-else-if="rule.trigger === 'guard'"
+                  class="md:col-span-3 min-w-0"
+                >
+                  <Select
+                    :model-value="String(rule.guardLevel ?? 0)"
+                    @update:model-value="(v) => updateTimeRule(idx, { guardLevel: Number(v) as 0 | 1 | 2 | 3 })"
+                  >
+                    <SelectTrigger class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">全部等级</SelectItem>
+                      <SelectItem value="3">仅舰长</SelectItem>
+                      <SelectItem value="2">仅提督</SelectItem>
+                      <SelectItem value="1">仅总督</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div
+                  v-else
+                  class="md:col-span-3 min-w-0"
+                >
+                  <Input
+                    :model-value="rule.label"
+                    placeholder="规则名称"
+                    @update:model-value="(v) => updateTimeRule(idx, { label: String(v) }, true)"
+                  />
+                </div>
+
+                <div class="md:col-span-2 min-w-0">
+                  <NumberField
+                    :model-value="rule.minYuan ?? 0"
+                    :min="0"
+                    :step="1"
+                    @update:model-value="(v) => updateTimeRule(idx, { minYuan: v ?? 0 })"
+                  />
+                </div>
+
+                <div class="md:col-span-3 min-w-0">
+                  <NumberField
+                    :model-value="rule.deltaSeconds"
+                    :min="-86400"
+                    :max="86400"
+                    :step="30"
+                    @update:model-value="(v) => updateTimeRule(idx, { deltaSeconds: v ?? 0 })"
+                  />
+                </div>
+
+                <div class="md:col-span-2 flex items-center justify-end gap-1.5">
+                  <Switch
+                    :model-value="rule.enabled"
+                    @update:model-value="(v: boolean) => updateTimeRule(idx, { enabled: v })"
+                  />
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label="删除加减时规则"
+                    @click="removeTimeRule(idx)"
+                  >
+                    <Trash2 class="size-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span>
+                  门槛 {{ rule.minYuan ?? 0 }} 元 · 变动
+                  <strong :class="rule.deltaSeconds >= 0 ? 'text-emerald-500' : 'text-sky-500'">
+                    {{ formatDeltaSecondsLabel(rule.deltaSeconds) }}
+                  </strong>
+                </span>
+                <div class="flex items-center gap-2">
+                  <span>按数量翻倍</span>
+                  <Switch
+                    :model-value="rule.multiplyByCount !== false"
+                    @update:model-value="(v: boolean) => updateTimeRule(idx, { multiplyByCount: v })"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
       <template v-if="state.mode !== 'subathon'">
         <Separator />
@@ -775,6 +1057,40 @@ onUnmounted(() => {
       <Separator />
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <SettingRow
+          title="浅色直播背景适配"
+          description="启用后自动切换高对比度暗色文字与边框"
+          variant="card"
+        >
+          <Switch
+            :model-value="Boolean(state.lightBackdrop)"
+            @update:model-value="(v: boolean) => updateState({ lightBackdrop: v })"
+          />
+        </SettingRow>
+
+        <SettingRow
+          v-if="state.mode !== 'goal'"
+          title="归零后转为超时正计时"
+          description="倒计时结束后继续累计 +HH:MM:SS"
+          variant="card"
+        >
+          <Switch
+            :model-value="Boolean(state.overtimeMode)"
+            @update:model-value="(v: boolean) => updateState({ overtimeMode: v })"
+          />
+        </SettingRow>
+
+        <SettingRow
+          v-if="state.mode !== 'goal'"
+          title="归零提示音"
+          variant="card"
+        >
+          <Switch
+            :model-value="state.zeroSoundEnabled !== false"
+            @update:model-value="(v: boolean) => updateState({ zeroSoundEnabled: v })"
+          />
+        </SettingRow>
+
         <SettingRow
           v-if="state.mode !== 'subathon'"
           title="显示完成百分比"

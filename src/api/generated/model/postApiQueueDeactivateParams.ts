@@ -7,5 +7,8 @@
  */
 
 export type PostApiQueueDeactivateParams = {
+  /**
+   * 是否退回观众消耗的积分。
+   */
   refundPoint?: boolean
 }

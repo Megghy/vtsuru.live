@@ -7,8 +7,14 @@
  */
 import type { ResponseSongRequestModel } from './responseSongRequestModel'
 
+/**
+ * 切歌操作结果。
+ */
 export interface FinishAndNextResult {
-  /** @nullable */
+  /**
+   * 被标记完成的原演唱中点播记录 ID，无则为空。
+   * @nullable
+   */
   finishedId?: number | null
   next?: ResponseSongRequestModel
 }

@@ -8,12 +8,22 @@
 import type { SupportTicketAuthorType } from './supportTicketAuthorType'
 import type { SupportTicketImageModel } from './supportTicketImageModel'
 
+/**
+ * 工单消息记录。
+ */
 export interface SupportTicketMessageModel {
+  /** 消息 ID。 */
   id: number
   authorType: SupportTicketAuthorType
-  /** @nullable */
+  /**
+   * 发送者用户 ID（非本人且非管理员查看时为 null）。
+   * @nullable
+   */
   authorUserId?: number | null
+  /** 消息正文。 */
   content: string
+  /** 发送时间（Unix 时间戳）。 */
   createTime: number
+  /** 附带的图片列表。 */
   images: SupportTicketImageModel[]
 }

@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 各等级大航海单次积分配置响应模型
+ */
 export interface ResponsePointGuardDuplicatePointValues {
+  /** 舰长积分 */
   jianzhang: number
+  /** 提督积分 */
   tidu: number
+  /** 总督积分 */
   zongdu: number
 }

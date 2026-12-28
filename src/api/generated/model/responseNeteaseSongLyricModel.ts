@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 网易云音乐歌词响应模型。
+ */
 export interface ResponseNeteaseSongLyricModel {
-  /** @nullable */
+  /**
+   * 原文 LRC 歌词。
+   * @nullable
+   */
   lyric?: string | null
-  /** @nullable */
+  /**
+   * 翻译 LRC 歌词。
+   * @nullable
+   */
   tlyric?: string | null
 }

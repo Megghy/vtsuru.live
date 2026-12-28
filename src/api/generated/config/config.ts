@@ -29,6 +29,10 @@ export const getGetApiUserConfigGetHashUrl = (params?: GetApiUserConfigGetHashPa
   return stringifiedParams.length > 0 ? `/api/user-config/get-hash?${stringifiedParams}` : `/api/user-config/get-hash`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 读取当前账号指定自定义配置的内容哈希。
+ */
 export const getApiUserConfigGetHash = async (
   params?: GetApiUserConfigGetHashParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -53,6 +57,9 @@ export const getGetApiUserConfigGetUserUrl = (params?: GetApiUserConfigGetUserPa
   return stringifiedParams.length > 0 ? `/api/user-config/get-user?${stringifiedParams}` : `/api/user-config/get-user`
 }
 
+/**
+ * @summary 读取指定用户的公开或当前用户有权访问的配置内容。
+ */
 export const getApiUserConfigGetUser = async (
   params?: GetApiUserConfigGetUserParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -77,6 +84,10 @@ export const getGetApiUserConfigGetUrl = (params?: GetApiUserConfigGetParams) =>
   return stringifiedParams.length > 0 ? `/api/user-config/get?${stringifiedParams}` : `/api/user-config/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 读取当前账号的指定自定义配置内容。
+ */
 export const getApiUserConfigGet = async (
   params?: GetApiUserConfigGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -91,6 +102,10 @@ export const getPostApiUserConfigSetUrl = () => {
   return `/api/user-config/set`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存当前账号的指定自定义配置。
+ */
 export const postApiUserConfigSet = async (
   updateConfigModel?: UpdateConfigModel,
   options?: Parameters<typeof vtsuruMutator>[1],

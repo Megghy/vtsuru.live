@@ -2,6 +2,13 @@ import type { RouteRecordRaw } from 'vue-router'
 
 const tools = [
   {
+    key: 'MaterialStudio',
+    path: 'material-studio',
+    manageName: 'ManageToolMaterialStudio',
+    title: 'VUP 物料工坊',
+    component: async () => import('@/apps/manage/pages/tools/ToolMaterialStudio.vue'),
+  },
+  {
     key: 'DynamicNineGrid',
     path: 'dynamic-nine-grid',
     manageName: 'ManageToolDynamicNineGrid',

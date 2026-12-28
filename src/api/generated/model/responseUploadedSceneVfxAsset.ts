@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 已上传场景 VFX 或滤镜素材的返回信息。
+ */
 export interface ResponseUploadedSceneVfxAsset {
+  /** 素材访问地址。 */
   url: string
+  /** 原始文件名。 */
   fileName: string
+  /** 小写文件扩展名（含点号）。 */
   ext: string
+  /** 文件大小（字节）。 */
   size: number
 }

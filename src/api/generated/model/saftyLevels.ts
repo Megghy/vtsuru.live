@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问箱内容安全审核等级。
+ *
+ * 可选值：0 = Disabled（关闭自动审核。）；1 = Low（低敏感度审核。）；2 = Medium（中等敏感度审核。）；3 = High（高敏感度审核。）
+ */
 export enum SaftyLevels {
   Disabled = 0,
   Low = 1,

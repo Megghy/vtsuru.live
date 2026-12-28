@@ -9,9 +9,11 @@ import { vtsuruMutator } from '../../orval-mutator'
 import type {
   GetApiFanCardPublicCardParams,
   GetApiFanCardPublicConfigParams,
+  GetApiFanCardViewerReviewJournalParams,
   GetApiFanCardViewerStreamerParams,
   PostApiFanCardViewerWithdrawParams,
   ResponseResultOfBoolean,
+  ResponseResultOfFanReviewJournalResponse,
   ResponseResultOfPublicFanCardResponse,
   ResponseResultOfPublicStreamerFanCardConfigResponse,
   ResponseResultOfViewerFanCardOverviewResponse,
@@ -82,12 +84,43 @@ export const getGetApiFanCardViewerOverviewUrl = () => {
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 观众中心：获取我的默认名片模板、已投递名片列表及可投递主播列表。
  */
 export const getApiFanCardViewerOverview = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfViewerFanCardOverviewResponse> => {
   return vtsuruMutator<ResponseResultOfViewerFanCardOverviewResponse>(getGetApiFanCardViewerOverviewUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiFanCardViewerReviewJournalUrl = (params?: GetApiFanCardViewerReviewJournalParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/fan-card/viewer/review-journal?${stringifiedParams}`
+    : `/api/fan-card/viewer/review-journal`
+}
+
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众自助侧：生成我与指定主播在时间区间内的回顾手账（不包含主播私密备注与记忆）。
+ */
+export const getApiFanCardViewerReviewJournal = async (
+  params?: GetApiFanCardViewerReviewJournalParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanReviewJournalResponse> => {
+  return vtsuruMutator<ResponseResultOfFanReviewJournalResponse>(getGetApiFanCardViewerReviewJournalUrl(params), {
     ...options,
     method: 'GET',
   })
@@ -110,6 +143,7 @@ export const getGetApiFanCardViewerStreamerUrl = (params?: GetApiFanCardViewerSt
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 观众侧：获取我在指定主播处的名片状态（若未投递则用模板预填）。
  */
 export const getApiFanCardViewerStreamer = async (
@@ -127,6 +161,7 @@ export const getPostApiFanCardViewerSubmitUrl = () => {
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 观众侧：向指定主播递交或更新个人粉丝名片。
  */
 export const postApiFanCardViewerSubmit = async (
@@ -160,6 +195,7 @@ export const getPostApiFanCardViewerTemplateUrl = () => {
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 观众中心：保存我的默认粉丝名片模板（可选同步更新已投递主播的名片）。
  */
 export const postApiFanCardViewerTemplate = async (
@@ -205,6 +241,7 @@ export const getPostApiFanCardViewerWithdrawUrl = (params?: PostApiFanCardViewer
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 观众侧：撤回并删除已向指定主播递交的个人粉丝名片。
  */
 export const postApiFanCardViewerWithdraw = async (

@@ -9,9 +9,24 @@ import type { RewardGrantSource } from './rewardGrantSource'
 import type { RewardGrantStatus } from './rewardGrantStatus'
 
 export type GetApiPointGrantsParams = {
+  /**
+   * 按发放状态筛选
+   */
   status?: RewardGrantStatus
+  /**
+   * 按发放来源筛选
+   */
   source?: RewardGrantSource
+  /**
+   * 按接收人 UID、昵称或备注筛选
+   */
   keyword?: string
+  /**
+   * 页码，从 1 开始
+   */
   page?: number
+  /**
+   * 每页条数，范围 1-200
+   */
   pageSize?: number
 }

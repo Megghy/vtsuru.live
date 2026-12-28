@@ -7,6 +7,12 @@
  */
 
 export type GetApiOrgInvitePreviewParams = {
+  /**
+   * 邀请类型：member 或 streamer。
+   */
   type?: string
+  /**
+   * 邀请令牌。
+   */
   token?: string
 }

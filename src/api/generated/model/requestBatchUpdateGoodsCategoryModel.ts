@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量修改商品分类请求模型
+ */
 export interface RequestBatchUpdateGoodsCategoryModel {
+  /** 待修改的商品 ID 列表 */
   ids: number[]
-  /** @nullable */
+  /**
+   * 目标分类 ID，为空或小于等于 0 表示取消分类
+   * @nullable
+   */
   categoryId?: number | null
 }

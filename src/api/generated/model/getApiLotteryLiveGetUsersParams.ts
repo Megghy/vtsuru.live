@@ -7,6 +7,12 @@
  */
 
 export type GetApiLotteryLiveGetUsersParams = {
+  /**
+   * 主播身份码，可选。
+   */
   code?: string
+  /**
+   * 主播用户 ID，小于等于 0 时使用当前登录用户。
+   */
   id?: number
 }

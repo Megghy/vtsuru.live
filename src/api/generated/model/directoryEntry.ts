@@ -6,15 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播目录条目。
+ */
 export interface DirectoryEntry {
+  /** 主播站内用户 ID。 */
   id: number
+  /** 主播名称。 */
   name: string
+  /** 头像 URL。 */
   avatar: string
+  /** B 站直播间房间号。 */
   roomId: number
+  /** 直播标题。 */
   title: string
+  /** 直播封面 URL。 */
   cover: string
+  /** 直播分区名称。 */
   area: string
+  /** 开播状态（live、offline 或 unknown）。 */
   status: string
+  /** 状态更新 Unix 时间戳。 */
   updatedAt: number
+  /** 当前登录用户是否已关注。 */
   isFollowing: boolean
 }

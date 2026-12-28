@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 文本审核命中的违规类型。
+ *
+ * 可选值：0 = SENSITIVE_TERM（敏感词。）；1 = HATE（仇恨辱骂。）；2 = VIOLENCE（暴力内容。）；3 = PORNOGRAPHY（色情低俗。）；4 = POLITICS（涉政敏感。）；5 = ADVERTISING（广告推销或导流。）；6 = AGGRESSION（恶意攻击。）；7 = PASSIVE_AGGRESSIVE（阴阳怪气或隐性攻击。）；8 = THREAT（人身威胁或恐吓。）；9 = TEASING（黑称或带刺调侃。）
+ */
 export enum ViolationTypes {
   SENSITIVE_TERM = 0,
   HATE = 1,

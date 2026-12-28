@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 下单时选中的商品子选项项
+ */
 export interface RequestBuySubItemModel {
+  /** 子选项 ID */
   subItemId: number
+  /** 兑换数量 */
   quantity: number
 }

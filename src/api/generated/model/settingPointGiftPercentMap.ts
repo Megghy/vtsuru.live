@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 指定礼物名称对应的独立积分兑换比例映射表。
+ */
 export type SettingPointGiftPercentMap = { [key: string]: number }

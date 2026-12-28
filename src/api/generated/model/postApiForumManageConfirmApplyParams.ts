@@ -7,6 +7,12 @@
  */
 
 export type PostApiForumManageConfirmApplyParams = {
+  /**
+   * 讨论区拥有者的用户 ID。
+   */
   forum?: number
+  /**
+   * 申请者的用户 ID。
+   */
   id?: number
 }

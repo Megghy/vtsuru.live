@@ -8,45 +8,90 @@
 import type { QueueGiftFilterType } from './queueGiftFilterType'
 import type { QueueSortType } from './queueSortType'
 
+/**
+ * 公开下发的点歌设置视图。
+ */
 export interface PublicSongRequestSetting {
+  /** 点播弹幕前缀关键词。 */
   orderPrefix: string
   sortType: QueueSortType
+  /** 列表是否倒序显示。 */
   isReverse: boolean
+  /** 是否仅在开播时接受点播。 */
   enableOnStreaming: boolean
+  /** 是否仅允许点播歌单内歌曲。 */
   onlyAllowSongList: boolean
+  /** 点播队列最大长度。 */
   queueMaxSize: number
+  /** 是否允许所有弹幕点播。 */
   allowAllDanmaku: boolean
+  /** 是否允许从网页点播。 */
   allowFromWeb: boolean
+  /** 是否允许匿名用户从网页点播。 */
   allowAnonymousFromWeb: boolean
+  /** 是否要求佩戴粉丝勋章。 */
   needWearFanMedal: boolean
+  /** 粉丝勋章最低等级，0 表示不限制。 */
   fanMedalMinLevel: number
+  /** 是否要求舰长资格。 */
   needJianzhang: boolean
+  /** 是否要求提督资格。 */
   needTidu: boolean
+  /** 是否要求总督资格。 */
   needZongdu: boolean
+  /** 是否允许通过 SC 点播。 */
   allowSC: boolean
-  /** @nullable */
+  /**
+   * SC 点播最低金额（元），为空表示不限制。
+   * @nullable
+   */
   scMinPrice?: number | null
+  /** 是否允许通过送礼物点播。 */
   allowGift: boolean
+  /** 允许触发点播的礼物名称列表。 */
   giftNames: string[]
-  /** @nullable */
+  /**
+   * 送礼点播的最低礼物价值（元），为空表示不限制。
+   * @nullable
+   */
   minGiftPrice?: number | null
   giftFilterType: QueueGiftFilterType
+  /** 是否启用网页点播冷却。 */
   enableWebCooldown: boolean
+  /** 网页点播冷却秒数。 */
   webCooldownSecond: number
+  /** 是否启用积分点播。 */
   enablePointRequest: boolean
+  /** 积分点播消耗积分数。 */
   pointRequestCost: number
+  /** 是否允许观众使用积分插队。 */
   allowPointPriority: boolean
+  /** 积分插队触发关键词。 */
   pointPriorityKeyword: string
+  /** 积分插队消耗积分数。 */
   pointPriorityCost: number
+  /** OBS 展示中是否显示资格要求信息。 */
   showRequireInfo: boolean
+  /** OBS 展示中是否显示点播用户名。 */
   showUserName: boolean
+  /** OBS 展示中是否显示粉丝勋章信息。 */
   showFanMadelInfo: boolean
-  /** @nullable */
+  /**
+   * OBS 点播列表标题。
+   * @nullable
+   */
   obsTitle?: string | null
-  /** @nullable */
+  /**
+   * OBS 今日已唱列表标题。
+   * @nullable
+   */
   obsTitleToday?: string | null
+  /** OBS 展示中是否显示歌曲原唱。 */
   showAuthor: boolean
+  /** OBS 展示中是否显示歌曲备注。 */
   showDescription: boolean
+  /** OBS 展示中是否显示 SC 或礼物金额。 */
   showPrice: boolean
+  /** OBS 队列为空时是否自动隐藏。 */
   hideWhenEmpty: boolean
 }

@@ -7,6 +7,12 @@
  */
 
 export type GetApiOrgOrgIdGuardsParams = {
+  /**
+   * 可选的主播分组 ID 筛选。
+   */
   groupId?: number
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
 }

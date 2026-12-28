@@ -7,8 +7,20 @@
  */
 
 export type PostApiCheckinCheckInForParams = {
+  /**
+   * 观众昵称。
+   */
   name?: string
+  /**
+   * 可选认证记录 ID。
+   */
   authId?: number
+  /**
+   * 可选 B 站 OpenId。
+   */
   oId?: string
+  /**
+   * 可选 B 站 UID。
+   */
   uId?: number
 }

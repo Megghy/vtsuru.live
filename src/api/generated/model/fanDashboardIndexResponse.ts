@@ -9,8 +9,14 @@ import type { FanDashboardActivityItem } from './fanDashboardActivityItem'
 import type { FanProfileDashboardItem } from './fanProfileDashboardItem'
 import type { FanReminderItem } from './fanReminderItem'
 
+/**
+ * 粉丝档案工作台索引响应。
+ */
 export interface FanDashboardIndexResponse {
+  /** 已建档粉丝摘要列表。 */
   profiles: FanProfileDashboardItem[]
+  /** 近期活跃粉丝互动列表。 */
   recentActivity: FanDashboardActivityItem[]
+  /** 即将到来的生日与纪念日提醒。 */
   upcomingReminders: FanReminderItem[]
 }

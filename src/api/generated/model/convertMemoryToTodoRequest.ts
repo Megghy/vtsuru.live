@@ -6,12 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 将记忆片段转为待办请求。
+ */
 export interface ConvertMemoryToTodoRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 来源记忆片段 ID。 */
   memoryId: string
-  /** @nullable */
+  /**
+   * 可选的截止日期。
+   * @nullable
+   */
   dueDate?: string | null
 }

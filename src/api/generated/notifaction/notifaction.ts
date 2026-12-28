@@ -18,6 +18,10 @@ export const getGetApiNotificationGetUnreadUrl = () => {
   return `/api/notification/get-unread`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的全部未读通知。
+ */
 export const getApiNotificationGetUnread = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseNotifaction> => {
@@ -41,6 +45,10 @@ export const getGetApiNotificationGetUrl = (params?: GetApiNotificationGetParams
   return stringifiedParams.length > 0 ? `/api/notification/get?${stringifiedParams}` : `/api/notification/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页获取当前用户的站内通知列表。
+ */
 export const getApiNotificationGet = async (
   params?: GetApiNotificationGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -70,6 +78,10 @@ export const getPostApiNotificationReadUrl = (params?: PostApiNotificationReadPa
   return stringifiedParams.length > 0 ? `/api/notification/read?${stringifiedParams}` : `/api/notification/read`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定通知标记为已读。
+ */
 export const postApiNotificationRead = async (
   params?: PostApiNotificationReadParams,
   options?: Parameters<typeof vtsuruMutator>[1],

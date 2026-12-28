@@ -8,7 +8,7 @@
 
 export type GetApiBiliRoomEmoticonsParams = {
   /**
-   * 直播间房间号
+   * 直播间房间号。
    */
   roomId?: number
 }

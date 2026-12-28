@@ -8,10 +8,18 @@
 import type { ResponseUserIndexModelLinks } from './responseUserIndexModelLinks'
 import type { VideoData } from './videoData'
 
+/**
+ * 用户个人主页展示数据。
+ */
 export interface ResponseUserIndexModel {
+  /** 主页推荐视频列表。 */
   videos: VideoData[]
+  /** 主页公告文本。 */
   notification: string
+  /** 自定义外链映射。 */
   links: ResponseUserIndexModelLinks
+  /** 外链展示顺序。 */
   linkOrder: string[]
+  /** 隐藏的页面区块标识列表。 */
   hiddenSections: string[]
 }

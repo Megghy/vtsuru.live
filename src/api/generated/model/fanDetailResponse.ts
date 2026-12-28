@@ -21,66 +21,138 @@ import type { FanSelfProfileView } from './fanSelfProfileView'
 import type { FanSongRequestItem } from './fanSongRequestItem'
 import type { FanTodoItem } from './fanTodoItem'
 
+/**
+ * 粉丝完整档案详情响应。
+ */
 export interface FanDetailResponse {
-  /** @nullable */
+  /**
+   * 档案记录 ID（未建档时为空）。
+   * @nullable
+   */
   profileId?: number | null
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 已合并的历史身份 ID 列表。 */
   aliasOUIds: string[]
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
+  /** 是否已在平台完成 B 站认证绑定。 */
   isAuthed: boolean
+  /** 是否已星标关注。 */
   isStarred: boolean
+  /** 关系阶段标签。 */
   relationStage: string
+  /** 主播备注称呼。 */
   nickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 生日来源（manual 或 self）。
+   * @nullable
+   */
   birthdaySource?: string | null
-  /** @nullable */
+  /**
+   * 距离下次生日的天数。
+   * @nullable
+   */
   daysUntilBirthday?: number | null
-  /** @nullable */
+  /**
+   * 主纪念日日期。
+   * @nullable
+   */
   anniversaryDate?: string | null
+  /** 自定义纪念日列表。 */
   anniversaries: FanAnniversaryItem[]
+  /** 档案标签列表。 */
   tags: string[]
+  /** 偏好与喜好备注。 */
   likes: string
+  /** 忌讳与雷区备注。 */
   taboos: string
+  /** 主播手写备注正文。 */
   note: string
+  /** 自定义扩展字段列表。 */
   customFields: FanCustomFieldItem[]
+  /** 最近一次观测到的 B 站昵称。 */
   latestKnownName: string
+  /** 历史曾用昵称列表。 */
   nameHistory: string[]
   selfProfile?: FanSelfProfileView
+  /** 约定与待办事项列表。 */
   todos: FanTodoItem[]
+  /** 档案记忆片段列表。 */
   memories: FanMemoryItem[]
+  /** 专属曲目列表。 */
   exclusiveSongs: FanExclusiveSongItem[]
+  /** 自动生成的里程碑列表。 */
   milestones: FanMilestoneItem[]
+  /** AI 生成的档案摘要。 */
   aiSummary: string
+  /** AI 总结的互动风格。 */
   aiStyle: string
+  /** AI 提炼的人设标签列表。 */
   aiPersonaTags: string[]
+  /** AI 提炼的共同梗列表。 */
   aiSharedMemes: string[]
-  /** @nullable */
+  /**
+   * AI 画像最近更新时间。
+   * @nullable
+   */
   aiUpdatedAt?: string | null
+  /** 待主播确认的候选情报列表。 */
   pendingFacts: FanCandidateFact[]
+  /** 累计参与直播场次数。 */
   liveCount: number
+  /** 累计发送弹幕数。 */
   danmakuCount: number
+  /** 累计送礼次数。 */
   giftCount: number
+  /** 累计发送 SC 次数。 */
   scCount: number
+  /** 累计上舰次数。 */
   guardCount: number
+  /** 累计互动总次数。 */
   interactCount: number
+  /** 累计消费总金额（元）。 */
   totalPrice: number
-  /** @nullable */
+  /**
+   * 首次互动时间。
+   * @nullable
+   */
   firstActiveAt?: string | null
-  /** @nullable */
+  /**
+   * 最近一次互动时间。
+   * @nullable
+   */
   lastActiveAt?: string | null
   guard?: FanGuardSummary
   point?: FanPointSummary
+  /** 近期参与直播列表。 */
   recentLives: FanLiveHistoryItem[]
+  /** 近期弹幕与事件明细。 */
   recentDanmakus: FanDanmakuItem[]
+  /** 近期积分兑换订单。 */
   recentOrders: FanOrderItem[]
+  /** 近期点歌记录。 */
   recentSongRequests: FanSongRequestItem[]
+  /** 近期提问箱记录。 */
   recentQAs: FanQAItem[]
 }

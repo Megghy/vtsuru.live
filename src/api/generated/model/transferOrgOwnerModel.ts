@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 移交组织所有权的请求参数。
+ */
 export interface TransferOrgOwnerModel {
+  /** 新 Owner 的用户 ID。 */
   targetUserId: number
 }

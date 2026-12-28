@@ -7,5 +7,8 @@
  */
 
 export type GetApiBiliImageProxyParams = {
+  /**
+   * 目标 B 站图片地址。
+   */
   url?: string
 }

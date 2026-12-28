@@ -6,14 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * AI 提取的待确认粉丝情报条目。
+ */
 export interface FanCandidateFact {
+  /** 候选情报 ID。 */
   id: string
   /** birthday | nickname | pronunciation | likes | tag | note | taboo | todo | memory */
   kind: string
+  /** 情报标签名称。 */
   label: string
+  /** 情报内容值。 */
   value: string
+  /** 提取依据原文。 */
   evidence: string
-  /** @nullable */
+  /**
+   * 来源直播场次 ID。
+   * @nullable
+   */
   sourceLiveId?: string | null
+  /** 创建时间。 */
   createdAt: string
 }

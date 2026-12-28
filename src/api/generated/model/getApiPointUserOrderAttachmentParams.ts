@@ -7,6 +7,12 @@
  */
 
 export type GetApiPointUserOrderAttachmentParams = {
+  /**
+   * 订单 ID
+   */
   orderId?: number
+  /**
+   * 附件文件 ID
+   */
   fileId?: number
 }

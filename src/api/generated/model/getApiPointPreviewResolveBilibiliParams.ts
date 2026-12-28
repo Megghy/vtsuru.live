@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointPreviewResolveBilibiliParams = {
+  /**
+   * B 站视频链接、短链或 BV 号
+   */
   input: string
 }

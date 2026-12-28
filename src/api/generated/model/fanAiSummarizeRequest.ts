@@ -6,11 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 生成单个粉丝 AI 画像摘要请求。
+ */
 export interface FanAiSummarizeRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
 }

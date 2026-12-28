@@ -30,6 +30,14 @@ export const getGetApiLotteryCommentsUrl = (params?: GetApiLotteryCommentsParams
   return stringifiedParams.length > 0 ? `/api/lottery/comments?${stringifiedParams}` : `/api/lottery/comments`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持抓取 B 站动态数据，请注册账号后使用
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 抓取指定 B 站动态的评论用户列表用于抽奖。
+ */
 export const getApiLotteryComments = async (
   params?: GetApiLotteryCommentsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -54,6 +62,14 @@ export const getGetApiLotteryForwardUrl = (params?: GetApiLotteryForwardParams) 
   return stringifiedParams.length > 0 ? `/api/lottery/forward?${stringifiedParams}` : `/api/lottery/forward`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持抓取 B 站动态数据，请注册账号后使用
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 抓取指定 B 站动态的转发用户列表用于抽奖。
+ */
 export const getApiLotteryForward = async (
   params?: GetApiLotteryForwardParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -80,6 +96,9 @@ export const getGetApiLotteryLiveGetUsersUrl = (params?: GetApiLotteryLiveGetUse
     : `/api/lottery/live/get-users`
 }
 
+/**
+ * @summary 获取指定主播当前的直播间抽奖状态与名单。
+ */
 export const getApiLotteryLiveGetUsers = async (
   params?: GetApiLotteryLiveGetUsersParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -94,6 +113,10 @@ export const getPostApiLotteryLiveUpdateUsersUrl = () => {
   return `/api/lottery/live/update-users`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新当前主播的直播间抽奖状态与名单并广播给挂件。
+ */
 export const postApiLotteryLiveUpdateUsers = async (
   updateLiveLotteryUsersModel?: UpdateLiveLotteryUsersModel,
   options?: Parameters<typeof vtsuruMutator>[1],

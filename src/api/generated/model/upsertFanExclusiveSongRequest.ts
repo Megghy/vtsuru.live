@@ -6,20 +6,45 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 新增或更新粉丝专属曲目请求。
+ */
 export interface UpsertFanExclusiveSongRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
-  /** @nullable */
+  /**
+   * 专属曲目 ID（为空表示新建）。
+   * @nullable
+   */
   songId?: string | null
+  /** 歌曲名称。 */
   songName: string
-  /** @nullable */
+  /**
+   * 歌手名称。
+   * @nullable
+   */
   artist?: string | null
-  /** @nullable */
+  /**
+   * 适用场景标签。
+   * @nullable
+   */
   sceneTag?: string | null
-  /** @nullable */
+  /**
+   * 曲目备注。
+   * @nullable
+   */
   note?: string | null
 }

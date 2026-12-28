@@ -7,7 +7,10 @@
  */
 
 export type PutApiTtsMimoVoicesCustomIdBody = {
+  /** 音色文字描述（仅 design 类型生效）。 */
   description?: string
+  /** 导演提示或语气说明。 */
   directorNote?: string
+  /** 新的参考音频文件（仅 clone 类型生效，mp3/wav，不超过 10MB）。 */
   audioFile?: Blob | File
 }

@@ -7,6 +7,12 @@
  */
 
 export type PostApiForumLikeTopicParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
+  /**
+   * true 为点赞，false 为取消点赞。
+   */
   like?: boolean
 }

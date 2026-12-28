@@ -7,8 +7,14 @@
  */
 import type { LotteryUserInfo } from './lotteryUserInfo'
 
+/**
+ * 动态评论或转发抽奖用户列表响应。
+ */
 export interface ResponseLotteryModel {
+  /** 数据抓取时间（Unix 毫秒时间戳）。 */
   createTime: number
+  /** 参与总数。 */
   total: number
+  /** 去重后的参与用户列表。 */
   users: LotteryUserInfo[]
 }

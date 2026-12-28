@@ -6,20 +6,41 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 离线转写任务状态视图。
+ */
 export interface OfflineJobView {
+  /** 转写任务 ID。 */
   jobId: string
+  /** 关联的直播场次 ID。 */
   liveId: string
+  /** 任务状态（如 queued、processing、completed、failed）。 */
   status: string
+  /** 音频或视频文件名。 */
   fileName: string
+  /** 识别语言代码。 */
   language: string
+  /** 媒体总时长（毫秒）。 */
   audioDurationMs: number
+  /** 已处理时长（毫秒）。 */
   processedMs: number
+  /** 处理进度（0 到 1）。 */
   progress: number
+  /** 已产出的字幕片段数。 */
   segmentCount: number
-  /** @nullable */
+  /**
+   * 上游累计处理耗时（毫秒）。
+   * @nullable
+   */
   processingMs?: number | null
-  /** @nullable */
+  /**
+   * 完成后落库的字幕会话 ID。
+   * @nullable
+   */
   sessionId?: string | null
-  /** @nullable */
+  /**
+   * 脱敏后的错误提示。
+   * @nullable
+   */
   error?: string | null
 }

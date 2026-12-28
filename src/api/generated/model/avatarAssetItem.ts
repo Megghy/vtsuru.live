@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * PNGTuber 立绘素材列表项。
+ */
 export interface AvatarAssetItem {
+  /** 素材所属用户 ID。 */
   userId: number
+  /** 素材内容 SHA-256 哈希标识。 */
   assetId: string
+  /** 图片宽度（像素）。 */
   width: number
+  /** 图片高度（像素）。 */
   height: number
+  /** 动画帧数，静态图为 1。 */
   frameCount: number
+  /** 存储占用的字节数。 */
   byteSize: number
+  /** 素材上传时间。 */
   createTime: string
+  /** 素材访问路径。 */
   url: string
+  /** 当前是否被任意 PNGTuber 频道配置引用。 */
   inUse: boolean
 }

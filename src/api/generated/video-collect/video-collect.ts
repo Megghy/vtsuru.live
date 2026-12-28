@@ -39,6 +39,10 @@ export const getPostApiVideoCollectAddUrl = () => {
   return `/api/video-collect/add`
 }
 
+/**
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 向指定征集表提交视频推荐（需通过 Turnstile 人机校验）。
+ */
 export const postApiVideoCollectAdd = async (
   requestAddVideo?: RequestAddVideo,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -69,6 +73,10 @@ export const getPostApiVideoCollectBatchImportUrl = () => {
   return `/api/video-collect/batch-import`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 由征集表所有者批量导入视频链接或 BV 号。
+ */
 export const postApiVideoCollectBatchImport = async (
   requestBatchImportVideos?: RequestBatchImportVideos,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -99,6 +107,10 @@ export const getPostApiVideoCollectBatchSetStatusUrl = () => {
   return `/api/video-collect/batch-set-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量修改征集表中多个视频的审核状态。
+ */
 export const postApiVideoCollectBatchSetStatus = async (
   requestBatchSetStatus?: RequestBatchSetStatus,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -129,6 +141,10 @@ export const getPostApiVideoCollectCreateUrl = () => {
   return `/api/video-collect/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建新的视频征集表。
+ */
 export const postApiVideoCollectCreate = async (
   requestVideoTable?: RequestVideoTable,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -169,6 +185,10 @@ export const getPostApiVideoCollectDeleteUrl = (params?: PostApiVideoCollectDele
   return stringifiedParams.length > 0 ? `/api/video-collect/delete?${stringifiedParams}` : `/api/video-collect/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定视频征集表。
+ */
 export const postApiVideoCollectDelete = async (
   params?: PostApiVideoCollectDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -193,6 +213,10 @@ export const getPostApiVideoCollectFinishUrl = (params?: PostApiVideoCollectFini
   return stringifiedParams.length > 0 ? `/api/video-collect/finish?${stringifiedParams}` : `/api/video-collect/finish`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 关闭或重新开启指定视频征集表。
+ */
 export const postApiVideoCollectFinish = async (
   params?: PostApiVideoCollectFinishParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -219,6 +243,9 @@ export const getGetApiVideoCollectGetActiveUrl = (params?: GetApiVideoCollectGet
     : `/api/video-collect/get-active`
 }
 
+/**
+ * @summary 获取指定用户当前进行中的视频征集表列表。
+ */
 export const getApiVideoCollectGetActive = async (
   params?: GetApiVideoCollectGetActiveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -236,6 +263,10 @@ export const getGetApiVideoCollectGetAllUrl = () => {
   return `/api/video-collect/get-all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录用户的全部视频征集表摘要。
+ */
 export const getApiVideoCollectGetAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfIEnumerableOfResponseVideoCollectModel> => {
@@ -259,6 +290,9 @@ export const getGetApiVideoCollectGetUrl = (params?: GetApiVideoCollectGetParams
   return stringifiedParams.length > 0 ? `/api/video-collect/get?${stringifiedParams}` : `/api/video-collect/get`
 }
 
+/**
+ * @summary 获取指定视频征集表详情（非管理员仅返回已通过审核的视频）。
+ */
 export const getApiVideoCollectGet = async (
   params?: GetApiVideoCollectGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -285,6 +319,9 @@ export const getGetApiVideoCollectMyAllSubmissionsUrl = (params?: GetApiVideoCol
     : `/api/video-collect/my-all-submissions`
 }
 
+/**
+ * @summary 分页查询当前已认证 B 站账号在所有征集表中的投稿记录。
+ */
 export const getApiVideoCollectMyAllSubmissions = async (
   params?: GetApiVideoCollectMyAllSubmissionsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -314,6 +351,9 @@ export const getGetApiVideoCollectMySubmissionsUrl = (params?: GetApiVideoCollec
     : `/api/video-collect/my-submissions`
 }
 
+/**
+ * @summary 获取当前已认证 B 站账号在指定征集表中的投稿记录。
+ */
 export const getApiVideoCollectMySubmissions = async (
   params?: GetApiVideoCollectMySubmissionsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -328,6 +368,9 @@ export const getGetApiVideoCollectPartitionsUrl = () => {
   return `/api/video-collect/partitions`
 }
 
+/**
+ * @summary 获取 B 站视频主分区及子分区字典。
+ */
 export const getApiVideoCollectPartitions = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseBiliVideoZoneArray> => {
@@ -341,6 +384,10 @@ export const getPostApiVideoCollectRemoveSenderUrl = () => {
   return `/api/video-collect/remove-sender`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 移除指定视频下的单条推荐记录（若无剩余记录则一并移除视频）。
+ */
 export const postApiVideoCollectRemoveSender = async (
   requestRemoveSender?: RequestRemoveSender,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -383,6 +430,10 @@ export const getPostApiVideoCollectRemoveVideoUrl = (params?: PostApiVideoCollec
     : `/api/video-collect/remove-video`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 从征集表中移除指定视频及其全部推荐记录。
+ */
 export const postApiVideoCollectRemoveVideo = async (
   params?: PostApiVideoCollectRemoveVideoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -397,6 +448,9 @@ export const getPostApiVideoCollectResolveVideoUrl = () => {
   return `/api/video-collect/resolve-video`
 }
 
+/**
+ * @summary 解析 B 站视频链接或 BV 号，并可选校验指定征集表的投稿规则。
+ */
 export const postApiVideoCollectResolveVideo = async (
   requestResolveVideo?: RequestResolveVideo,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -439,6 +493,10 @@ export const getPostApiVideoCollectSetStatusUrl = (params?: PostApiVideoCollectS
     : `/api/video-collect/set-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 修改征集表中指定视频的审核状态。
+ */
 export const postApiVideoCollectSetStatus = async (
   params?: PostApiVideoCollectSetStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -453,6 +511,10 @@ export const getPostApiVideoCollectSetWatchedUrl = () => {
   return `/api/video-collect/set-watched`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量标记征集表中视频的观看状态。
+ */
 export const postApiVideoCollectSetWatched = async (
   requestSetWatched?: RequestSetWatched,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -483,6 +545,10 @@ export const getPostApiVideoCollectUpdateUrl = () => {
   return `/api/video-collect/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定视频征集表的配置与规则。
+ */
 export const postApiVideoCollectUpdate = async (
   requestVideoTable?: RequestVideoTable,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -525,6 +591,9 @@ export const getPostApiVideoCollectWithdrawUrl = (params?: PostApiVideoCollectWi
     : `/api/video-collect/withdraw`
 }
 
+/**
+ * @summary 撤回当前 B 站账号在指定征集表中的待审核投稿。
+ */
 export const postApiVideoCollectWithdraw = async (
   params?: PostApiVideoCollectWithdrawParams,
   options?: Parameters<typeof vtsuruMutator>[1],

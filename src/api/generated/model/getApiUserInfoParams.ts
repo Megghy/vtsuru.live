@@ -8,11 +8,11 @@
 
 export type GetApiUserInfoParams = {
   /**
-   * 通过b站id获取用户信息
+   * B 站 UID。
    */
   uId?: number
   /**
-   * 通过本站 ID、用户名或展示页别名获取用户信息
+   * 站内用户 ID、用户名或展示页别名。
    */
   id?: string
 }

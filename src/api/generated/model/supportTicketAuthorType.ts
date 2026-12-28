@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工单消息发送者类型。
+ *
+ * 可选值：0 = User（用户。）；1 = Staff（工作人员。）；2 = System（系统消息。）
+ */
 export enum SupportTicketAuthorType {
   User = 0,
   Staff = 1,

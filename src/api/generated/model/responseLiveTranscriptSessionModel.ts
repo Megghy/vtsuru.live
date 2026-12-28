@@ -6,17 +6,33 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播语音转写会话信息。
+ */
 export interface ResponseLiveTranscriptSessionModel {
+  /** 转写会话 ID。 */
   id: string
+  /** 关联直播场次 ID。 */
   liveId: string
+  /** 转写服务提供方。 */
   provider: string
+  /** 使用的识别模型名称。 */
   model: string
+  /** 识别语言代码。 */
   language: string
+  /** 会话开始时间（Unix 毫秒时间戳）。 */
   startedAt: number
-  /** @nullable */
+  /**
+   * 会话结束时间（Unix 毫秒时间戳），进行中为空。
+   * @nullable
+   */
   endedAt?: number | null
+  /** 连接总时长（毫秒）。 */
   connectedDurationMs: number
+  /** 音频总时长（毫秒）。 */
   audioDurationMs: number
+  /** 有效语音时长（毫秒）。 */
   speechDurationMs: number
+  /** 识别句段数。 */
   utteranceCount: number
 }

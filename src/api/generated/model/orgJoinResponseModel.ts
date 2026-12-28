@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 响应组织邀请后的返回信息。
+ */
 export interface OrgJoinResponseModel {
+  /** 目标组织 ID。 */
   orgId: number
+  /** 目标组织名称。 */
   orgName: string
 }

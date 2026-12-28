@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountChangeBiliParams = {
+  /**
+   * 新的 B 站开放平台身份码。
+   */
   code?: string
 }

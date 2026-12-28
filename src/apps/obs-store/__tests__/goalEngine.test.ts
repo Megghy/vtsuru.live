@@ -6,6 +6,7 @@ import {
   computeGoalEventDelta,
   computeGoalProgressPercent,
   formatCountdownClock,
+  getCountdownClockState,
   getSortedMilestones,
 } from '../components/goal/goalEngine'
 import { DEFAULT_GOAL_STATE } from '../components/goal/types'
@@ -97,5 +98,96 @@ describe('goalEngine', () => {
     const sorted = getSortedMilestones(origin)
     expect(sorted.map((m) => m.id)).toEqual(['a', 'b'])
     expect(origin.map((m) => m.id)).toEqual(['b', 'a'])
+  })
+
+  it('自定义规则支持按礼物关键词减时与概率暴击倍率', () => {
+    const now = 1_700_000_000_000
+    const state = {
+      ...DEFAULT_GOAL_STATE,
+      mode: 'subathon' as const,
+      countdownPaused: false,
+      countdownEndAt: now + 600_000,
+      critChance: 100,
+      critMultiplier: 2,
+      timeRules: [
+        {
+          id: 'r1',
+          enabled: true,
+          label: '奶茶减时',
+          trigger: 'gift' as const,
+          keyword: '奶茶',
+          minYuan: 1,
+          deltaSeconds: -120,
+          multiplyByCount: true,
+        },
+      ],
+    }
+
+    const res = computeGoalEventDelta(
+      state,
+      { type: EventDataTypes.Gift, priceYuan: 10, num: 1, giftName: '续命奶茶' },
+      now,
+      0.1,
+    )
+
+    expect(res).not.toBeNull()
+    expect(res?.isCrit).toBe(true)
+    expect(res?.addedSeconds).toBe(-240)
+    expect(res?.patch.countdownEndAt).toBe(now + 360_000)
+    expect(res?.deltaText).toContain('暴击 ×2')
+  })
+
+  it('超时正计时模式在归零后继续输出 +HH:MM:SS', () => {
+    const now = 1_700_000_125_000
+    const state = {
+      ...DEFAULT_GOAL_STATE,
+      mode: 'subathon' as const,
+      countdownPaused: false,
+      overtimeMode: true,
+      countdownEndAt: now - 125_000,
+    }
+    const clock = getCountdownClockState(state, now)
+    expect(clock.isOvertime).toBe(true)
+    expect(clock.formatted).toBe('+00:02:05')
+  })
+
+  it('超时正计时暂停时保留负向 pausedRemainingMs，加减时与恢复不归零', () => {
+    const pauseAt = 1_700_000_125_000
+    const pausedOvertimeState = {
+      ...DEFAULT_GOAL_STATE,
+      mode: 'subathon' as const,
+      countdownPaused: true,
+      overtimeMode: true,
+      pausedRemainingMs: -125_000,
+      secondsPerYuan: 1,
+    }
+
+    const pausedClock = getCountdownClockState(pausedOvertimeState, pauseAt)
+    expect(pausedClock.isOvertime).toBe(true)
+    expect(pausedClock.overtimeMs).toBe(125_000)
+    expect(pausedClock.formatted).toBe('+00:02:05')
+
+    const delta = computeGoalEventDelta(
+      pausedOvertimeState,
+      { type: EventDataTypes.SC, priceYuan: 30 },
+      pauseAt,
+    )
+    expect(delta?.patch.pausedRemainingMs).toBe(-95_000)
+
+    const updatedPausedState = {
+      ...pausedOvertimeState,
+      pausedRemainingMs: delta?.patch.pausedRemainingMs ?? pausedOvertimeState.pausedRemainingMs,
+    }
+    expect(getCountdownClockState(updatedPausedState, pauseAt).formatted).toBe('+00:01:35')
+
+    const resumeAt = pauseAt + 10_000
+    const resumedState = {
+      ...updatedPausedState,
+      countdownPaused: false,
+      countdownEndAt: resumeAt + updatedPausedState.pausedRemainingMs,
+    }
+    const resumedClock = getCountdownClockState(resumedState, resumeAt + 5_000)
+    expect(resumedClock.isOvertime).toBe(true)
+    expect(resumedClock.formatted).toBe('+00:01:40')
   })
 })

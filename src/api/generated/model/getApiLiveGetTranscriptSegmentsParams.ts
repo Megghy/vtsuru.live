@@ -7,8 +7,20 @@
  */
 
 export type GetApiLiveGetTranscriptSegmentsParams = {
+  /**
+   * 直播场次 ID。
+   */
   liveId?: string
+  /**
+   * 转写会话 ID，为空时查询该场次全部会话。
+   */
   sessionId?: string
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页条数（范围 1 至 1000）。
+   */
   pageSize?: number
 }

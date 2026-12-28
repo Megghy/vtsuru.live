@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量导入视频到征集表的请求参数。
+ */
 export interface RequestBatchImportVideos {
+  /** 征集表 ID 或短 ID。 */
   tableId: string
+  /** 视频链接或 BV 号列表（单次最多 100 条）。 */
   bvids: string[]
 }

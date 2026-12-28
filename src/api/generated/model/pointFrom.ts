@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分变动来源。
+ *
+ * 可选值：0 = Danmaku（来自直播间弹幕或互动事件。）；1 = Manual（管理员或主播手动调整。）；2 = Use（积分兑换或消费扣除。）；3 = CheckIn（签到奖励。）；4 = DailyFirstInteraction（每日首次互动奖励。）
+ */
 export enum PointFrom {
   Danmaku = 0,
   Manual = 1,

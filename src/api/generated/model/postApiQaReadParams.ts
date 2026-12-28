@@ -7,6 +7,12 @@
  */
 
 export type PostApiQaReadParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 是否已读。
+   */
   read?: boolean
 }

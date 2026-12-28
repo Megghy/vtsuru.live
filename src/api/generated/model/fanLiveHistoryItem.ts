@@ -6,17 +6,32 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝单场直播互动历史。
+ */
 export interface FanLiveHistoryItem {
+  /** 直播场次 ID。 */
   liveId: string
+  /** 直播标题。 */
   title: string
+  /** 开播时间。 */
   startDate: string
+  /** 本场弹幕数。 */
   danmakuCount: number
+  /** 本场礼物数。 */
   giftCount: number
+  /** 本场 SC 数。 */
   scCount: number
+  /** 本场大航海次数。 */
   guardCount: number
+  /** 本场互动总次数。 */
   interactCount: number
+  /** 本场消费总额（元）。 */
   totalPrice: number
+  /** 本场首次互动时间。 */
   firstTime: string
+  /** 本场末次互动时间。 */
   lastTime: string
+  /** 本场最后使用的昵称。 */
   lastName: string
 }

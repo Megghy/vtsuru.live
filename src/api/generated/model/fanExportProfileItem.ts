@@ -11,33 +11,68 @@ import type { FanExclusiveSongItem } from './fanExclusiveSongItem'
 import type { FanMemoryItem } from './fanMemoryItem'
 import type { FanTodoItem } from './fanTodoItem'
 
+/**
+ * 导出的单条粉丝档案数据。
+ */
 export interface FanExportProfileItem {
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 是否已星标关注。 */
   isStarred: boolean
+  /** 关系阶段标签。 */
   relationStage: string
+  /** 最近一次观测到的昵称。 */
   latestKnownName: string
+  /** 主播备注称呼。 */
   nickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 主纪念日日期。
+   * @nullable
+   */
   anniversaryDate?: string | null
+  /** 自定义纪念日列表。 */
   anniversaries: FanAnniversaryItem[]
+  /** 档案标签列表。 */
   tags: string[]
+  /** 偏好与喜好备注。 */
   likes: string
+  /** 忌讳与雷区备注。 */
   taboos: string
+  /** 主播手写备注正文。 */
   note: string
+  /** 自定义扩展字段列表。 */
   customFields: FanCustomFieldItem[]
+  /** 约定与待办列表。 */
   todos: FanTodoItem[]
+  /** 记忆片段列表。 */
   memories: FanMemoryItem[]
+  /** 专属曲目列表。 */
   exclusiveSongs: FanExclusiveSongItem[]
+  /** AI 生成的档案摘要。 */
   aiSummary: string
+  /** AI 总结的互动风格。 */
   aiStyle: string
+  /** AI 提炼的人设标签列表。 */
   aiPersonaTags: string[]
+  /** AI 提炼的共同梗列表。 */
   aiSharedMemes: string[]
+  /** 最近更新时间。 */
   updatedAt: string
 }

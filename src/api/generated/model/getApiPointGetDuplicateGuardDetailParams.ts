@@ -7,18 +7,32 @@
  */
 
 export type GetApiPointGetDuplicateGuardDetailParams = {
+  /**
+   * 观众上舰身份标识 OUId
+   */
   guardOuId?: string
   /**
+   * 扫描近多少天的记录（1-90）
    * @minimum 1
    * @maximum 90
    */
   dayCount?: number
   /**
+   * 判重时间窗口秒数（1-30）
    * @minimum 1
    * @maximum 30
    */
   windowSeconds?: number
+  /**
+   * 是否包含直播中场次
+   */
   includeLiving?: boolean
+  /**
+   * 是否包含已结束场次
+   */
   includeFinished?: boolean
+  /**
+   * 是否排除已修复记录
+   */
   excludeFixed?: boolean
 }

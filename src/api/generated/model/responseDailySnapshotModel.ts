@@ -6,68 +6,165 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 账号每日数据快照。
+ */
 export interface ResponseDailySnapshotModel {
+  /** 快照日期（Unix 毫秒时间戳）。 */
   time: number
-  /** @nullable */
+  /**
+   * 累计获赞数。
+   * @nullable
+   */
   likeNum?: number | null
-  /** @nullable */
+  /**
+   * 视频稿件总数。
+   * @nullable
+   */
   archiveCount?: number | null
-  /** @nullable */
+  /**
+   * 专栏文章总数。
+   * @nullable
+   */
   articleCount?: number | null
-  /** @nullable */
+  /**
+   * 在任大航海总数。
+   * @nullable
+   */
   guardTotal?: number | null
-  /** @nullable */
+  /**
+   * 总督人数。
+   * @nullable
+   */
   governorCount?: number | null
-  /** @nullable */
+  /**
+   * 提督人数。
+   * @nullable
+   */
   admiralCount?: number | null
-  /** @nullable */
+  /**
+   * 舰长人数。
+   * @nullable
+   */
   captainCount?: number | null
-  /** @nullable */
+  /**
+   * 当日新增大航海人数。
+   * @nullable
+   */
   guardJoinedCount?: number | null
-  /** @nullable */
+  /**
+   * 当日流失大航海人数。
+   * @nullable
+   */
   guardLeftCount?: number | null
-  /** @nullable */
+  /**
+   * 在任大航海平均陪伴天数。
+   * @nullable
+   */
   guardAvgAccompanyDays?: number | null
-  /** @nullable */
+  /**
+   * 7 天内到期大航海人数。
+   * @nullable
+   */
   guardExpiring7dCount?: number | null
-  /** @nullable */
+  /**
+   * 30 天内到期大航海人数。
+   * @nullable
+   */
   guardExpiring30dCount?: number | null
-  /** @nullable */
+  /**
+   * 粉丝团成员总数。
+   * @nullable
+   */
   fansClubCount?: number | null
-  /** @nullable */
+  /**
+   * 粉丝牌状态码。
+   * @nullable
+   */
   fansClubMedalStatus?: number | null
-  /** @nullable */
+  /**
+   * 当月充电人数。
+   * @nullable
+   */
   elecMonthCount?: number | null
-  /** @nullable */
+  /**
+   * 累计充电人数。
+   * @nullable
+   */
   elecTotalCount?: number | null
-  /** @nullable */
+  /**
+   * 视频累计播放量。
+   * @nullable
+   */
   videoViews?: number | null
-  /** @nullable */
+  /**
+   * 专栏累计阅读量。
+   * @nullable
+   */
   articleViews?: number | null
-  /** @nullable */
+  /**
+   * 视频累计点赞数。
+   * @nullable
+   */
   videoLikes?: number | null
-  /** @nullable */
+  /**
+   * 视频累计投币数。
+   * @nullable
+   */
   videoCoins?: number | null
-  /** @nullable */
+  /**
+   * 视频累计收藏数。
+   * @nullable
+   */
   videoFavs?: number | null
-  /** @nullable */
+  /**
+   * 视频累计评论数。
+   * @nullable
+   */
   videoReplies?: number | null
-  /** @nullable */
+  /**
+   * 视频累计弹幕数。
+   * @nullable
+   */
   videoDanmaku?: number | null
-  /** @nullable */
+  /**
+   * 视频累计分享数。
+   * @nullable
+   */
   videoShares?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增播放量。
+   * @nullable
+   */
   creatorIncrViews?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增点赞数。
+   * @nullable
+   */
   creatorIncrLikes?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增投币数。
+   * @nullable
+   */
   creatorIncrCoins?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增收藏数。
+   * @nullable
+   */
   creatorIncrFavs?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增评论数。
+   * @nullable
+   */
   creatorIncrReplies?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增分享数。
+   * @nullable
+   */
   creatorIncrShares?: number | null
-  /** @nullable */
+  /**
+   * 创作中心统计的当日新增充电数。
+   * @nullable
+   */
   creatorIncrElec?: number | null
 }

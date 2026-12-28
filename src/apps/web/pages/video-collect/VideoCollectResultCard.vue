@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import {
   ArrowLeftRight,
   Check,
@@ -13,10 +14,9 @@ import {
   Timer,
   User,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import type { VideoCollectInfo, VideoData } from '@/api/generated/model'
-import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
@@ -35,6 +35,7 @@ const props = withDefaults(
     revealed?: boolean
     watched?: boolean
     featured?: boolean
+    rolling?: boolean
     canPushObs?: boolean
   }>(),
   {
@@ -42,6 +43,7 @@ const props = withDefaults(
     revealed: true,
     watched: false,
     featured: false,
+    rolling: false,
     canPushObs: false,
   },
 )
@@ -59,13 +61,51 @@ const otherSendersCount = computed(() => Math.max(0, props.item.info.senders.len
 const coverUrl = computed(() => normalizeBiliCoverUrl(props.item.video.cover))
 const videoPage = computed(() => Math.max(1, props.item.info.page || 1))
 const videoStartTime = computed(() => getEffectiveVideoStartTime(props.item.info))
+const isExpandedFeatured = computed(() => props.featured && !props.rolling)
+
+const quoteRef = ref<HTMLElement | null>(null)
+const isQuoteTruncated = ref(false)
+const sendersPopoverOpen = ref(false)
+
+function measureQuoteTruncation() {
+  if (isExpandedFeatured.value || !primarySender.value?.description) {
+    isQuoteTruncated.value = false
+    return
+  }
+  const el = quoteRef.value
+  if (!el) {
+    isQuoteTruncated.value = false
+    return
+  }
+  isQuoteTruncated.value = el.scrollHeight > el.clientHeight + 1
+}
+
+useResizeObserver(quoteRef, measureQuoteTruncation)
+onMounted(() => {
+  void document.fonts?.ready.then(measureQuoteTruncation)
+})
+watch(
+  [() => props.item.info.bvid, () => primarySender.value?.description, isExpandedFeatured, () => props.revealed],
+  () => {
+    sendersPopoverOpen.value = false
+    void nextTick(measureQuoteTruncation)
+  },
+  { immediate: true },
+)
 
 function handleCardClick() {
+  if (window.getSelection()?.toString().trim()) return
   if (props.presentation === 'flip' && !props.revealed) {
     emit('toggleReveal')
   } else {
     emit('select')
   }
+}
+
+function handleQuoteClick(event: MouseEvent) {
+  if (!isQuoteTruncated.value) return
+  event.stopPropagation()
+  sendersPopoverOpen.value = true
 }
 </script>
 
@@ -77,6 +117,7 @@ function handleCardClick() {
       'is-revealed': revealed,
       'is-watched': watched,
       'is-featured': featured,
+      'is-rolling': rolling,
     }"
     :aria-label="revealed || presentation === 'plain' ? `视频：${item.video.title}` : `第 ${index + 1} 个待翻牌视频`"
   >
@@ -211,27 +252,32 @@ function handleCardClick() {
                 <span class="sender-name">{{ primarySender.sender || '匿名粉丝' }}</span>
               </span>
 
-              <Popover v-if="otherSendersCount > 0">
+              <Popover
+                v-if="otherSendersCount > 0 || isQuoteTruncated"
+                v-model:open="sendersPopoverOpen"
+              >
                 <PopoverTrigger as-child>
-                  <Badge
+                  <Button
                     variant="secondary"
-                    size="xs"
-                    class="cursor-pointer shrink-0 hover:bg-secondary/80"
+                    size="none"
+                    class="sender-popover-trigger"
                     @click.stop
                   >
-                    +{{ otherSendersCount }} 人推荐
-                  </Badge>
+                    {{ otherSendersCount > 0 ? `+${otherSendersCount} 人推荐` : '查看全文' }}
+                  </Button>
                 </PopoverTrigger>
                 <PopoverContent
-                  class="w-72 p-2.5 space-y-2 text-xs"
+                  class="w-72 sm:w-80 p-2.5 space-y-2 text-xs"
                   @click.stop
                 >
-                  <div class="font-semibold text-foreground">全部推荐人 ({{ item.info.senders.length }})</div>
-                  <div class="space-y-1.5 max-h-52 overflow-y-auto scrollbar-thin pr-1">
+                  <div class="font-semibold text-foreground">
+                    {{ otherSendersCount > 0 ? `全部推荐人 (${item.info.senders.length})` : '推荐留言' }}
+                  </div>
+                  <div class="space-y-1.5 max-h-60 overflow-y-auto scrollbar-thin pr-1">
                     <div
                       v-for="(sender, sIdx) in item.info.senders"
                       :key="sIdx"
-                      class="p-1.5 rounded bg-muted/40 border border-border/60 space-y-0.5"
+                      class="p-2 rounded bg-muted/40 border border-border/60 space-y-1"
                     >
                       <div class="flex-between gap-1.5">
                         <span class="font-medium text-foreground truncate">{{ sender.sender || '匿名粉丝' }}</span>
@@ -248,9 +294,9 @@ function handleCardClick() {
                       </div>
                       <p
                         v-if="sender.description"
-                        class="text-[11px] text-muted-foreground leading-relaxed m-0"
+                        class="text-xs text-muted-foreground leading-relaxed m-0 break-words"
                       >
-                        “{{ sender.description }}”
+                        <span class="whitespace-pre-wrap">{{ sender.description }}</span>
                       </p>
                     </div>
                   </div>
@@ -260,10 +306,17 @@ function handleCardClick() {
             <SimpleTooltip
               v-if="primarySender.description"
               :content="primarySender.description"
+              :disabled="isExpandedFeatured"
+              content-class="whitespace-pre-wrap leading-relaxed"
             >
-              <p class="recommend-quote">
+              <p
+                ref="quoteRef"
+                class="recommend-quote"
+                :class="{ 'is-truncated': isQuoteTruncated }"
+                @click="handleQuoteClick"
+              >
                 <MessageSquare class="quote-icon size-3 inline-block" />
-                <span>{{ primarySender.description }}</span>
+                <span class="recommend-quote-text">{{ primarySender.description }}</span>
               </p>
             </SimpleTooltip>
             <span
@@ -278,6 +331,7 @@ function handleCardClick() {
           <SimpleTooltip
             v-else-if="item.video.description"
             :content="item.video.description"
+            content-class="whitespace-pre-wrap leading-relaxed"
           >
             <p class="video-desc">
               {{ item.video.description }}
@@ -494,27 +548,52 @@ function handleCardClick() {
 }
 
 .is-featured .video-result-card__details {
-  height: 152px;
   min-height: 152px;
-  max-height: 152px;
+  padding: 14px;
+}
+
+.is-featured:not(.is-rolling) .recommend-block {
+  padding: 8px 12px;
+}
+
+.is-featured:not(.is-rolling) .recommend-quote {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.is-featured:not(.is-rolling) .video-desc {
+  -webkit-line-clamp: 4;
+}
+
+.is-featured.is-rolling .video-result-card__details {
+  height: 168px;
+  min-height: 168px;
+  max-height: 168px;
   overflow: hidden;
 }
 
-.is-featured .video-title {
+.is-featured.is-rolling .video-title {
   height: 2.8em;
   line-height: 1.4;
   margin-bottom: 0;
 }
 
-.is-featured .recommend-block,
-.is-featured .video-desc,
-.is-featured .empty-desc-slot {
-  height: 58px;
-  min-height: 58px;
-  max-height: 58px;
+.is-featured.is-rolling .recommend-block,
+.is-featured.is-rolling .video-desc,
+.is-featured.is-rolling .empty-desc-slot {
+  height: 70px;
+  min-height: 70px;
+  max-height: 70px;
   margin-top: auto;
   overflow: hidden;
   box-sizing: border-box;
+}
+
+.is-featured.is-rolling .recommend-quote {
+  -webkit-line-clamp: 2;
 }
 
 .title-row {
@@ -606,17 +685,41 @@ function handleCardClick() {
   white-space: nowrap;
 }
 
+.sender-popover-trigger {
+  height: auto;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
 .recommend-quote {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
   color: var(--foreground);
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.45;
   font-style: italic;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   opacity: 0.92;
+}
+
+.recommend-quote.is-truncated {
+  cursor: pointer;
+}
+
+.recommend-quote.is-truncated:hover {
+  opacity: 1;
+}
+
+.recommend-quote-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .recommend-empty-note {
@@ -636,9 +739,10 @@ function handleCardClick() {
   overflow: hidden;
   color: var(--muted-foreground);
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .empty-desc-slot {

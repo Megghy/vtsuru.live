@@ -32,6 +32,10 @@ export const getPostApiVoteCreateUrl = () => {
   return `/api/vote/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建并启动新的弹幕投票会话。
+ */
 export const postApiVoteCreate = async (
   requestCreateBulletVote?: RequestCreateBulletVote,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -72,6 +76,10 @@ export const getPostApiVoteDeleteUrl = (params?: PostApiVoteDeleteParams) => {
   return stringifiedParams.length > 0 ? `/api/vote/delete?${stringifiedParams}` : `/api/vote/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定的历史投票会话。
+ */
 export const postApiVoteDelete = async (
   params?: PostApiVoteDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -96,6 +104,10 @@ export const getPostApiVoteEndUrl = (params?: PostApiVoteEndParams) => {
   return stringifiedParams.length > 0 ? `/api/vote/end?${stringifiedParams}` : `/api/vote/end`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动结束指定的投票会话。
+ */
 export const postApiVoteEnd = async (
   params?: PostApiVoteEndParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -110,6 +122,10 @@ export const getPostApiVoteExtendUrl = () => {
   return `/api/vote/extend`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 延长当前进行中投票的剩余时长。
+ */
 export const postApiVoteExtend = async (
   requestExtendVote?: RequestExtendVote,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -140,6 +156,10 @@ export const getGetApiVoteGetActiveUrl = () => {
   return `/api/vote/get-active`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户正在进行或已暂停的投票会话。
+ */
 export const getApiVoteGetActive = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseVoteSession> => {
@@ -153,6 +173,10 @@ export const getGetApiVoteGetConfigUrl = () => {
   return `/api/vote/get-config`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的弹幕投票配置。
+ */
 export const getApiVoteGetConfig = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfVoteConfig> => {
@@ -176,6 +200,10 @@ export const getGetApiVoteHistoryUrl = (params?: GetApiVoteHistoryParams) => {
   return stringifiedParams.length > 0 ? `/api/vote/history?${stringifiedParams}` : `/api/vote/history`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询当前用户的历史投票会话列表。
+ */
 export const getApiVoteHistory = async (
   params?: GetApiVoteHistoryParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -190,6 +218,10 @@ export const getPostApiVoteMergeOptionUrl = () => {
   return `/api/vote/merge-option`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将源选项合并至目标选项并累加票数。
+ */
 export const postApiVoteMergeOption = async (
   requestMergeVoteOption?: RequestMergeVoteOption,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -230,6 +262,9 @@ export const getGetApiVoteObsDataUrl = (params?: GetApiVoteObsDataParams) => {
   return stringifiedParams.length > 0 ? `/api/vote/obs-data?${stringifiedParams}` : `/api/vote/obs-data`
 }
 
+/**
+ * @summary 获取指定用户当前投票的 OBS 展示快照。
+ */
 export const getApiVoteObsData = async (
   params?: GetApiVoteObsDataParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -254,6 +289,9 @@ export const getGetApiVoteObsHashUrl = (params?: GetApiVoteObsHashParams) => {
   return stringifiedParams.length > 0 ? `/api/vote/obs-hash?${stringifiedParams}` : `/api/vote/obs-hash`
 }
 
+/**
+ * @summary 获取指定用户当前投票 OBS 快照的变更哈希。
+ */
 export const getApiVoteObsHash = async (
   params?: GetApiVoteObsHashParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -268,6 +306,10 @@ export const getPostApiVotePauseUrl = () => {
   return `/api/vote/pause`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 暂停当前进行中的投票会话。
+ */
 export const postApiVotePause = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseVoteSession> => {
@@ -281,6 +323,10 @@ export const getPostApiVoteRemoveOptionUrl = () => {
   return `/api/vote/remove-option`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 从当前投票会话中移除指定选项。
+ */
 export const postApiVoteRemoveOption = async (
   requestRemoveVoteOption?: RequestRemoveVoteOption,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -311,6 +357,10 @@ export const getPostApiVoteResumeUrl = () => {
   return `/api/vote/resume`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 恢复当前已暂停的投票会话。
+ */
 export const postApiVoteResume = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseVoteSession> => {
@@ -324,6 +374,10 @@ export const getPostApiVoteSaveConfigUrl = () => {
   return `/api/vote/save-config`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存当前用户的弹幕投票配置。
+ */
 export const postApiVoteSaveConfig = async (
   voteConfig?: VoteConfig,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -354,6 +408,10 @@ export const getPostApiVoteTiebreakDrawUrl = () => {
   return `/api/vote/tiebreak-draw`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 对平票会话执行随机抽签决出胜出选项。
+ */
 export const postApiVoteTiebreakDraw = async (
   requestTiebreakDraw?: RequestTiebreakDraw,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -384,6 +442,10 @@ export const getPostApiVoteTiebreakOvertimeUrl = () => {
   return `/api/vote/tiebreak-overtime`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 针对平票选项开启加时投票。
+ */
 export const postApiVoteTiebreakOvertime = async (
   requestTiebreakOvertime?: RequestTiebreakOvertime,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -414,6 +476,10 @@ export const getPostApiVoteTryVoteUrl = () => {
   return `/api/vote/try-vote`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 接收外部事件并尝试计入当前进行中的投票（EventFetcher 在线时忽略）。
+ */
 export const postApiVoteTryVote = async (
   requestProcessVoteEvent?: RequestProcessVoteEvent,
   options?: Parameters<typeof vtsuruMutator>[1],

@@ -7,7 +7,12 @@
  */
 import type { BatchResolveFactEntry } from './batchResolveFactEntry'
 
+/**
+ * 批量处理候选情报请求。
+ */
 export interface BatchResolveFactsRequest {
+  /** 待处理的候选情报列表。 */
   items: BatchResolveFactEntry[]
+  /** true 表示批量采纳，false 表示批量忽略。 */
   accept: boolean
 }

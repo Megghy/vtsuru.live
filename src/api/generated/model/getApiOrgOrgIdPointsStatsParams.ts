@@ -7,5 +7,8 @@
  */
 
 export type GetApiOrgOrgIdPointsStatsParams = {
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
 }

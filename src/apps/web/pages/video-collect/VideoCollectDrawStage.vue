@@ -51,6 +51,7 @@ const emit = defineEmits<{
         :index="acceptedVideos.indexOf(drawDisplayVideo)"
         presentation="plain"
         :featured="true"
+        :rolling="isDrawing"
         :revealed="true"
         :watched="watchedIds.includes(drawDisplayVideo.info.bvid ?? '')"
         :can-push-obs="canPushObs && Boolean(drawnVideo)"

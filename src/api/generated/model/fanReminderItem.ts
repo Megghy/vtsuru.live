@@ -6,27 +6,49 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝生日或纪念日提醒项。
+ */
 export interface FanReminderItem {
+  /** 档案记录 ID。 */
   profileId: number
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 优先展示名称。 */
   displayName: string
+  /** 最近一次观测到的昵称。 */
   latestKnownName: string
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
-  /** birthday | anniversary */
+  /** 提醒类型（birthday 或 anniversary）。 */
   kind: string
+  /** 提醒标题。 */
   title: string
+  /** 距离提醒日的天数。 */
   daysUntil: number
+  /** 提前提醒天数。 */
   remindDaysBefore: number
+  /** 提醒月份（1 到 12）。 */
   month: number
+  /** 提醒日期（1 到 31）。 */
   day: number
+  /** 格式化月日标签。 */
   dateLabel: string
-  /** @nullable */
+  /**
+   * 纪念日已满周年数（适用时）。
+   * @nullable
+   */
   years?: number | null
   /**
-   * manual | self
+   * 日期来源（manual 或 self）。
    * @nullable
    */
   source?: string | null

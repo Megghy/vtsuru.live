@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 主页自定义外链映射表（标题到 URL）。
+ */
 export type SettingIndexLinks = { [key: string]: string }

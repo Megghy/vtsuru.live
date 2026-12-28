@@ -6,18 +6,40 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 新增或更新粉丝待办请求。
+ */
 export interface UpsertFanTodoRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
-  /** @nullable */
+  /**
+   * 待办 ID（为空表示新建）。
+   * @nullable
+   */
   todoId?: string | null
+  /** 待办内容。 */
   content: string
-  /** @nullable */
+  /**
+   * 截止日期。
+   * @nullable
+   */
   dueDate?: string | null
-  /** @nullable */
+  /**
+   * 是否已完成。
+   * @nullable
+   */
   done?: boolean | null
 }

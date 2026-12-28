@@ -6,19 +6,30 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新 OBS 组件同步状态的请求参数。
+ */
 export interface RequestObsSyncUpdate {
   /**
+   * 组件标识名称。
    * @minLength 1
    * @maxLength 64
    */
   component: string
-  /** @maxLength 64 */
+  /**
+   * 组件实例频道名，默认为 default。
+   * @maxLength 64
+   */
   channel: string
   /**
+   * 组件配置状态 JSON 对象字符串，最大 64 KB。
    * @minLength 1
    * @maxLength 65536
    */
   data: string
-  /** @maxLength 64 */
+  /**
+   * 乐观锁校验用的上一版本状态哈希值，首次写入传空字符串。
+   * @maxLength 64
+   */
   expectedHash: string
 }

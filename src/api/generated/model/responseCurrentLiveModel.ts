@@ -7,6 +7,9 @@
  */
 import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
 
+/**
+ * 当前正在进行的直播场次信息。
+ */
 export interface ResponseCurrentLiveModel {
   live?: ResponseLiveInfoModel
 }

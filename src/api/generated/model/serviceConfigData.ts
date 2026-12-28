@@ -7,13 +7,27 @@
  */
 import type { ServiceField } from './serviceField'
 
+/**
+ * 服务类商品扩展配置。
+ */
 export interface ServiceConfigData {
+  /** 买家需填写的表单字段列表。 */
   fields: ServiceField[]
-  /** @nullable */
+  /**
+   * 服务规则或说明文本。
+   * @nullable
+   */
   rules?: string | null
-  /** @nullable */
+  /**
+   * 预计交付天数。
+   * @nullable
+   */
   estimatedDays?: number | null
+  /** 是否暂停接单。 */
   paused: boolean
-  /** @nullable */
+  /**
+   * 最大同时进行中的订单数。
+   * @nullable
+   */
   maxActiveOrders?: number | null
 }

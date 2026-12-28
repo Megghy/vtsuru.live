@@ -7,14 +7,27 @@
  */
 import type { DailyStats } from './dailyStats'
 
+/**
+ * 公开直播统计概览数据。
+ */
 export interface OverviewStats {
+  /** 是否开启了公开直播摘要。 */
   enabled: boolean
+  /** 是否开启了公开收入统计。 */
   incomeEnabled: boolean
+  /** 统计天数范围。 */
   days: number
+  /** 范围内总场次数。 */
   totalSessions: number
+  /** 范围内总直播时长（分钟）。 */
   totalDurationMinutes: number
+  /** 范围内总弹幕数。 */
   totalDanmaku: number
-  /** @nullable */
+  /**
+   * 范围内总收入金额，未开启收入统计时为 null。
+   * @nullable
+   */
   totalIncome?: number | null
+  /** 按日明细列表。 */
   daily: DailyStats[]
 }

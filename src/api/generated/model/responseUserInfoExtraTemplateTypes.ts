@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 各公开页面的展示模板类型映射。
+ */
 export type ResponseUserInfoExtraTemplateTypes = { [key: string]: string }

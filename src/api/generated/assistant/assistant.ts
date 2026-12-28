@@ -13,17 +13,11 @@ import type {
   AssistantScheduleRequest,
   AssistantUpdateRequest,
   GetApiAssistantConversationsParams,
-  KnowledgeAdminSearchRequest,
-  KnowledgeSyncRequest,
   PaginationResponseOfListOfAssistantConversationDto,
-  PostApiAssistantKnowledgeReloadParams,
   ResponseResult,
   ResponseResultOfAssistantPersonaDto,
   ResponseResultOfAssistantProposalDto,
   ResponseResultOfAssistantQuotaDto,
-  ResponseResultOfKnowledgeOverviewSnapshot,
-  ResponseResultOfKnowledgeSearchResult,
-  ResponseResultOfKnowledgeSyncResult,
   ResponseResultOfListOfAssistantDigestItem,
   ResponseResultOfListOfAssistantHistoryMessageDto,
 } from '../model'
@@ -33,6 +27,7 @@ export const getPostApiAssistantActionsIdApproveUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 审批通过并执行指定提案。
  */
 export const postApiAssistantActionsIdApprove = async (
@@ -50,6 +45,7 @@ export const getPostApiAssistantActionsIdCancelScheduleUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 取消提案的定时执行。
  */
 export const postApiAssistantActionsIdCancelSchedule = async (
@@ -67,6 +63,7 @@ export const getPostApiAssistantActionsIdRejectUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 拒绝指定提案。
  */
 export const postApiAssistantActionsIdReject = async (
@@ -84,7 +81,8 @@ export const getPostApiAssistantActionsIdRollbackUrl = (id: number) => {
 }
 
 /**
- * @summary 一键回滚已执行完成的提案 (仅支持回滚快照的类型)。
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 一键回滚已执行完成的提案（仅支持回滚快照的类型）。
  */
 export const postApiAssistantActionsIdRollback = async (
   id: number,
@@ -101,7 +99,8 @@ export const getPostApiAssistantActionsIdScheduleUrl = (id: number) => {
 }
 
 /**
- * @summary 设定提案在指定时间自动执行 (定时执行)。
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 设定提案在指定时间自动执行（定时执行）。
  */
 export const postApiAssistantActionsIdSchedule = async (
   id: number,
@@ -135,7 +134,8 @@ export const getPostApiAssistantActionsIdUpdateUrl = (id: number) => {
 }
 
 /**
- * @summary 编辑提案的展示字段, 重新校验后回到待确认。
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 编辑提案的展示字段，重新校验后回到待确认。
  */
 export const postApiAssistantActionsIdUpdate = async (
   id: number,
@@ -181,7 +181,8 @@ export const getGetApiAssistantConversationsUrl = (params?: GetApiAssistantConve
 }
 
 /**
- * @summary 会话列表 (按最后活动时间倒序, 分页)。
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 会话列表（按最后活动时间倒序，分页）。
  */
 export const getApiAssistantConversations = async (
   params?: GetApiAssistantConversationsParams,
@@ -198,6 +199,7 @@ export const getPostApiAssistantConversationsIdDeleteUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 删除会话。
  */
 export const postApiAssistantConversationsIdDelete = async (
@@ -215,6 +217,7 @@ export const getGetApiAssistantConversationsIdMessagesUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 某会话的全部历史消息。
  */
 export const getApiAssistantConversationsIdMessages = async (
@@ -235,6 +238,7 @@ export const getPostApiAssistantConversationsIdRenameUrl = (id: number) => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 重命名会话。
  */
 export const postApiAssistantConversationsIdRename = async (
@@ -269,6 +273,7 @@ export const getGetApiAssistantDigestUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 主动建议提示: 当前主播后台的待办概览 (未回复提问 / 待处理订单 / 即将截止征集)。
  */
 export const getApiAssistantDigest = async (
@@ -280,123 +285,13 @@ export const getApiAssistantDigest = async (
   })
 }
 
-export const getGetApiAssistantKnowledgeOverviewUrl = () => {
-  return `/api/assistant/knowledge/overview`
-}
-
-/**
- * @summary [管理员] 查看混合知识库概览 (向量状态、各 scope 数量、近 7 天未命中统计)。
- */
-export const getApiAssistantKnowledgeOverview = async (
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfKnowledgeOverviewSnapshot> => {
-  return vtsuruMutator<ResponseResultOfKnowledgeOverviewSnapshot>(getGetApiAssistantKnowledgeOverviewUrl(), {
-    ...options,
-    method: 'GET',
-  })
-}
-
-export const getPostApiAssistantKnowledgeReloadUrl = (params?: PostApiAssistantKnowledgeReloadParams) => {
-  const normalizedParams = new URLSearchParams()
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  })
-
-  const stringifiedParams = normalizedParams.toString()
-
-  return stringifiedParams.length > 0
-    ? `/api/assistant/knowledge/reload?${stringifiedParams}`
-    : `/api/assistant/knowledge/reload`
-}
-
-/**
- * @summary [管理员] 清除进程内知识库与混合检索缓存。
- */
-export const postApiAssistantKnowledgeReload = async (
-  params?: PostApiAssistantKnowledgeReloadParams,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  return vtsuruMutator<ResponseResult>(getPostApiAssistantKnowledgeReloadUrl(params), {
-    ...options,
-    method: 'POST',
-  })
-}
-
-export const getPostApiAssistantKnowledgeSearchUrl = () => {
-  return `/api/assistant/knowledge/search`
-}
-
-/**
- * @summary [管理员] 调试混合知识库检索, 返回命中片段、检索模式、最高余弦分与耗时。
- */
-export const postApiAssistantKnowledgeSearch = async (
-  knowledgeAdminSearchRequest?: KnowledgeAdminSearchRequest,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfKnowledgeSearchResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfKnowledgeSearchResult>(getPostApiAssistantKnowledgeSearchUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(knowledgeAdminSearchRequest),
-  })
-}
-
-export const getPostApiAssistantKnowledgeSyncUrl = () => {
-  return `/api/assistant/knowledge/sync`
-}
-
-/**
- * @summary [管理员] 增量同步知识库片段并自动更新 pgvector 向量索引 (按 ContentHash 增量计算)。
- */
-export const postApiAssistantKnowledgeSync = async (
-  knowledgeSyncRequest?: KnowledgeSyncRequest,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfKnowledgeSyncResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfKnowledgeSyncResult>(getPostApiAssistantKnowledgeSyncUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(knowledgeSyncRequest),
-  })
-}
-
 export const getPostApiAssistantMessageUrl = () => {
   return `/api/assistant/message`
 }
 
 /**
- * @summary 发送一条消息, 以 SSE 流式返回思考、正文增量与待审批提案。
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 发送一条消息，以 SSE 流式返回思考、正文增量与待审批提案。
  */
 export const postApiAssistantMessage = async (
   assistantMessageRequest?: AssistantMessageRequest,
@@ -429,6 +324,7 @@ export const getGetApiAssistantPersonaUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 获取当前主播的人设与表达风格偏好。
  */
 export const getApiAssistantPersona = async (
@@ -445,6 +341,7 @@ export const getPostApiAssistantPersonaUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 保存当前主播的人设与表达风格偏好。
  */
 export const postApiAssistantPersona = async (
@@ -478,6 +375,7 @@ export const getGetApiAssistantQuotaUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 获取当前用户的 AI 助手每日对话配额使用情况。
  */
 export const getApiAssistantQuota = async (

@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 账号密码登录请求模型。
+ */
 export interface LoginModel {
-  /** @minLength 1 */
+  /**
+   * 用户名或已绑定邮箱。
+   * @minLength 1
+   */
   nameOrEmail: string
-  /** @minLength 1 */
+  /**
+   * 明文登录密码。
+   * @minLength 1
+   */
   password: string
 }

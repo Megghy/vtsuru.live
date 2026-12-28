@@ -6,18 +6,38 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 频道公开资料中的近期直播场次摘要。
+ */
 export interface PublicRecentLiveItem {
+  /** 直播场次 ID。 */
   id: string
+  /** 直播标题。 */
   title: string
-  /** @nullable */
+  /**
+   * 直播封面地址。
+   * @nullable
+   */
   coverUrl?: string | null
-  /** @nullable */
+  /**
+   * 直播分区名称。
+   * @nullable
+   */
   area?: string | null
-  /** @nullable */
+  /**
+   * 直播父分区名称。
+   * @nullable
+   */
   parentArea?: string | null
+  /** 开播时间戳（Unix 秒）。 */
   startAt: number
-  /** @nullable */
+  /**
+   * 下播时间戳（Unix 秒），直播中为 null。
+   * @nullable
+   */
   stopAt?: number | null
+  /** 直播时长（分钟）。 */
   durationMinutes: number
+  /** 是否正在直播中。 */
   isLive: boolean
 }

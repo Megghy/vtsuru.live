@@ -7,14 +7,27 @@
  */
 import type { FanCandidateFact } from './fanCandidateFact'
 
+/**
+ * 待确认情报收件箱单项。
+ */
 export interface PendingFactInboxItem {
+  /** 档案记录 ID。 */
   profileId: number
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 优先展示名称。 */
   displayName: string
+  /** 最近一次观测到的昵称。 */
   latestKnownName: string
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
   fact: FanCandidateFact
 }

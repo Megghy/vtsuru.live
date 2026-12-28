@@ -7,5 +7,6 @@
  */
 
 export type PostApiToolsMediaProbeBody = {
+  /** 待探测媒体文件，最大 100 MB。 */
   file?: Blob | File
 }

@@ -19,6 +19,10 @@ export const getPostApiToolsMediaImageConvertUrl = () => {
   return `/api/tools/media/image-convert`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 转换上传图片格式并按尺寸限制缩放压缩。
+ */
 export const postApiToolsMediaImageConvert = async (
   postApiToolsMediaImageConvertBody?: PostApiToolsMediaImageConvertBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -54,6 +58,10 @@ export const getPostApiToolsMediaProbeUrl = () => {
   return `/api/tools/media/probe`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 探测上传音视频文件的编码、时长与分辨率等元数据。
+ */
 export const postApiToolsMediaProbe = async (
   postApiToolsMediaProbeBody?: PostApiToolsMediaProbeBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -74,6 +82,10 @@ export const getPostApiToolsMediaThumbnailUrl = () => {
   return `/api/tools/media/thumbnail`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 从上传视频的指定时间点抽取缩略图。
+ */
 export const postApiToolsMediaThumbnail = async (
   postApiToolsMediaThumbnailBody?: PostApiToolsMediaThumbnailBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -106,6 +118,10 @@ export const getPostApiToolsMediaTranscodeUrl = () => {
   return `/api/tools/media/transcode`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 对上传视频执行转码与参数压缩。
+ */
 export const postApiToolsMediaTranscode = async (
   postApiToolsMediaTranscodeBody?: PostApiToolsMediaTranscodeBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -141,6 +157,10 @@ export const getPostApiToolsRemoveBgUrl = () => {
   return `/api/tools/remove-bg`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 对上传图片执行背景移除或抠图处理。
+ */
 export const postApiToolsRemoveBg = async (
   postApiToolsRemoveBgBody?: PostApiToolsRemoveBgBody,
   options?: Parameters<typeof vtsuruMutator>[1],

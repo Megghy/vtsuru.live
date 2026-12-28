@@ -7,5 +7,8 @@
  */
 
 export type PostApiObsStoreVoiceRoomCreateParams = {
+  /**
+   * 可选的查询参数形式房间码，请求体优先。
+   */
   code?: string
 }

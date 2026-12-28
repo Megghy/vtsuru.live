@@ -19,6 +19,10 @@ export const getPostApiFollowingIdUrl = (id: number) => {
   return `/api/following/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 关注或取消关注指定用户。
+ */
 export const postApiFollowingId = async (
   id: number,
   followRequest?: FollowRequest,
@@ -60,6 +64,9 @@ export const getGetApiFollowingDirectoryUrl = (params?: GetApiFollowingDirectory
   return stringifiedParams.length > 0 ? `/api/following/directory?${stringifiedParams}` : `/api/following/directory`
 }
 
+/**
+ * @summary 获取公开直播目录或当前用户已关注的主播列表。
+ */
 export const getApiFollowingDirectory = async (
   params?: GetApiFollowingDirectoryParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -89,6 +96,9 @@ export const getGetApiFollowingStatesUrl = (params?: GetApiFollowingStatesParams
   return stringifiedParams.length > 0 ? `/api/following/states?${stringifiedParams}` : `/api/following/states`
 }
 
+/**
+ * @summary 批量查询指定用户的关注状态与粉丝总数。
+ */
 export const getApiFollowingStates = async (
   params?: GetApiFollowingStatesParams,
   options?: Parameters<typeof vtsuruMutator>[1],

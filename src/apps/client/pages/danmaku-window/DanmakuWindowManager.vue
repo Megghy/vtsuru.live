@@ -1,12 +1,35 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Filter, Monitor, Palette, RotateCcw, Send, ShieldCheck, ThumbsUp, Trash2, Users, Wallet } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { availableMonitors, currentMonitor, type Monitor } from '@tauri-apps/api/window'
+import {
+  Columns3,
+  Eye,
+  EyeOff,
+  Filter,
+  Gift,
+  Layers,
+  LayoutGrid,
+  MessageSquare,
+  Minimize2,
+  Monitor as MonitorIcon,
+  Palette,
+  RefreshCw,
+  RotateCcw,
+  Rows3,
+  Send,
+  ShieldCheck,
+  ThumbsUp,
+  Trash2,
+  Users,
+  Wallet,
+} from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
 import { useDanmakuWindow } from '@/apps/client/store/useDanmakuWindow'
 import { DEFAULT_OVERLAY_POSITION } from '@/apps/client/utils/overlayWindow'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
+import { isTauri } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -20,11 +43,156 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
+import {
+  computeDockPosition,
+  DOCK_ANCHOR_OPTIONS,
+  type DanmakuDockAnchor,
+  type DanmakuViewMode,
+  type DanmakuWindowSkin,
+  SKIN_OPTIONS,
+  useDanmakuWindowLayout,
+  VIEW_MODE_OPTIONS,
+} from './danmakuWindowLayout'
+
 const danmakuWindow = useDanmakuWindow()
+const { layout } = useDanmakuWindowLayout('manager')
 const liveEmoji = useLiveEmoji()
 const emojiLoading = ref(false)
+const isDesktopTauri = isTauri()
+const monitors = ref<Monitor[]>([])
+const isLoadingMonitors = ref(false)
+
+function getMonitorKey(monitor: Monitor, index: number): string {
+  return monitor.name || `monitor-${index}`
+}
+
+function getMonitorLabel(monitor: Monitor, index: number): string {
+  const name = monitor.name || `显示器 ${index + 1}`
+  return `${name} (${monitor.workArea.size.width}×${monitor.workArea.size.height})`
+}
+
+const monitorOptions = computed(() =>
+  monitors.value.map((monitor, index) => ({
+    key: getMonitorKey(monitor, index),
+    label: getMonitorLabel(monitor, index),
+    monitor,
+  })),
+)
+
+const activeMonitorOption = computed(() => {
+  if (monitorOptions.value.length === 0) return undefined
+  if (layout.value.dockMonitorName) {
+    const matched = monitorOptions.value.find((item) => item.key === layout.value.dockMonitorName)
+    if (matched) return matched
+  }
+  return monitorOptions.value[0]
+})
+
+const selectedMonitorKey = computed({
+  get: () => activeMonitorOption.value?.key ?? '',
+  set: (value: string) => {
+    layout.value.dockMonitorName = value || null
+  },
+})
+
+const currentViewModeDescription = computed(
+  () => VIEW_MODE_OPTIONS.find((item) => item.value === layout.value.viewMode)?.description ?? '',
+)
+
+async function refreshMonitors() {
+  if (!isDesktopTauri) return
+  isLoadingMonitors.value = true
+  try {
+    const list = await availableMonitors()
+    monitors.value = list
+    if (list.length > 0 && !layout.value.dockMonitorName) {
+      const current = await currentMonitor().catch(() => null)
+      const currentIndex = current
+        ? list.findIndex(
+            (m) =>
+              m.name === current.name &&
+              m.position.x === current.position.x &&
+              m.position.y === current.position.y,
+          )
+        : 0
+      const resolvedIndex = currentIndex >= 0 ? currentIndex : 0
+      layout.value.dockMonitorName = getMonitorKey(list[resolvedIndex], resolvedIndex)
+    }
+  } catch (err) {
+    toast.error('获取显示器信息失败', { description: String(err) })
+  } finally {
+    isLoadingMonitors.value = false
+  }
+}
+
+async function applyDockAnchor(anchor: DanmakuDockAnchor) {
+  layout.value.dockAnchor = anchor
+  const anchorOption = DOCK_ANCHOR_OPTIONS.find((item) => item.value === anchor)
+  const label = anchorOption?.label ?? anchor
+  const winW = danmakuWindow.danmakuWindowSetting.width || 400
+  const winH = danmakuWindow.danmakuWindowSetting.height || 600
+  const marginLogical = layout.value.dockMargin ?? 16
+
+  if (isDesktopTauri) {
+    if (monitors.value.length === 0) {
+      await refreshMonitors()
+    }
+    const chosen = activeMonitorOption.value?.monitor ?? (await currentMonitor().catch(() => null))
+    if (!chosen) {
+      toast.warning('未检测到可用显示器，已记录停靠锚点')
+      return
+    }
+    const marginPhysical = Math.round(marginLogical * (chosen.scaleFactor || 1))
+    const pos = computeDockPosition(
+      {
+        x: chosen.workArea.position.x,
+        y: chosen.workArea.position.y,
+        width: chosen.workArea.size.width,
+        height: chosen.workArea.size.height,
+      },
+      winW,
+      winH,
+      anchor,
+      marginPhysical,
+    )
+    danmakuWindow.setDanmakuWindowPosition(pos.x, pos.y)
+    toast.success(`已停靠至${label} (${pos.x}, ${pos.y})`)
+    return
+  }
+
+  const availW = typeof window !== 'undefined' ? window.screen?.availWidth || 1920 : 1920
+  const availH = typeof window !== 'undefined' ? window.screen?.availHeight || 1080 : 1080
+  const pos = computeDockPosition({ x: 0, y: 0, width: availW, height: availH }, winW, winH, anchor, marginLogical)
+  danmakuWindow.setDanmakuWindowPosition(pos.x, pos.y)
+  toast.success(`已记录${label}锚点（网页预览模式）`)
+}
+
+function applyWidthPreset(width: number, mode?: DanmakuViewMode) {
+  danmakuWindow.setDanmakuWindowSize(width, danmakuWindow.danmakuWindowSetting.height)
+  if (mode) {
+    layout.value.viewMode = mode
+  }
+  toast.success(`窗口宽度已调整为 ${width}px`)
+}
+
+function setWindowSkin(skin: string) {
+  if (skin === 'capsule' || skin === 'sharp' || skin === 'minimal') {
+    layout.value.windowSkin = skin as DanmakuWindowSkin
+  }
+}
+
+function setViewMode(mode: string) {
+  if (mode === 'single' || mode === 'tabs' || mode === 'split') {
+    layout.value.viewMode = mode as DanmakuViewMode
+  }
+}
+
+onMounted(() => {
+  void refreshMonitors()
+})
 
 async function reloadEmoji() {
   emojiLoading.value = true
@@ -184,7 +352,7 @@ function toggleFilterType(val: string, checked: boolean) {
           value="window"
           class="gap-1.5"
         >
-          <Monitor class="size-3.5" />
+          <MonitorIcon class="size-3.5" />
           窗口与行为
         </TabsTrigger>
         <TabsTrigger
@@ -232,6 +400,95 @@ function toggleFilterType(val: string, checked: boolean) {
                 <div class="text-xs font-semibold">透明</div>
                 <div class="text-[11px] opacity-75 leading-relaxed">超低透明背景，零视觉遮挡</div>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 窗口外观皮肤 -->
+        <Card v-reveal="'section'">
+          <CardHeader class="p-3 border-b">
+            <CardTitle>窗口外观皮肤</CardTitle>
+          </CardHeader>
+          <CardContent class="p-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                v-for="skin in SKIN_OPTIONS"
+                :key="skin.value"
+                type="button"
+                class="p-3 rounded-md text-left cursor-pointer border flex flex-col gap-2 transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :class="
+                  layout.windowSkin === skin.value
+                    ? 'border-primary bg-primary/5 shadow-sm'
+                    : 'border-border hover:border-primary/50'
+                "
+                @click="setWindowSkin(skin.value)"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-foreground">{{ skin.label }}</span>
+                  <Badge
+                    v-if="layout.windowSkin === skin.value"
+                    variant="default"
+                    size="xs"
+                  >
+                    当前
+                  </Badge>
+                </div>
+                <div
+                  class="h-9 w-full flex items-center gap-1.5 px-2.5 bg-zinc-900/85 text-white/90"
+                  :class="
+                    skin.value === 'capsule'
+                      ? 'rounded-full border border-white/15'
+                      : skin.value === 'sharp'
+                        ? 'rounded-[3px] border border-white/20'
+                        : 'rounded-none border border-dashed border-white/25 bg-zinc-900/40'
+                  "
+                >
+                  <span class="size-2 rounded-full bg-sky-400 shrink-0" />
+                  <span class="h-1.5 w-12 rounded-full bg-white/75" />
+                  <span class="h-1.5 w-8 rounded-full bg-white/40" />
+                </div>
+                <span class="text-[11px] text-muted-foreground leading-snug">{{ skin.description }}</span>
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 视图分流模式 -->
+        <Card v-reveal="'section'">
+          <CardHeader class="p-3 border-b">
+            <CardTitle>视图分流模式</CardTitle>
+          </CardHeader>
+          <CardContent class="p-3 space-y-2.5">
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-3"
+              :model-value="layout.viewMode"
+              @update:model-value="(val) => { if (val) setViewMode(String(val)) }"
+            >
+              <ToggleGroupItem
+                value="single"
+                class="gap-1.5"
+              >
+                <Rows3 class="size-3.5" />
+                单栏经典
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="tabs"
+                class="gap-1.5"
+              >
+                <Layers class="size-3.5" />
+                多标签页
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="split"
+                class="gap-1.5"
+              >
+                <Columns3 class="size-3.5" />
+                副屏三栏
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <div class="text-[11px] text-muted-foreground">
+              {{ currentViewModeDescription }}（悬浮窗右上角也可一键切换）
             </div>
           </CardContent>
         </Card>
@@ -303,15 +560,61 @@ function toggleFilterType(val: string, checked: boolean) {
           </CardContent>
         </Card>
 
-        <!-- 顶部实时数据状态栏 -->
+        <!-- 三区独立控制与顶部实时数据状态栏 -->
         <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between">
-            <CardTitle>顶部实时数据状态栏</CardTitle>
+            <CardTitle>三区独立控制与状态栏</CardTitle>
             <Switch v-model:checked="danmakuWindow.danmakuWindowSetting.showStatusBar" />
           </CardHeader>
-          <CardContent class="p-3">
-            <template v-if="danmakuWindow.danmakuWindowSetting.showStatusBar !== false">
-              <div class="flex flex-col gap-2.5">
+          <CardContent class="p-3 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <SettingRow
+                variant="compact"
+                class="px-2.5 py-2"
+              >
+                <template #title>
+                  <MessageSquare class="size-3.5 text-muted-foreground shrink-0" />
+                  <span class="font-medium text-foreground truncate">弹幕流区</span>
+                </template>
+                <Switch v-model:checked="layout.showDanmakuStream" />
+              </SettingRow>
+
+              <SettingRow
+                variant="compact"
+                class="px-2.5 py-2"
+              >
+                <template #title>
+                  <Gift class="size-3.5 text-muted-foreground shrink-0" />
+                  <span class="font-medium text-foreground truncate">重点礼物 / SC / 上舰区</span>
+                </template>
+                <Switch v-model:checked="layout.showHighlightZone" />
+              </SettingRow>
+
+              <SettingRow
+                variant="compact"
+                class="px-2.5 py-2"
+              >
+                <template #title>
+                  <Users class="size-3.5 text-muted-foreground shrink-0" />
+                  <span class="font-medium text-foreground truncate">在线 / 活跃状态条</span>
+                </template>
+                <Switch v-model:checked="layout.showOnlineBar" />
+              </SettingRow>
+
+              <SettingRow
+                variant="compact"
+                class="px-2.5 py-2"
+              >
+                <template #title>
+                  <Minimize2 class="size-3.5 text-muted-foreground shrink-0" />
+                  <span class="font-medium text-foreground truncate">紧凑头部模式</span>
+                </template>
+                <Switch v-model:checked="layout.compactHeader" />
+              </SettingRow>
+            </div>
+
+            <template v-if="danmakuWindow.danmakuWindowSetting.showStatusBar !== false && layout.showOnlineBar">
+              <div class="flex flex-col gap-2.5 pt-2 border-t border-dashed">
                 <SettingRow
                   variant="none"
                   description="直播间累计观看人次"
@@ -363,7 +666,7 @@ function toggleFilterType(val: string, checked: boolean) {
 
                 <SettingRow
                   variant="none"
-                  description="在线观众人数（未获取时为活跃互动人数）"
+                  description="在线观众人数（未获取时自动回退为活跃人数与互动计数）"
                   class="py-1"
                 >
                   <template #title>
@@ -374,7 +677,7 @@ function toggleFilterType(val: string, checked: boolean) {
                 </SettingRow>
 
                 <div class="flex-between gap-3 pt-2 mt-1 border-t border-dashed text-xs">
-                  <span class="text-muted-foreground">
+                  <span class="text-muted-foreground tabular-nums">
                     当前统计：观看 {{ danmakuWindow.liveStats.watchedText || danmakuWindow.liveStats.watchedCount }} ｜
                     点赞 {{ danmakuWindow.liveStats.likeCount }} ｜ 收益 ¥{{ danmakuWindow.liveStats.totalIncome }} ｜
                     在线 {{ danmakuWindow.liveStats.onlineCount }} 人
@@ -392,8 +695,8 @@ function toggleFilterType(val: string, checked: boolean) {
               </div>
             </template>
             <template v-else>
-              <span class="text-xs text-muted-foreground">
-                开启后将在弹幕窗口顶部展示观看人数、点赞数、收益和在线人数状态栏（支持一键隐藏金额）
+              <span class="text-xs text-muted-foreground block">
+                开启状态栏与在线状态条后，将在弹幕窗口顶部展示观看、点赞、收益及在线/活跃人数（支持一键脱敏与紧凑折叠）
               </span>
             </template>
           </CardContent>
@@ -540,6 +843,187 @@ function toggleFilterType(val: string, checked: boolean) {
         value="window"
         class="pt-3 space-y-3 client-readable"
       >
+        <!-- 单屏游戏模式：3×3 九宫格快捷停靠 + 外观精调 -->
+        <Card v-reveal="'section'">
+          <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <LayoutGrid class="size-4 text-muted-foreground shrink-0" />
+              <CardTitle>快捷停靠与单屏精调</CardTitle>
+            </div>
+            <Badge
+              v-if="!isDesktopTauri"
+              variant="secondary"
+              size="xs"
+            >
+              网页预览：仅记录锚点
+            </Badge>
+          </CardHeader>
+          <CardContent class="p-3">
+            <div class="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4 items-start">
+              <!-- 3×3 九宫格快捷定位器 -->
+              <div class="space-y-2.5">
+                <div class="p-2 rounded-lg border bg-muted/40">
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <SimpleTooltip
+                      v-for="anchor in DOCK_ANCHOR_OPTIONS"
+                      :key="anchor.value"
+                      :content="anchor.label"
+                    >
+                      <button
+                        type="button"
+                        class="h-10 rounded-md border flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-[border-color,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="
+                          layout.dockAnchor === anchor.value
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-background/80 text-muted-foreground hover:border-primary/60 hover:text-foreground'
+                        "
+                        :aria-label="anchor.label"
+                        @click="applyDockAnchor(anchor.value)"
+                      >
+                        <span
+                          class="size-1.5 rounded-full"
+                          :class="
+                            layout.dockAnchor === anchor.value ? 'bg-primary-foreground' : 'bg-muted-foreground/45'
+                          "
+                        />
+                        <span>{{ anchor.shortLabel }}</span>
+                      </button>
+                    </SimpleTooltip>
+                  </div>
+                </div>
+
+                <div
+                  v-if="isDesktopTauri"
+                  class="flex items-center gap-1.5"
+                >
+                  <Select v-model="selectedMonitorKey">
+                    <SelectTrigger class="w-full min-w-0">
+                      <SelectValue placeholder="选择目标显示器" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem
+                        v-for="opt in monitorOptions"
+                        :key="opt.key"
+                        :value="opt.key"
+                      >
+                        {{ opt.label }}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <SimpleTooltip content="刷新显示器列表">
+                    <Button
+                      variant="secondary"
+                      size="icon-sm"
+                      :disabled="isLoadingMonitors"
+                      aria-label="刷新显示器列表"
+                      @click="refreshMonitors"
+                    >
+                      <RefreshCw
+                        class="size-3.5"
+                        :class="{ 'animate-spin': isLoadingMonitors }"
+                      />
+                    </Button>
+                  </SimpleTooltip>
+                </div>
+
+                <FormField
+                  label="停靠边距 (px)"
+                  class="min-w-0"
+                >
+                  <NumberField
+                    v-model="layout.dockMargin"
+                    :min="0"
+                    :max="120"
+                    :step="4"
+                    class="w-full"
+                  />
+                </FormField>
+              </div>
+
+              <!-- 宽度 / 透明度 / 皮肤 快捷精调 -->
+              <div class="space-y-4 min-w-0">
+                <FormField
+                  label="窗口宽度"
+                  :extra="`${danmakuWindow.danmakuWindowSetting.width}px`"
+                  class="min-w-0"
+                >
+                  <div class="space-y-2">
+                    <Slider
+                      :model-value="[danmakuWindow.danmakuWindowSetting.width]"
+                      :min="220"
+                      :max="1920"
+                      :step="10"
+                      @update:model-value="
+                        danmakuWindow.setDanmakuWindowSize(
+                          $event?.[0] ?? 400,
+                          danmakuWindow.danmakuWindowSetting.height,
+                        )
+                      "
+                    />
+                    <div class="flex flex-wrap gap-1.5">
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        @click="applyWidthPreset(360, 'single')"
+                      >
+                        游戏窄栏 360px
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        @click="applyWidthPreset(460)"
+                      >
+                        标准 460px
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        @click="applyWidthPreset(960, 'split')"
+                      >
+                        副屏三栏 960px
+                      </Button>
+                    </div>
+                  </div>
+                </FormField>
+
+                <FormField
+                  label="整体透明度"
+                  :extra="`${Math.round(danmakuWindow.danmakuWindowSetting.opacity * 100)}%`"
+                  class="min-w-0"
+                >
+                  <Slider
+                    :model-value="[danmakuWindow.danmakuWindowSetting.opacity]"
+                    :min="0.1"
+                    :max="1"
+                    :step="0.05"
+                    @update:model-value="danmakuWindow.danmakuWindowSetting.opacity = $event?.[0] ?? 1"
+                  />
+                </FormField>
+
+                <FormField
+                  label="窗口外观皮肤"
+                  class="min-w-0"
+                >
+                  <ToggleGroup
+                    type="single"
+                    class="w-full grid grid-cols-3"
+                    :model-value="layout.windowSkin"
+                    @update:model-value="(val) => { if (val) setWindowSkin(String(val)) }"
+                  >
+                    <ToggleGroupItem
+                      v-for="skin in SKIN_OPTIONS"
+                      :key="skin.value"
+                      :value="skin.value"
+                    >
+                      {{ skin.label }}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </FormField>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <!-- 尺寸与坐标 -->
         <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">

@@ -8,59 +8,134 @@
 import type { SongPlatform } from './songPlatform'
 import type { SongRequestOption } from './songRequestOption'
 
+/**
+ * 歌单曲目响应模型。
+ */
 export interface ResponseSongModel {
+  /** 歌曲名称。 */
   name: string
+  /** 创建时间戳（Unix 秒）。 */
   createTime: number
+  /** 最后更新时间戳（Unix 秒）。 */
   updateTime: number
-  /** @nullable */
+  /**
+   * 歌曲译名。
+   * @nullable
+   */
   translateName?: string | null
-  /** @nullable */
+  /**
+   * 歌曲备注说明。
+   * @nullable
+   */
   description?: string | null
+  /** 外部平台歌曲数字 ID。 */
   id: number
-  /** @nullable */
+  /**
+   * 外部平台歌曲字符串标识。
+   * @nullable
+   */
   sourceId?: string | null
-  /** @nullable */
+  /**
+   * 歌曲时长（毫秒）。
+   * @nullable
+   */
   durationMs?: number | null
+  /** 歌单曲目唯一键值。 */
   key: string
   from: SongPlatform
+  /** 歌手/原唱列表。 */
   author: string[]
-  /** @nullable */
+  /**
+   * 歌曲试听或播放链接。
+   * @nullable
+   */
   url?: string | null
-  /** @nullable */
+  /**
+   * 歌曲外部页面链接。
+   * @nullable
+   */
   externalUrl?: string | null
-  /** @nullable */
+  /**
+   * 歌曲语种列表。
+   * @nullable
+   */
   language?: string[] | null
+  /** 歌曲标签列表。 */
   tags: string[]
   options?: SongRequestOption
-  /** @nullable */
+  /**
+   * 歌曲封面地址。
+   * @nullable
+   */
   cover?: string | null
-  /** @nullable */
+  /**
+   * 手动排序序号。
+   * @nullable
+   */
   sortOrder?: number | null
-  /** @nullable */
+  /**
+   * 是否置顶。
+   * @nullable
+   */
   isPinned?: boolean | null
-  /** @nullable */
+  /**
+   * 是否暂不接歌。
+   * @nullable
+   */
   isDisabled?: boolean | null
+  /** 歌曲别名列表。 */
   aliases: string[]
-  /** @nullable */
+  /**
+   * 演唱熟练度标记。
+   * @nullable
+   */
   proficiency?: string | null
-  /** @nullable */
+  /**
+   * 升降调文本描述。
+   * @nullable
+   */
   keyShift?: string | null
-  /** @nullable */
+  /**
+   * 升降调半音数。
+   * @nullable
+   */
   keyShiftSemitones?: number | null
-  /** @nullable */
+  /**
+   * 伴奏音频链接。
+   * @nullable
+   */
   instrumentalUrl?: string | null
   instrumentalPlatform?: SongPlatform
-  /** @nullable */
+  /**
+   * 伴奏来源平台歌曲标识。
+   * @nullable
+   */
   instrumentalSourceId?: string | null
-  /** @nullable */
+  /**
+   * 歌词来源标识。
+   * @nullable
+   */
   lyricSource?: string | null
-  /** @nullable */
+  /**
+   * 歌词来源歌曲标识。
+   * @nullable
+   */
   lyricSourceId?: string | null
+  /** 歌词时间偏移量（毫秒）。 */
   lyricOffsetMs: number
-  /** @nullable */
+  /**
+   * 累计被点播次数。
+   * @nullable
+   */
   requestCount?: number | null
-  /** @nullable */
+  /**
+   * 累计完成演唱次数。
+   * @nullable
+   */
   finishCount?: number | null
-  /** @nullable */
+  /**
+   * 最近一次点播或唱完时间戳（Unix 秒）。
+   * @nullable
+   */
   lastRequestedAt?: number | null
 }

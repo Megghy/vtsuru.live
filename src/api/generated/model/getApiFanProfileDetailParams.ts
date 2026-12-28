@@ -7,6 +7,12 @@
  */
 
 export type GetApiFanProfileDetailParams = {
+  /**
+   * 粉丝 OUID（与 uid 二选一）。
+   */
   ouid?: string
+  /**
+   * 粉丝 B 站 UID（与 ouid 二选一）。
+   */
   uid?: number
 }

@@ -8,7 +8,12 @@
 import type { Definition } from './definition'
 import type { KeyInfo } from './keyInfo'
 
+/**
+ * API 密钥列表及可选权限定义。
+ */
 export interface KeyList {
+  /** 当前账号的密钥列表。 */
   keys: KeyInfo[]
+  /** 系统支持的权限范围定义。 */
   availableScopes: Definition[]
 }

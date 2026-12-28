@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条时间序列历史记录。
+ */
 export interface ResponseHistoryModel {
+  /** 记录时间（Unix 毫秒时间戳）。 */
   time: number
+  /** 统计数值。 */
   count: number
 }

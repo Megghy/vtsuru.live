@@ -6,14 +6,29 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 用户自动补全候选项。
+ */
 export interface ResponseUserAutocompleteInfo {
+  /** 站内用户 ID。 */
   id: number
+  /** 站内用户名。 */
   name: string
-  /** @nullable */
+  /**
+   * B 站 UID。
+   * @nullable
+   */
   biliUid?: number | null
+  /** 是否已绑定 B 站账号。 */
   isBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
-  /** @nullable */
+  /**
+   * B 站主播昵称。
+   * @nullable
+   */
   streamerName?: string | null
 }

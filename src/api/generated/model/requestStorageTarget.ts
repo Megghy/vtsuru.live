@@ -11,22 +11,34 @@ import type { StorageProviderKind } from './storageProviderKind'
  * 用户自定义存储目标。凭据只进不出，定位字段创建后不可修改。
  */
 export interface RequestStorageTarget {
-  /** 展示名 */
+  /** 展示名称。 */
   name: string
   provider: StorageProviderKind
-  /** HTTP(S) 端点，必须解析到公网 IP */
+  /** HTTP/HTTPS 端点地址，必须解析到公网 IP。 */
   endpoint: string
-  /** @nullable */
+  /**
+   * S3 区域名称。
+   * @nullable
+   */
   region?: string | null
-  /** @nullable */
+  /**
+   * S3 存储桶名称。
+   * @nullable
+   */
   bucket?: string | null
   /**
-   * 框架专属前缀的父路径，留空表示根目录
+   * 框架专属前缀的父路径，留空表示根目录。
    * @nullable
    */
   rootPath?: string | null
-  /** @nullable */
+  /**
+   * 访问凭据 AccessKey。
+   * @nullable
+   */
   accessKey?: string | null
-  /** @nullable */
+  /**
+   * 访问凭据 SecretKey。
+   * @nullable
+   */
   secretKey?: string | null
 }

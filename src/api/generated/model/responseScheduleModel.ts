@@ -7,9 +7,16 @@
  */
 import type { ResponseScheduleDayModel } from './responseScheduleDayModel'
 
+/**
+ * 单周周程表响应模型。
+ */
 export interface ResponseScheduleModel {
+  /** ISO 周年份。 */
   year: number
+  /** ISO 周次。 */
   week: number
+  /** 周程乐观锁版本号。 */
   version: string
+  /** 一周 7 天的行程列表数组（索引 0 至 6）。 */
   days: ResponseScheduleDayModel[][]
 }

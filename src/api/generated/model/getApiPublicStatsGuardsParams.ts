@@ -7,6 +7,12 @@
  */
 
 export type GetApiPublicStatsGuardsParams = {
+  /**
+   * 主播用户 ID 或用户名。
+   */
   id?: string
+  /**
+   * 返回成员数量上限（限制在 1 至 200 之间）。
+   */
   limit?: number
 }

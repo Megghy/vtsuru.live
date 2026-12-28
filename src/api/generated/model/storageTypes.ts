@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 弹幕存储限制方式。
+ *
+ * 可选值：0 = Time（按保留天数限制。）；1 = Count（按保留场次数限制。）
+ */
 export enum StorageTypes {
   Time = 0,
   Count = 1,

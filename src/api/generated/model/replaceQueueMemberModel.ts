@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更换当前车队成员请求模型。
+ */
 export interface ReplaceQueueMemberModel {
+  /** 待移出或顺延的排队记录 ID。 */
   id: number
+  /** 处理方式（cancel 取消，defer 暂离顺延至下一车后）。 */
   action: string
+  /** 取消时是否退回积分。 */
   refundPoint: boolean
+  /** 是否自动从等待队列补位下一位观众。 */
   pullNext: boolean
 }

@@ -7,6 +7,12 @@
  */
 
 export type PostApiLiveRequestPriorityFromWebParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   target?: number
+  /**
+   * 点播记录 ID。
+   */
   id?: number
 }

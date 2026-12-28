@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量处理候选情报的单个条目。
+ */
 export interface BatchResolveFactEntry {
+  /** 粉丝归一化身份 ID。 */
   canonicalOUId: string
+  /** 候选情报 ID。 */
   factId: string
 }

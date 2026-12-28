@@ -8,17 +8,35 @@
 import type { GoodsStatus } from './goodsStatus'
 import type { GoodsTypes } from './goodsTypes'
 
+/**
+ * 新增或更新代管积分商品的请求参数。
+ */
 export interface UpsertOrgPointGoodsModel {
-  /** @nullable */
+  /**
+   * 商品 ID；新增时为空。
+   * @nullable
+   */
   id?: number | null
+  /** 所属主播用户 ID。 */
   streamerId: number
+  /** 商品名称，最长 200 个字符。 */
   name: string
-  /** @nullable */
+  /**
+   * 商品描述。
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 商品详情或兑换内容。
+   * @nullable
+   */
   content?: string | null
+  /** 兑换所需积分价格，不能小于 0。 */
   price: number
-  /** @nullable */
+  /**
+   * 库存数量；为空表示不限量。
+   * @nullable
+   */
   count?: number | null
   type: GoodsTypes
   status: GoodsStatus

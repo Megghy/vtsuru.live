@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 手动定向发放接收人信息
+ */
 export interface ManualGrantRecipientRequest {
-  /** @nullable */
+  /**
+   * 接收观众 B 站 UID
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 接收观众身份标识 OUId
+   * @nullable
+   */
   ouId?: string | null
   /**
+   * 接收观众昵称
    * @minLength 0
    * @maxLength 120
    * @nullable

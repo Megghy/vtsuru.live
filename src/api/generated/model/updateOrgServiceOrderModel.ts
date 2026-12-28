@@ -7,15 +7,31 @@
  */
 import type { PointOrderStatus } from './pointOrderStatus'
 
+/**
+ * 更新代管服务类订单的请求参数。
+ */
 export interface UpdateOrgServiceOrderModel {
+  /** 服务订单 ID。 */
   orderId: number
   status?: PointOrderStatus
-  /** @nullable */
+  /**
+   * 状态变更或拒绝原因。
+   * @nullable
+   */
   reason?: string | null
-  /** @nullable */
+  /**
+   * 预约时间（Unix 秒时间戳）。
+   * @nullable
+   */
   appointmentAt?: number | null
-  /** @nullable */
+  /**
+   * 交付物链接地址。
+   * @nullable
+   */
   deliveryUrl?: string | null
-  /** @nullable */
+  /**
+   * 附加留言信息。
+   * @nullable
+   */
   message?: string | null
 }

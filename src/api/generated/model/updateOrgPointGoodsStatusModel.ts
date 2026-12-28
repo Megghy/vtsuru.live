@@ -7,7 +7,11 @@
  */
 import type { GoodsStatus } from './goodsStatus'
 
+/**
+ * 批量更新代管积分商品状态的请求参数。
+ */
 export interface UpdateOrgPointGoodsStatusModel {
+  /** 待操作的商品 ID 数组，单次最多 200 件。 */
   ids: number[]
   status: GoodsStatus
 }

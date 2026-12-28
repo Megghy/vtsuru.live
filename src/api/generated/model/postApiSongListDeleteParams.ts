@@ -8,7 +8,7 @@
 
 export type PostApiSongListDeleteParams = {
   /**
-   * 歌曲键值
+   * 歌曲唯一键值。
    */
   key?: string
 }

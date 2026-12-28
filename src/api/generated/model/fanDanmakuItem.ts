@@ -7,15 +7,29 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 粉丝近期弹幕或事件明细项。
+ */
 export interface FanDanmakuItem {
+  /** 事件发生时间。 */
   time: string
   type: EventDataTypes
+  /** 发送时使用的昵称。 */
   name: string
+  /** 弹幕、SC 或礼物文本内容。 */
   message: string
+  /** 数量。 */
   num: number
+  /** 金额（元）。 */
   price: number
-  /** @nullable */
+  /**
+   * 表情图片地址（若有）。
+   * @nullable
+   */
   emojiUrl?: string | null
-  /** @nullable */
+  /**
+   * 盲盒名称（若有）。
+   * @nullable
+   */
   mysteryBoxName?: string | null
 }

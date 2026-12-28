@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 自定义外链映射。
+ */
 export type ResponseUserIndexModelLinks = { [key: string]: string }

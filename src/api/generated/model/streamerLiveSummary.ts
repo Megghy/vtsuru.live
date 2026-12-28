@@ -6,15 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单个主播在统计区间内的直播汇总指标。
+ */
 export interface StreamerLiveSummary {
+  /** 礼物与 SC 总收益。 */
   totalIncome: number
+  /** 含舰长总收益。 */
   totalIncomeWithGuard: number
+  /** 弹幕总数。 */
   danmakuCount: number
+  /** 互动次数。 */
   interactionCount: number
+  /** 点赞总数。 */
   likeCount: number
+  /** 付费次数。 */
   payCount: number
+  /** 累计开播时长（分钟）。 */
   liveDurationMinutes: number
+  /** 去重互动人数。 */
   uniqueInteractionUsers: number
+  /** 去重付费人数。 */
   uniquePayingUsers: number
+  /** 直播场次数。 */
   liveCount: number
 }

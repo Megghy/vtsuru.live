@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 点歌来源渠道。
+ *
+ * 可选值：0 = Manual（手动添加。）；1 = Danmaku（弹幕点歌。）；2 = SC（醒目留言（SC）点歌。）；3 = Web（网页端点歌。）；4 = Gift（礼物点歌。）
+ */
 export enum SongRequestFrom {
   Manual = 0,
   Danmaku = 1,

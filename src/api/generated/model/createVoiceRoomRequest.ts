@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建连麦房间的请求参数。
+ */
 export interface CreateVoiceRoomRequest {
-  /** @nullable */
+  /**
+   * 可选的自定义房间码。
+   * @nullable
+   */
   code?: string | null
 }

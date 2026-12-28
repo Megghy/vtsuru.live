@@ -7,7 +7,11 @@
  */
 import type { SongRequestOption } from './songRequestOption'
 
+/**
+ * 批量更新歌曲点歌选项请求模型。
+ */
 export interface BatchUpdateOption {
+  /** 目标歌曲唯一键值数组。 */
   ids: string[]
   data?: SongRequestOption
 }

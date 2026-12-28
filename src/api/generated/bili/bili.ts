@@ -41,6 +41,9 @@ export const getGetApiBiliGiftConfigUrl = (params?: GetApiBiliGiftConfigParams) 
   return stringifiedParams.length > 0 ? `/api/bili/gift-config?${stringifiedParams}` : `/api/bili/gift-config`
 }
 
+/**
+ * @summary 获取全站或指定直播间的礼物配置列表。
+ */
 export const getApiBiliGiftConfig = async (
   params?: GetApiBiliGiftConfigParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -65,6 +68,10 @@ export const getGetApiBiliImageProxyUrl = (params?: GetApiBiliImageProxyParams) 
   return stringifiedParams.length > 0 ? `/api/bili/image-proxy?${stringifiedParams}` : `/api/bili/image-proxy`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 代理获取允许白名单内的 B 站图片资源。
+ */
 export const getApiBiliImageProxy = async (
   params?: GetApiBiliImageProxyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -79,6 +86,10 @@ export const getPostApiBiliParseCollectionUrl = () => {
   return `/api/bili/parse-collection`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解析 B 站收藏夹、视频合集或单稿件分 P 列表。
+ */
 export const postApiBiliParseCollection = async (
   parseCollectionRequest?: ParseCollectionRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -119,6 +130,9 @@ export const getGetApiBiliResolveVideoUrl = (params?: GetApiBiliResolveVideoPara
   return stringifiedParams.length > 0 ? `/api/bili/resolve-video?${stringifiedParams}` : `/api/bili/resolve-video`
 }
 
+/**
+ * @summary 解析 BV 号、AV 号、B 站视频链接或 b23.tv 短链的基础元数据。
+ */
 export const getApiBiliResolveVideo = async (
   params?: GetApiBiliResolveVideoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -143,6 +157,9 @@ export const getGetApiBiliRoomEmoticonsUrl = (params?: GetApiBiliRoomEmoticonsPa
   return stringifiedParams.length > 0 ? `/api/bili/room-emoticons?${stringifiedParams}` : `/api/bili/room-emoticons`
 }
 
+/**
+ * @summary 获取指定直播间的可用表情包列表。
+ */
 export const getApiBiliRoomEmoticons = async (
   params?: GetApiBiliRoomEmoticonsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -167,6 +184,10 @@ export const getGetApiBiliRoomStatsUrl = (params?: GetApiBiliRoomStatsParams) =>
   return stringifiedParams.length > 0 ? `/api/bili/room-stats?${stringifiedParams}` : `/api/bili/room-stats`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定 B 站直播间的实时统计数据（含缓存）。
+ */
 export const getApiBiliRoomStats = async (
   params?: GetApiBiliRoomStatsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -191,6 +212,9 @@ export const getGetApiBiliSpaceDynamicsUrl = (params?: GetApiBiliSpaceDynamicsPa
   return stringifiedParams.length > 0 ? `/api/bili/space-dynamics?${stringifiedParams}` : `/api/bili/space-dynamics`
 }
 
+/**
+ * @summary 查询指定 B 站用户的近期空间动态列表。
+ */
 export const getApiBiliSpaceDynamics = async (
   params?: GetApiBiliSpaceDynamicsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -215,6 +239,9 @@ export const getGetApiBiliSpaceVideosUrl = (params?: GetApiBiliSpaceVideosParams
   return stringifiedParams.length > 0 ? `/api/bili/space-videos?${stringifiedParams}` : `/api/bili/space-videos`
 }
 
+/**
+ * @summary 查询指定 B 站用户的空间投稿视频列表。
+ */
 export const getApiBiliSpaceVideos = async (
   params?: GetApiBiliSpaceVideosParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -229,6 +256,10 @@ export const getGetApiBiliTianxuanHistoryUrl = () => {
   return `/api/bili/tianxuan/history`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播最近 50 条天选时刻中奖历史记录。
+ */
 export const getApiBiliTianxuanHistory = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfBiliTianxuanRecord> => {
@@ -242,6 +273,10 @@ export const getPostApiBiliTianxuanRecordUrl = () => {
   return `/api/bili/tianxuan/record`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存一次天选时刻的中奖结果记录。
+ */
 export const postApiBiliTianxuanRecord = async (
   recordTianxuanRequest?: RecordTianxuanRequest,
   options?: Parameters<typeof vtsuruMutator>[1],

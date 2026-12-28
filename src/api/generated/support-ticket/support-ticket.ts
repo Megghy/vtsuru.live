@@ -20,6 +20,10 @@ export const getPostApiSupportTicketsUrl = () => {
   return `/api/support-tickets`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 提交新的支持工单。
+ */
 export const postApiSupportTickets = async (
   createSupportTicketModel?: CreateSupportTicketModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -50,6 +54,9 @@ export const getGetApiSupportTicketsIdUrl = (id: number) => {
   return `/api/support-tickets/${id}`
 }
 
+/**
+ * @summary 获取指定工单的详情与完整消息记录。
+ */
 export const getApiSupportTicketsId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -64,6 +71,10 @@ export const getPostApiSupportTicketsIdMessagesUrl = (id: number) => {
   return `/api/support-tickets/${id}/messages`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 向指定工单追加一条用户回复消息。
+ */
 export const postApiSupportTicketsIdMessages = async (
   id: number,
   addSupportTicketMessageModel?: AddSupportTicketMessageModel,
@@ -95,6 +106,10 @@ export const getPatchApiSupportTicketsIdPreferencesUrl = (id: number) => {
   return `/api/support-tickets/${id}/preferences`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 更新指定工单的公开状态与邮件通知偏好。
+ */
 export const patchApiSupportTicketsIdPreferences = async (
   id: number,
   updateSupportTicketPreferencesModel?: UpdateSupportTicketPreferencesModel,
@@ -126,6 +141,10 @@ export const getPostApiSupportTicketsIdResolveUrl = (id: number) => {
   return `/api/support-tickets/${id}/resolve`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 由工单创建者将指定工单标记为已解决。
+ */
 export const postApiSupportTicketsIdResolve = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -140,6 +159,10 @@ export const getGetApiSupportTicketsMineUrl = () => {
   return `/api/support-tickets/mine`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录用户提交的工单列表。
+ */
 export const getApiSupportTicketsMine = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfSupportTicketModel> => {
@@ -153,6 +176,9 @@ export const getGetApiSupportTicketsPublicUrl = () => {
   return `/api/support-tickets/public`
 }
 
+/**
+ * @summary 获取公开展示的工单列表。
+ */
 export const getApiSupportTicketsPublic = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfSupportTicketModel> => {

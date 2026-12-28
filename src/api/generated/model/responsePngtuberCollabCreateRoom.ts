@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建 PNGTuber 联动房间的返回结果。
+ */
 export interface ResponsePngtuberCollabCreateRoom {
+  /** 房间码。 */
   roomCode: string
+  /** 房主用户 ID。 */
   hostUserId: number
+  /** 房间创建时间（Unix 毫秒时间戳）。 */
   createdAt: number
+  /** 房间是否处于锁定状态。 */
   isLocked: boolean
+  /** 房间是否设置了加入口令。 */
   hasPasscode: boolean
 }

@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问箱批量操作结果。
+ */
 export interface ResponseBatchQAOperationResult {
+  /** 实际生效的提问数量。 */
   affected: number
+  /** 因策略限制跳过的提问数量。 */
   skipped: number
 }

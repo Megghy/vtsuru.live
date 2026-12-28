@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除积分商品分类请求模型
+ */
 export interface RequestDeleteGoodsCategoryModel {
+  /** 待删除的分类 ID */
   id: number
 }

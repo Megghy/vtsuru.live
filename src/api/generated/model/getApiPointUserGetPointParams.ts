@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointUserGetPointParams = {
+  /**
+   * 主播用户 ID
+   */
   id?: number
 }

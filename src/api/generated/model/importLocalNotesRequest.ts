@@ -7,6 +7,10 @@
  */
 import type { ImportLocalNoteEntry } from './importLocalNoteEntry'
 
+/**
+ * 导入本地粉丝备注请求。
+ */
 export interface ImportLocalNotesRequest {
+  /** 本地备注条目列表。 */
   entries: ImportLocalNoteEntry[]
 }

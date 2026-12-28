@@ -7,5 +7,6 @@
  */
 
 export type PostApiObsStorePngtuberAssetsBody = {
+  /** 上传的图片文件，支持 PNG、GIF、WebP，不超过 16 MB。 */
   file?: Blob | File
 }

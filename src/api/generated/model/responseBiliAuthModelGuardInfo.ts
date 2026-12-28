@@ -7,4 +7,7 @@
  */
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 各主播站内 ID 对应的当前有效大航海等级。
+ */
 export type ResponseBiliAuthModelGuardInfo = { [key: string]: GuardLevel }

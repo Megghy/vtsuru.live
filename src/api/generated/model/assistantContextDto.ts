@@ -11,11 +11,20 @@ import type { AssistantContextDtoExtra } from './assistantContextDtoExtra'
  * 当前页面上下文 (含可选聚焦实体, 供页面内情境引导按钮透传)
  */
 export interface AssistantContextDto {
-  /** @nullable */
+  /**
+   * 当前前端路由名称。
+   * @nullable
+   */
   routeName?: string | null
-  /** @nullable */
+  /**
+   * 当前页面标题。
+   * @nullable
+   */
   title?: string | null
-  /** @nullable */
+  /**
+   * 当前页面路径。
+   * @nullable
+   */
   path?: string | null
   /**
    * 聚焦实体类型, 如 live / fan / qa / goods / video_collect / user_page / obs_store / auto_action

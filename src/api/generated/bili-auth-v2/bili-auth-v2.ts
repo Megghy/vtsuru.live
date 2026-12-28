@@ -31,6 +31,9 @@ export const getPostApiBiliAuthCancelUrl = (params?: PostApiBiliAuthCancelParams
   return stringifiedParams.length > 0 ? `/api/bili-auth/cancel?${stringifiedParams}` : `/api/bili-auth/cancel`
 }
 
+/**
+ * @summary 取消进行中的 B 站弹幕认证流程。
+ */
 export const postApiBiliAuthCancel = async (
   params?: PostApiBiliAuthCancelParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -45,6 +48,10 @@ export const getGetApiBiliAuthInfoUrl = () => {
   return `/api/bili-auth/info`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前已认证 B 站观众的资料、地址与大航海信息。
+ */
 export const getApiBiliAuthInfo = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseBiliAuthModel> => {
@@ -58,6 +65,9 @@ export const getPostApiBiliAuthMigrateUrl = () => {
   return `/api/bili-auth/migrate`
 }
 
+/**
+ * @summary 将旧版 B 站认证凭据迁移为可轮换的会话令牌。
+ */
 export const postApiBiliAuthMigrate = async (
   biliAuthTokenRequest?: BiliAuthTokenRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -88,6 +98,10 @@ export const getDeleteApiBiliAuthSessionUrl = () => {
   return `/api/bili-auth/session`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 吊销当前 B 站观众认证会话。
+ */
 export const deleteApiBiliAuthSession = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -101,6 +115,10 @@ export const getPostApiBiliAuthSessionRotateUrl = () => {
   return `/api/bili-auth/session/rotate`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 轮换当前 B 站观众认证会话并返回新令牌。
+ */
 export const postApiBiliAuthSessionRotate = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseBiliAuthSessionModel> => {
@@ -124,6 +142,9 @@ export const getPostApiBiliAuthStartUrl = (params?: PostApiBiliAuthStartParams) 
   return stringifiedParams.length > 0 ? `/api/bili-auth/start?${stringifiedParams}` : `/api/bili-auth/start`
 }
 
+/**
+ * @summary 发起 B 站弹幕验证码认证并返回目标直播间与验证码。
+ */
 export const postApiBiliAuthStart = async (
   params?: PostApiBiliAuthStartParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -148,6 +169,9 @@ export const getGetApiBiliAuthStatusUrl = (params?: GetApiBiliAuthStatusParams) 
   return stringifiedParams.length > 0 ? `/api/bili-auth/status?${stringifiedParams}` : `/api/bili-auth/status`
 }
 
+/**
+ * @summary 查询指定认证流程的当前状态。
+ */
 export const getApiBiliAuthStatus = async (
   params?: GetApiBiliAuthStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],

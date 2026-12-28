@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 合并投票选项请求参数。
+ */
 export interface RequestMergeVoteOption {
-  /** @minLength 1 */
+  /**
+   * 被合并的源选项文本。
+   * @minLength 1
+   */
   sourceOptionText: string
-  /** @minLength 1 */
+  /**
+   * 保留并累加票数的目标选项文本。
+   * @minLength 1
+   */
   targetOptionText: string
 }

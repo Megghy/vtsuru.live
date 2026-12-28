@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 当前在任大航海成员统计信息。
+ */
 export interface GuardStatsModel {
+  /** 在任大航海总人数。 */
   totalCount: number
+  /** 总督人数。 */
   governorCount: number
+  /** 提督人数。 */
   admiralCount: number
+  /** 舰长人数。 */
   captainCount: number
+  /** 平均陪伴天数。 */
   avgAccompanyDays: number
+  /** 最长陪伴天数。 */
   maxAccompanyDays: number
+  /** 最近更新时间（yyyy-MM-dd HH:mm:ss）。 */
   lastUpdateTime: string
 }

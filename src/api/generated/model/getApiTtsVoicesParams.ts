@@ -7,5 +7,8 @@
  */
 
 export type GetApiTtsVoicesParams = {
+  /**
+   * 提供商标识，默认 azure。
+   */
   provider?: string
 }

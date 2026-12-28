@@ -7,11 +7,20 @@
  */
 import type { WaitingMusicModel } from './waitingMusicModel'
 
+/**
+ * 听歌队列快照及 OBS 展示设置。
+ */
 export interface WitingListModel {
   playing?: WaitingMusicModel
+  /** 等待播放的曲目列表。 */
   waiting: WaitingMusicModel[]
-  /** @nullable */
+  /**
+   * OBS 挂件标题。
+   * @nullable
+   */
   obsTitle?: string | null
+  /** 队列为空时是否隐藏 OBS 挂件。 */
   hideWhenEmpty: boolean
+  /** OBS 挂件最大显示条数（0 表示不限制）。 */
   maxDisplayCount: number
 }

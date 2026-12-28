@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 自动匹配的录播投稿候选。
+ */
 export interface ResponseLiveReplayMatchCandidate {
+  /** 视频 BV 号。 */
   bvid: string
+  /** 视频 AV 号。 */
   aid: number
+  /** 视频标题。 */
   title: string
+  /** 视频封面地址。 */
   cover: string
+  /** 视频时长（秒）。 */
   durationSeconds: number
+  /** 投稿发布时间（Unix 秒时间戳）。 */
   pubdate: number
+  /** 匹配评分。 */
   score: number
 }

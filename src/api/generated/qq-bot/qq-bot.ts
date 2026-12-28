@@ -19,6 +19,10 @@ export const getPostApiQqBotBindCodeUrl = () => {
   return `/api/qq-bot/bind-code`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 生成有效期为 10 分钟的 QQ 群绑定码。
+ */
 export const postApiQqBotBindCode = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfQqBotBindCodeModel> => {
@@ -32,6 +36,10 @@ export const getGetApiQqBotGroupsUrl = () => {
   return `/api/qq-bot/groups`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户已绑定的 QQ 群列表。
+ */
 export const getApiQqBotGroups = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfQqBotGroupModel> => {
@@ -45,6 +53,10 @@ export const getPostApiQqBotGroupsNotifyUrl = () => {
   return `/api/qq-bot/groups/notify`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定 QQ 群的通知推送开关。
+ */
 export const postApiQqBotGroupsNotify = async (
   qqBotNotifyRequest?: QqBotNotifyRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -75,6 +87,10 @@ export const getPostApiQqBotGroupsUnbindUrl = () => {
   return `/api/qq-bot/groups/unbind`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解除当前用户与指定 QQ 群的绑定关系。
+ */
 export const postApiQqBotGroupsUnbind = async (
   qqBotUnbindRequest?: QqBotUnbindRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -105,6 +121,10 @@ export const getGetApiQqBotStatusUrl = () => {
   return `/api/qq-bot/status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取 QQ 机器人配置与就绪状态。
+ */
 export const getApiQqBotStatus = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfQqBotStatusModel> => {

@@ -7,11 +7,32 @@
  */
 
 export type GetApiFanProfileListParams = {
+  /**
+   * 搜索关键词。
+   */
   keyword?: string
+  /**
+   * 筛选视图类型。
+   */
   filter?: string
+  /**
+   * 按标签筛选。
+   */
   tag?: string
+  /**
+   * 按关系阶段筛选。
+   */
   stage?: string
+  /**
+   * 排序字段。
+   */
   sort?: string
+  /**
+   * 页码（从 1 开始）。
+   */
   page?: number
+  /**
+   * 每页数量。
+   */
   pageSize?: number
 }

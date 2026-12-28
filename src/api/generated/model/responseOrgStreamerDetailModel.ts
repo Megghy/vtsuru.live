@@ -11,19 +11,35 @@ import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 import type { StreamerLiveSummary } from './streamerLiveSummary'
 
+/**
+ * 组织视角下的单个主播详情数据。
+ */
 export interface ResponseOrgStreamerDetailModel {
   streamer: ResponseUserBasicInfo
   status: OrgStreamerStatuses
+  /** 是否授权积分与订单代管。 */
   allowPointManage: boolean
-  /** @nullable */
+  /**
+   * 组织备注。
+   * @nullable
+   */
   note?: string | null
+  /** 添加时间（Unix 秒时间戳）。 */
   addedAt: number
-  /** @nullable */
+  /**
+   * 授权响应时间（Unix 秒时间戳）。
+   * @nullable
+   */
   respondedAt?: number | null
   summary: StreamerLiveSummary
+  /** 每日开播时长热力图数据。 */
   heatmap: HeatmapItem[]
+  /** 分页直播场次列表。 */
   lives: ResponseLiveInfoModel[]
+  /** 当前页码。 */
   page: number
+  /** 每页条数。 */
   pageSize: number
+  /** 总场次数。 */
   totalLives: number
 }

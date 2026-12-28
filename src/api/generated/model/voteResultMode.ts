@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 投票结果计票模式。
+ *
+ * 可选值：0 = ByCount（按投票次数计票。）；1 = ByContribution（按贡献金额权重计票。）
+ */
 export enum VoteResultMode {
   ByCount = 0,
   ByContribution = 1,

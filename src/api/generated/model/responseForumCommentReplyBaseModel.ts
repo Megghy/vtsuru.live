@@ -7,11 +7,20 @@
  */
 import type { ForumUserInfo } from './forumUserInfo'
 
+/**
+ * 讨论区楼中楼回复基础信息。
+ */
 export interface ResponseForumCommentReplyBaseModel {
+  /** 回复 ID。 */
   id: number
   user: ForumUserInfo
-  /** @nullable */
+  /**
+   * 被回复的目标回复 ID。
+   * @nullable
+   */
   replyTo?: number | null
+  /** 回复内容。 */
   content: string
+  /** 发布时间（Unix 毫秒时间戳）。 */
   sendAt: number
 }

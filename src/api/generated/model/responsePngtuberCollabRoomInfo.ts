@@ -7,12 +7,22 @@
  */
 import type { ResponsePngtuberCollabMember } from './responsePngtuberCollabMember'
 
+/**
+ * PNGTuber 联动房间信息及成员列表。
+ */
 export interface ResponsePngtuberCollabRoomInfo {
+  /** 房间码。 */
   roomCode: string
+  /** 房主用户 ID。 */
   hostUserId: number
+  /** 房间创建时间（Unix 毫秒时间戳）。 */
   createdAt: number
+  /** 房间是否处于锁定状态。 */
   isLocked: boolean
+  /** 房间是否设置了加入口令。 */
   hasPasscode: boolean
+  /** 当前房间成员总数。 */
   memberCount: number
+  /** 成员状态列表；带口令房间对非房主隐藏。 */
   members: ResponsePngtuberCollabMember[]
 }

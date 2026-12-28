@@ -7,11 +7,17 @@
  */
 import type { ForumUserLevels } from './forumUserLevels'
 
+/**
+ * 论坛配置选项。
+ */
 export interface ForumSetting {
   allowedViewerLevel: ForumUserLevels
+  /** 是否允许发帖。 */
   allowPost: boolean
   allowedPostLevel: ForumUserLevels
+  /** 加入论坛是否需要申请审核。 */
   requireApply: boolean
+  /** 加入论坛是否需要完成 B 站认证。 */
   requireAuthedToJoin: boolean
   /** 分钟 */
   sendTopicDelay: number

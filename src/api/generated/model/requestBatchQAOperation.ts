@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问箱批量操作请求参数。
+ */
 export interface RequestBatchQAOperation {
+  /** 目标提问 ID 列表（最多 500 条）。 */
   ids: number[]
+  /** 操作类型（read、unread、favorite、unfavorite、public、private、pin、unpin、approve、reject、tag、delete）。 */
   action: string
-  /** @nullable */
+  /**
+   * 当 Action 为 tag 时指定的新标签名，传空表示清除标签。
+   * @nullable
+   */
   tag?: string | null
 }

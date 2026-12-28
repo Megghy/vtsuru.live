@@ -9,11 +9,17 @@ import type { PointOrderStatus } from './pointOrderStatus'
 import type { ServiceTimelineActor } from './serviceTimelineActor'
 import type { ServiceTimelineType } from './serviceTimelineType'
 
+/**
+ * 服务订单时间线条目。
+ */
 export interface ServiceTimelineEntry {
+  /** 时间线条目 ID。 */
   id: string
+  /** 创建时间。 */
   createdAt: string
   actor: ServiceTimelineActor
   type: ServiceTimelineType
+  /** 记录说明或留言内容。 */
   message: string
   status?: PointOrderStatus
 }

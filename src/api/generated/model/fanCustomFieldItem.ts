@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝自定义字段条目。
+ */
 export interface FanCustomFieldItem {
+  /** 字段名称。 */
   key: string
+  /** 字段值。 */
   value: string
 }

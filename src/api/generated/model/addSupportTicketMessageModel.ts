@@ -6,11 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 追加工单消息请求参数。
+ */
 export interface AddSupportTicketMessageModel {
   /**
+   * 消息正文内容。
    * @minLength 0
    * @maxLength 5000
    */
   content: string
+  /** 附带的图片文件 ID 列表。 */
   imageFileIds: number[]
 }

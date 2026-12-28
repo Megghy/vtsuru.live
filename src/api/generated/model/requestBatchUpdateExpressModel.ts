@@ -7,7 +7,12 @@
  */
 import type { RequestBatchExpressItem } from './requestBatchExpressItem'
 
+/**
+ * 批量回填订单物流请求模型
+ */
 export interface RequestBatchUpdateExpressModel {
+  /** 订单物流列表（1-500 条） */
   items: RequestBatchExpressItem[]
+  /** 是否同时将待处理订单标记为已发货 */
   markShipped: boolean
 }

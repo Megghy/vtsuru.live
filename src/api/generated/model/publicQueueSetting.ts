@@ -7,35 +7,69 @@
  */
 import type { QueueSortType } from './queueSortType'
 
+/**
+ * 公开下发的排队设置视图。
+ */
 export interface PublicQueueSetting {
+  /** 排队触发关键词。 */
   keyword: string
   sortType: QueueSortType
+  /** 每队人数。 */
   teamSize: number
+  /** 排队队列最大长度。 */
   queueMaxSize: number
+  /** 是否仅在开播时接受排队。 */
   enableOnStreaming: boolean
+  /** 是否允许所有弹幕排队。 */
   allowAllDanmaku: boolean
+  /** 是否允许从网页排队。 */
   allowFromWeb: boolean
+  /** 是否要求舰长资格。 */
   needJianzhang: boolean
+  /** 是否要求提督资格。 */
   needTidu: boolean
+  /** 是否要求总督资格。 */
   needZongdu: boolean
-  /** @nullable */
+  /**
+   * 粉丝勋章最低等级，为空表示不限制。
+   * @nullable
+   */
   fanMedalMinLevel?: number | null
+  /** 是否允许通过送礼物排队。 */
   allowGift: boolean
+  /** 允许触发排队的礼物名称列表。 */
   giftNames: string[]
-  /** @nullable */
+  /**
+   * 送礼排队的最低礼物价值（元），为空表示不限制。
+   * @nullable
+   */
   minGiftPrice?: number | null
+  /** 是否允许通过 SC 排队。 */
   allowSC: boolean
+  /** SC 排队最低金额（元）。 */
   minSCPrice: number
+  /** 是否启用积分排队。 */
   enablePointJoin: boolean
+  /** 积分排队消耗积分数。 */
   pointJoinCost: number
+  /** 是否允许观众使用积分插队。 */
   allowPointPriority: boolean
+  /** 积分插队触发关键词。 */
   pointPriorityKeyword: string
+  /** 积分插队消耗积分数。 */
   pointPriorityCost: number
+  /** 观众弹幕主动退队关键词。 */
   leaveKeyword: string
+  /** OBS 展示中是否显示资格要求信息。 */
   showRequireInfo: boolean
+  /** OBS 展示中是否显示付费金额。 */
   showPayment: boolean
+  /** OBS 展示中是否显示粉丝勋章信息。 */
   showFanMadelInfo: boolean
+  /** 列表是否倒序显示。 */
   isReverse: boolean
+  /** OBS 队列为空时是否自动隐藏。 */
   hideWhenEmpty: boolean
+  /** OBS 展示中是否显示观众备注或游戏 ID。 */
   showContent: boolean
 }

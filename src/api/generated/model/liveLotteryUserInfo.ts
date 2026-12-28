@@ -6,17 +6,34 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播间抽奖参与用户信息。
+ */
 export interface LiveLotteryUserInfo {
+  /** 用户昵称。 */
   name: string
+  /** 用户 B 站 UID。 */
   uId: number
-  /** @nullable */
+  /**
+   * 开放平台 OpenID。
+   * @nullable
+   */
   openId?: string | null
+  /** 兼容旧版字段名的开放平台 OpenID（仅反序列化写入）。 */
   open_id?: string
-  /** @nullable */
+  /**
+   * 用户等级。
+   * @nullable
+   */
   level?: number | null
+  /** 用户头像地址。 */
   avatar: string
+  /** 粉丝牌等级。 */
   fans_medal_level: number
+  /** 粉丝牌名称。 */
   fans_medal_name: string
+  /** 是否佩戴粉丝牌。 */
   fans_medal_wearing_status: boolean
+  /** 大航海等级。 */
   guard_level: number
 }

@@ -7,5 +7,8 @@
  */
 
 export type GetApiVideoCollectGetActiveParams = {
+  /**
+   * 用户 ID、用户名或展示页别名。
+   */
   id?: string
 }

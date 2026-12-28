@@ -7,19 +7,27 @@
  */
 import type { SupportTicketType } from './supportTicketType'
 
+/**
+ * 创建工单请求参数。
+ */
 export interface CreateSupportTicketModel {
   /**
+   * 工单标题。
    * @minLength 1
    * @maxLength 160
    */
   title: string
   /**
+   * 工单正文内容。
    * @minLength 1
    * @maxLength 5000
    */
   content: string
   type: SupportTicketType
+  /** 是否公开展示。 */
   isPublic: boolean
+  /** 工作人员回复时是否发送邮件通知。 */
   emailOnStaffReply: boolean
+  /** 附带的图片文件 ID 列表。 */
   imageFileIds: number[]
 }

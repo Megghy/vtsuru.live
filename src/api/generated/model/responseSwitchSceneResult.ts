@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换当前子场景的结果。
+ */
 export interface ResponseSwitchSceneResult {
+  /** 是否成功匹配到目标子场景。 */
   matched: boolean
-  /** @nullable */
+  /**
+   * 切换后当前激活的子场景 ID。
+   * @nullable
+   */
   activeSceneId?: string | null
+  /** 当前已发布版本号。 */
   publishedVersion: number
 }

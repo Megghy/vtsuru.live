@@ -13,34 +13,71 @@ import type { ServiceOrderData } from './serviceOrderData'
 import type { ShippingAddressInfo } from './shippingAddressInfo'
 import type { VirtualAttachmentModel } from './virtualAttachmentModel'
 
+/**
+ * 观众端积分订单响应模型
+ */
 export interface ResponsePointOrder2UserModel {
+  /** 订单 ID */
   id: number
+  /** 实付积分 */
   point: number
+  /** 所属主播用户 ID */
   vTsuruId: number
-  /** @nullable */
+  /**
+   * 所属主播名称
+   * @nullable
+   */
   streamerName?: string | null
   type: GoodsTypes
   address?: ShippingAddressInfo
   goods: ResponseUserOrderPointGoodsModel
   status: PointOrderStatus
-  /** @nullable */
+  /**
+   * 下单备注
+   * @nullable
+   */
   remark?: string | null
+  /** 订单创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 订单最后更新 Unix 时间戳（毫秒）
+   * @nullable
+   */
   updateAt?: number | null
-  /** @nullable */
+  /**
+   * 退款时间 Unix 时间戳（毫秒）
+   * @nullable
+   */
   refundedAt?: number | null
-  /** @nullable */
+  /**
+   * 取消或拒绝原因
+   * @nullable
+   */
   cancelReason?: string | null
-  /** @nullable */
+  /**
+   * 已分配的虚拟卡密列表
+   * @nullable
+   */
   assignedVirtualKeys?: string[] | null
-  /** @nullable */
+  /**
+   * 快递单号
+   * @nullable
+   */
   trackingNumber?: string | null
-  /** @nullable */
+  /**
+   * 快递公司名称
+   * @nullable
+   */
   expressCompany?: string | null
-  /** @nullable */
+  /**
+   * 已选子选项明细列表
+   * @nullable
+   */
   selectedSubItems?: ResponseSelectedSubItemOrderInfo[] | null
   serviceData?: ServiceOrderData
-  /** @nullable */
+  /**
+   * 虚拟商品私有附件元数据
+   * @nullable
+   */
   privateAttachments?: VirtualAttachmentModel[] | null
 }

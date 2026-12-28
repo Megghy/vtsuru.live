@@ -12,6 +12,7 @@ import type { AssistantTextAttachmentDto } from './assistantTextAttachmentDto'
  * 前端发来的助手消息请求
  */
 export interface AssistantMessageRequest {
+  /** 用户发送的消息正文。 */
   message: string
   /**
    * 目标会话 Id; 不传则新建会话

@@ -10,24 +10,46 @@ import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 import type { SongRequestFrom } from './songRequestFrom'
 import type { SongRequestStatus } from './songRequestStatus'
 
+/**
+ * 当前观众自己的点播记录详情。
+ */
 export interface ResponseMySongRequestModel {
+  /** 点播记录 ID。 */
   id: number
+  /** 目标主播用户 ID。 */
   target: number
   owner: ResponseUserBasicInfo
+  /** 点播曲名。 */
   songName: string
   song?: ResponseSongModel
   status: SongRequestStatus
   from: SongRequestFrom
-  /** @nullable */
+  /**
+   * SC 或礼物金额（如有）。
+   * @nullable
+   */
   price?: number | null
-  /** @nullable */
+  /**
+   * 消耗的积分数额（如有）。
+   * @nullable
+   */
   pointCost?: number | null
+  /** 积分是否已退还。 */
   pointRefunded: boolean
+  /** 插队优先级。 */
   priorityLevel: number
+  /** 创建时间（Unix 毫秒时间戳）。 */
   createAt: number
-  /** @nullable */
+  /**
+   * 开始演唱时间（Unix 毫秒时间戳）。
+   * @nullable
+   */
   startSingAt?: number | null
-  /** @nullable */
+  /**
+   * 完成时间（Unix 毫秒时间戳）。
+   * @nullable
+   */
   finishAt?: number | null
+  /** 当前是否允许自助撤回。 */
   canCancel: boolean
 }

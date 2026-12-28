@@ -6,28 +6,54 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播数据分析周期汇总指标。
+ */
 export interface AnalyzePeriodSummary {
+  /** 周期总收入（元，含礼物与 SC）。 */
   totalIncome: number
+  /** 礼物收入（元）。 */
   giftIncome: number
+  /** 醒目留言（SC）收入（元）。 */
   scIncome: number
+  /** 场内大航海收入（元）。 */
   guardIncome: number
+  /** 线下（非直播时段）总收入（元）。 */
   offlineIncome: number
+  /** 线下大航海收入（元）。 */
   offlineGuardIncome: number
+  /** 线下醒目留言（SC）收入（元）。 */
   offlineScIncome: number
+  /** 线上与线下合计总收入（元）。 */
   grandTotalIncome: number
+  /** 线下大航海开通或续费次数。 */
   offlineGuardCount: number
+  /** 包含大航海在内的直播收入（元）。 */
   totalIncomeWithGuard: number
+  /** 总互动次数。 */
   totalInteractions: number
+  /** 总弹幕条数。 */
   totalDanmakuCount: number
+  /** 累计开播时长（分钟）。 */
   totalLiveMinutes: number
+  /** 日均收入（元）。 */
   dailyAvgIncome: number
+  /** 日均弹幕数。 */
   dailyAvgDanmaku: number
+  /** 收入环比变化趋势。 */
   incomeTrend: number
+  /** 互动数环比变化趋势。 */
   interactionTrend: number
+  /** 弹幕数环比变化趋势。 */
   danmakuTrend: number
+  /** 有效开播天数。 */
   activeLiveDays: number
+  /** 参与互动的去重用户数。 */
   interactionUsers: number
+  /** 付费的去重用户数。 */
   payingUsers: number
+  /** 互动用户数环比变化趋势。 */
   interactionUsersTrend: number
+  /** 付费用户数环比变化趋势。 */
   payingUsersTrend: number
 }

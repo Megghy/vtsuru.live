@@ -8,29 +8,60 @@
 import type { FunctionTypes } from './functionTypes'
 import type { ResponseUserInfoExtraTemplateTypes } from './responseUserInfoExtraTemplateTypes'
 
+/**
+ * 用户主页与提问箱等公开扩展设置。
+ */
 export interface ResponseUserInfoExtra {
+  /** 各公开页面的展示模板类型映射。 */
   templateTypes: ResponseUserInfoExtraTemplateTypes
+  /** 已启用的功能模块列表。 */
   enableFunctions: FunctionTypes[]
-  /** @nullable */
+  /**
+   * 当前登录用户是否已将该用户加入黑名单。
+   * @nullable
+   */
   isInBlackList?: boolean | null
+  /** 提问箱是否允许上传图片。 */
   allowQuestionBoxUploadImage: boolean
+  /** 提问箱是否允许上传语音。 */
   allowQuestionBoxUploadVoice: boolean
+  /** 提问箱是否允许未登录用户上传语音。 */
   allowQuestionBoxUnregistedVoice: boolean
+  /** 提问箱语音最大时长（秒）。 */
   questionBoxVoiceMaxDurationSeconds: number
+  /** 提问箱语音是否仅限指定标签。 */
   questionBoxVoiceRestrictToTags: boolean
-  /** @nullable */
+  /**
+   * 允许上传语音的提问箱标签列表。
+   * @nullable
+   */
   questionBoxVoiceAllowedTags?: string[] | null
+  /** 提问箱是否允许匿名提问。 */
   allowQuestionBoxAnonymous: boolean
+  /** 提问箱是否允许未登录用户提问。 */
   allowQuestionBoxUnregistedUser: boolean
+  /** 是否公开展示提问箱已回复内容。 */
   showQuestionBoxPublicReplies: boolean
+  /** 提问箱回复是否默认公开。 */
   questionBoxDefaultPublic: boolean
+  /** 提问箱是否暂停接收提问。 */
   questionBoxPaused: boolean
-  /** @nullable */
+  /**
+   * 提问箱暂停接收时的提示文案。
+   * @nullable
+   */
   questionBoxPauseMessage?: string | null
-  /** @nullable */
+  /**
+   * 提问箱顶部公告文案。
+   * @nullable
+   */
   questionBoxNotice?: string | null
+  /** 提问箱发送冷却秒数。 */
   questionBoxCooldownSeconds: number
+  /** 提问箱单条消息最大字符数。 */
   questionBoxMaxMessageLength: number
+  /** 提问箱是否允许追问。 */
   questionBoxAllowFollowUp: boolean
+  /** 是否启用礼物图鉴公开展示。 */
   enableGiftCatalog: boolean
 }

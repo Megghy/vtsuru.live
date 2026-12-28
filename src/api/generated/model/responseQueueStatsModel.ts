@@ -7,12 +7,22 @@
  */
 import type { QueueRankItem } from './queueRankItem'
 
+/**
+ * 排队数据统计概览响应模型。
+ */
 export interface ResponseQueueStatsModel {
+  /** 历史总排队次数。 */
   totalCount: number
+  /** 当前活跃排队人数。 */
   waitingCount: number
+  /** 今日新增排队人数。 */
   todayJoinCount: number
+  /** 今日已完成人数。 */
   todayFinishedCount: number
+  /** 关联礼物总价值。 */
   totalGiftPrice: number
+  /** 未退回的累计消耗积分。 */
   totalPointCost: number
+  /** 参与次数前 10 的观众排行。 */
   topUsers: QueueRankItem[]
 }

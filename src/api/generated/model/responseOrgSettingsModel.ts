@@ -6,26 +6,56 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织公开展示页及 Webhook 推送配置详情。
+ */
 export interface ResponseOrgSettingsModel {
+  /** 组织 ID。 */
   orgId: number
-  /** @nullable */
+  /**
+   * 公开页短链标识。
+   * @nullable
+   */
   slug?: string | null
+  /** 是否启用公开展示页。 */
   isPublic: boolean
-  /** @nullable */
+  /**
+   * 组织头像 URL。
+   * @nullable
+   */
   avatarUrl?: string | null
-  /** @nullable */
+  /**
+   * 组织公开页头图 URL。
+   * @nullable
+   */
   bannerUrl?: string | null
-  /** @nullable */
+  /**
+   * 公开页标语。
+   * @nullable
+   */
   publicTagline?: string | null
-  /** @nullable */
+  /**
+   * 公开页公告文本。
+   * @nullable
+   */
   publicNotice?: string | null
+  /** 是否在公开页展示本周日程。 */
   showPublicSchedule: boolean
+  /** 是否在公开页展示直播中状态。 */
   showPublicLiveStatus: boolean
-  /** @nullable */
+  /**
+   * Webhook 推送目标地址。
+   * @nullable
+   */
   webhookUrl?: string | null
+  /** 是否已配置 Webhook 签名密钥。 */
   hasWebhookSecret: boolean
+  /** 是否在主播开播时发送通知。 */
   webhookNotifyLiveStart: boolean
+  /** 是否在主播下播时发送通知。 */
   webhookNotifyLiveStop: boolean
+  /** 是否发送每日开播简报。 */
   webhookNotifyDailySummary: boolean
+  /** 服务端是否已配置 Webhook 出口代理。 */
   webhookRelayConfigured: boolean
 }

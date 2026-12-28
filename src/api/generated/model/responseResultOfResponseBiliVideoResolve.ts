@@ -8,10 +8,12 @@
 import type { ResponseBiliVideoResolve } from './responseBiliVideoResolve'
 
 /**
- * 统一响应信封：code / message / data
+ * 泛型统一响应信封。
  */
 export interface ResponseResultOfResponseBiliVideoResolve {
+  /** 响应提示消息。 */
   message: string
+  /** 业务状态码（200 表示成功）。 */
   code: number
   data: ResponseBiliVideoResolve
 }

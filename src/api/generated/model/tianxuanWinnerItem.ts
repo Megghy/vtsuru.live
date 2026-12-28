@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站天选时刻中奖用户信息。
+ */
 export interface TianxuanWinnerItem {
+  /** 中奖用户 UID。 */
   uid: number
+  /** 中奖用户昵称。 */
   uname: string
-  /** @nullable */
+  /**
+   * 中奖用户头像 URL。
+   * @nullable
+   */
   face?: string | null
 }

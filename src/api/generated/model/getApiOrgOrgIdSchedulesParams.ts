@@ -7,7 +7,16 @@
  */
 
 export type GetApiOrgOrgIdSchedulesParams = {
+  /**
+   * ISO 年份，默认当前周所在年份。
+   */
   year?: number
+  /**
+   * ISO 周次，默认当前周。
+   */
   week?: number
+  /**
+   * 可选的主播分组 ID 筛选。
+   */
   groupId?: number
 }

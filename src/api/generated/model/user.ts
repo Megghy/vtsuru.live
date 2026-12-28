@@ -7,14 +7,28 @@
  */
 import type { Item } from './item'
 
+/**
+ * 答谢汇总中的单个观众统计。
+ */
 export interface User {
+  /** 观众内部标识。 */
   ouId: string
-  /** @nullable */
+  /**
+   * 观众 B 站 UID（可解析时返回）。
+   * @nullable
+   */
   uid?: number | null
+  /** 观众最新昵称。 */
   uName: string
-  /** @nullable */
+  /**
+   * 观众头像地址。
+   * @nullable
+   */
   uFace?: string | null
+  /** 礼赠总件数。 */
   totalCount: number
+  /** 礼赠总金额（元）。 */
   totalPrice: number
+  /** 礼赠明细列表。 */
   items: Item[]
 }

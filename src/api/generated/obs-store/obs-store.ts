@@ -35,6 +35,10 @@ export const getGetApiObsStorePngtuberAssetsUrl = () => {
   return `/api/obs-store/pngtuber/assets`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的 PNGTuber 立绘素材列表及引用状态。
+ */
 export const getApiObsStorePngtuberAssets = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfAvatarAssetItem> => {
@@ -48,6 +52,10 @@ export const getPostApiObsStorePngtuberAssetsUrl = () => {
   return `/api/obs-store/pngtuber/assets`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上传并转码 PNGTuber 立绘素材。
+ */
 export const postApiObsStorePngtuberAssets = async (
   postApiObsStorePngtuberAssetsBody?: PostApiObsStorePngtuberAssetsBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -83,6 +91,10 @@ export const getDeleteApiObsStorePngtuberAssetsAssetIdUrl = (
     : `/api/obs-store/pngtuber/assets/${assetId}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定的 PNGTuber 立绘素材。
+ */
 export const deleteApiObsStorePngtuberAssetsAssetId = async (
   assetId: string,
   params?: DeleteApiObsStorePngtuberAssetsAssetIdParams,
@@ -114,6 +126,9 @@ export const getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl = (
     : `/api/obs-store/pngtuber/assets/${userId}/${assetId}`
 }
 
+/**
+ * @summary 获取并重定向至指定用户的 PNGTuber 立绘素材文件。
+ */
 export const getApiObsStorePngtuberAssetsUserIdAssetId = async (
   userId: number,
   assetId: string,
@@ -130,6 +145,10 @@ export const getPostApiObsStorePngtuberAssetsCleanupUrl = () => {
   return `/api/obs-store/pngtuber/assets/cleanup`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量清理当前用户未被任何频道配置引用的立绘素材。
+ */
 export const postApiObsStorePngtuberAssetsCleanup = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfAvatarCleanupResult> => {
@@ -157,6 +176,10 @@ export const getPostApiObsStorePngtuberCollabCreateRoomUrl = (
     : `/api/obs-store/pngtuber/collab/create-room`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建 PNGTuber 联动房间。
+ */
 export const postApiObsStorePngtuberCollabCreateRoom = async (
   createCollabRoomRequest?: CreateCollabRoomRequest,
   params?: PostApiObsStorePngtuberCollabCreateRoomParams,
@@ -203,6 +226,9 @@ export const getGetApiObsStorePngtuberCollabRoomInfoUrl = (params?: GetApiObsSto
     : `/api/obs-store/pngtuber/collab/room-info`
 }
 
+/**
+ * @summary 查询指定 PNGTuber 联动房间的信息。
+ */
 export const getApiObsStorePngtuberCollabRoomInfo = async (
   params?: GetApiObsStorePngtuberCollabRoomInfoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -232,6 +258,9 @@ export const getGetApiObsStoreSyncGetStateUrl = (params?: GetApiObsStoreSyncGetS
     : `/api/obs-store/sync/get-state`
 }
 
+/**
+ * @summary 获取指定用户 OBS 组件的同步状态快照。
+ */
 export const getApiObsStoreSyncGetState = async (
   params?: GetApiObsStoreSyncGetStateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -246,6 +275,10 @@ export const getPostApiObsStoreSyncUpdateStateUrl = () => {
   return `/api/obs-store/sync/update-state`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新当前用户的 OBS 组件同步状态并广播变更。
+ */
 export const postApiObsStoreSyncUpdateState = async (
   requestObsSyncUpdate?: RequestObsSyncUpdate,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -288,6 +321,10 @@ export const getPostApiObsStoreVoiceRoomCreateUrl = (params?: PostApiObsStoreVoi
     : `/api/obs-store/voice-room/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建新的语音连麦房间。
+ */
 export const postApiObsStoreVoiceRoomCreate = async (
   createVoiceRoomRequest?: CreateVoiceRoomRequest,
   params?: PostApiObsStoreVoiceRoomCreateParams,
@@ -331,6 +368,9 @@ export const getGetApiObsStoreVoiceRoomInfoUrl = (params?: GetApiObsStoreVoiceRo
     : `/api/obs-store/voice-room/info`
 }
 
+/**
+ * @summary 查询指定语音连麦房间的基本信息。
+ */
 export const getApiObsStoreVoiceRoomInfo = async (
   params?: GetApiObsStoreVoiceRoomInfoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -345,6 +385,10 @@ export const getPostApiObsStoreVoiceRoomRotateInviteUrl = () => {
   return `/api/obs-store/voice-room/rotate-invite`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 重置指定语音连麦房间的邀请令牌（仅房主可操作）。
+ */
 export const postApiObsStoreVoiceRoomRotateInvite = async (
   rotateVoiceRoomInviteRequest?: RotateVoiceRoomInviteRequest,
   options?: Parameters<typeof vtsuruMutator>[1],

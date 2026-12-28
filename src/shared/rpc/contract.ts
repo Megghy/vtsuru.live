@@ -59,6 +59,8 @@ export interface RpcObsUpsertBrowserSourceParams {
   url: string
   width: number
   height: number
+  /** 为 false 时按 width x height 原生尺寸居中放置，不拉伸铺满画布（默认 true 保持场景编辑全屏行为） */
+  fitCanvas?: boolean
 }
 
 export interface RpcObsUpsertBrowserSourceResult {

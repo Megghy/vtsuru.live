@@ -8,63 +8,128 @@
 import type { QueueGiftFilterType } from './queueGiftFilterType'
 import type { QueueSortType } from './queueSortType'
 
+/**
+ * 弹幕点歌（点播）设置。
+ */
 export interface SettingSongRequest {
+  /** 点播弹幕前缀关键词。 */
   orderPrefix: string
   sortType: QueueSortType
+  /** 是否仅在开播时接受点播弹幕。 */
   enableOnStreaming: boolean
+  /** 是否仅允许点播歌单内的歌曲。 */
   onlyAllowSongList: boolean
+  /** 点播队列最大长度。 */
   queueMaxSize: number
+  /** 是否允许所有弹幕点播。 */
   allowAllDanmaku: boolean
+  /** 是否允许从网页点播。 */
   allowFromWeb: boolean
+  /** 是否允许匿名用户从网页点播。 */
   allowAnonymousFromWeb: boolean
+  /** 点播是否要求佩戴粉丝勋章。 */
   needWearFanMedal: boolean
+  /** 点播是否要求舰长资格。 */
   needJianzhang: boolean
+  /** 点播是否要求提督资格。 */
   needTidu: boolean
+  /** 点播是否要求总督资格。 */
   needZongdu: boolean
+  /** 是否允许通过 SC（醒目留言）点播。 */
   allowSC: boolean
+  /** SC 点播是否忽略其他资格与冷却限制。 */
   scIgnoreLimit?: boolean
-  /** @nullable */
+  /**
+   * SC 点播最低价格（元），为空表示不限制。
+   * @nullable
+   */
   scMinPrice?: number | null
+  /** 粉丝勋章最低等级，0 表示不限制。 */
   fanMedalMinLevel: number
+  /** 是否允许观众重新调整自己已点歌曲的顺序。 */
   allowReorderSong: boolean
+  /** 是否允许通过送礼物点播。 */
   allowGift: boolean
-  /** @nullable */
+  /**
+   * 允许触发点播的礼物名称列表，为空表示不限礼物。
+   * @nullable
+   */
   giftNames?: string[] | null
-  /** @nullable */
+  /**
+   * 送礼点播的最低礼物价值（元），为空表示不限制。
+   * @nullable
+   */
   minGiftPrice?: number | null
   giftFilterType: QueueGiftFilterType
+  /** 是否允许通过送礼物增加点播的付费金额。 */
   allowIncreasePaymentBySendGift: boolean
+  /** 是否允许通过任意付费增加点播的付费金额。 */
   allowIncreaseByAnyPayment: boolean
+  /** 是否启用点播冷却。 */
   enableCooldown: boolean
+  /** 普通用户点播冷却秒数。 */
   cooldownSecond: number
+  /** 总督点播冷却秒数。 */
   zongduCooldownSecond: number
+  /** 提督点播冷却秒数。 */
   tiduCooldownSecond: number
+  /** 舰长点播冷却秒数。 */
   jianzhangCooldownSecond: number
+  /** 是否启用网页点播冷却。 */
   enableWebCooldown: boolean
+  /** 网页点播冷却秒数。 */
   webCooldownSecond: number
+  /** OBS 展示中是否显示资格要求信息。 */
   showRequireInfo: boolean
+  /** OBS 展示中是否显示点播用户名。 */
   showUserName: boolean
+  /** OBS 展示中是否显示粉丝勋章信息。 */
   showFanMadelInfo: boolean
-  /** @nullable */
+  /**
+   * OBS 点播列表标题。
+   * @nullable
+   */
   obsTitle?: string | null
-  /** @nullable */
+  /**
+   * OBS 今日已唱列表标题。
+   * @nullable
+   */
   obsTitleToday?: string | null
+  /** OBS 列表是否倒序显示。 */
   isReverse: boolean
+  /** 是否启用积分点播与网页积分点歌。 */
   enablePointRequest: boolean
+  /** 积分点播消耗积分数。 */
   pointRequestCost: number
+  /** 消耗积分点播时是否忽略普通用户资格与冷却限制。 */
   pointIgnoreLimit: boolean
+  /** 是否允许观众使用积分插队。 */
   allowPointPriority: boolean
+  /** 弹幕积分插队触发关键词。 */
   pointPriorityKeyword: string
+  /** 积分插队消耗积分数。 */
   pointPriorityCost: number
+  /** 单人同时在待唱队列中的最大点歌数，0 表示不限制。 */
   maxSongsPerUserInQueue: number
+  /** 是否禁止重复点播今日已唱过的歌曲。 */
   preventSameSongToday: boolean
+  /** 同一首歌曲被点播后的冷却分钟数，0 表示不限制。 */
   songCooldownMinute: number
-  /** @nullable */
+  /**
+   * 禁止点播的歌名关键词黑名单。
+   * @nullable
+   */
   songNameBlacklist?: string[] | null
+  /** 开播时是否自动清空上次残留的待唱队列。 */
   autoClearOnLiveStart: boolean
+  /** OBS 展示中是否显示歌曲原唱。 */
   showAuthor: boolean
+  /** OBS 展示中是否显示歌曲备注。 */
   showDescription: boolean
+  /** OBS 展示中是否显示 SC 或礼物金额。 */
   showPrice: boolean
+  /** OBS 队列为空时是否自动隐藏。 */
   hideWhenEmpty: boolean
+  /** 是否在弹幕点播中启用伴奏演唱台与同步歌词。 */
   enableKaraokeWorkbench: boolean
 }

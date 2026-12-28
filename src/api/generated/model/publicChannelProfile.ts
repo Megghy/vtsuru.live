@@ -7,22 +7,50 @@
  */
 import type { PublicRecentLiveItem } from './publicRecentLiveItem'
 
+/**
+ * 主播频道公开资料及近期直播列表。
+ */
 export interface PublicChannelProfile {
-  /** @nullable */
+  /**
+   * 粉丝数。
+   * @nullable
+   */
   fansCount?: number | null
-  /** @nullable */
+  /**
+   * 获赞总数。
+   * @nullable
+   */
   likeCount?: number | null
-  /** @nullable */
+  /**
+   * 投稿数。
+   * @nullable
+   */
   archiveCount?: number | null
-  /** @nullable */
+  /**
+   * 大航海总人数。
+   * @nullable
+   */
   guardsCount?: number | null
-  /** @nullable */
+  /**
+   * 总督人数。
+   * @nullable
+   */
   governorCount?: number | null
-  /** @nullable */
+  /**
+   * 提督人数。
+   * @nullable
+   */
   admiralCount?: number | null
-  /** @nullable */
+  /**
+   * 舰长人数。
+   * @nullable
+   */
   captainCount?: number | null
-  /** @nullable */
+  /**
+   * 粉丝团人数。
+   * @nullable
+   */
   fansClubCount?: number | null
+  /** 近期直播场次列表。 */
   recentLives: PublicRecentLiveItem[]
 }

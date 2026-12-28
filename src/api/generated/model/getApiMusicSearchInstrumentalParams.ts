@@ -7,9 +7,16 @@
  */
 
 export type GetApiMusicSearchInstrumentalParams = {
+  /**
+   * 曲名关键词。
+   */
   keyword: string
+  /**
+   * 歌手名，可选。
+   */
   artist?: string
   /**
+   * 返回结果数量上限（范围 1 至 30）。
    * @minimum 1
    * @maximum 30
    */

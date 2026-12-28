@@ -7,5 +7,8 @@
  */
 
 export type GetApiUserPagesGetUserParams = {
+  /**
+   * 目标用户 ID。
+   */
   id?: number
 }

@@ -8,10 +8,12 @@
 import type { ResponsePointOrder2OwnerModel } from './responsePointOrder2OwnerModel'
 
 /**
- * 统一响应信封：code / message / data
+ * 泛型统一响应信封。
  */
 export interface ResponseResultOfResponsePointOrder2OwnerModel {
+  /** 响应提示消息。 */
   message: string
+  /** 业务状态码（200 表示成功）。 */
   code: number
   data: ResponsePointOrder2OwnerModel
 }

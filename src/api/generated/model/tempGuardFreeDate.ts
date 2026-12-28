@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 大航海资格年月条件
+ */
 export interface TempGuardFreeDate {
+  /** 年份（2024-9999） */
   year: number
+  /** 月份（1-12） */
   month: number
 }

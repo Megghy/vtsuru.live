@@ -6,14 +6,30 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 调整观众积分的请求参数。
+ */
 export interface AdjustPointRequest {
-  /** @nullable */
+  /**
+   * 观众在平台的认证记录 ID。
+   * @nullable
+   */
   authId?: number | null
-  /** @nullable */
+  /**
+   * 观众的 B 站开放平台 OpenId。
+   * @nullable
+   */
   oId?: string | null
-  /** @nullable */
+  /**
+   * 观众的 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 积分变动数量，正数为增加，负数为扣减。 */
   count: number
-  /** @nullable */
+  /**
+   * 可选的调整原因说明，最长 100 个字符。
+   * @nullable
+   */
   reason?: string | null
 }

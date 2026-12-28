@@ -7,5 +7,8 @@
  */
 
 export type PostApiFanCardViewerWithdrawParams = {
+  /**
+   * 目标主播站内 ID。
+   */
   streamerId?: number
 }

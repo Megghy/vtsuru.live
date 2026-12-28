@@ -6,11 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量删除积分用户请求项
+ */
 export interface TempRequestDelUserModel {
-  /** @nullable */
+  /**
+   * 已认证观众 AuthId
+   * @nullable
+   */
   authId?: number | null
-  /** @nullable */
+  /**
+   * 观众 OpenId
+   * @nullable
+   */
   oId?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID
+   * @nullable
+   */
   uId?: number | null
 }

@@ -6,12 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条组织审计日志记录。
+ */
 export interface ResponseOrgAuditLogItem {
+  /** 日志记录 ID。 */
   id: number
+  /** 操作标识。 */
   action: string
+  /** 操作详情描述。 */
   detail: string
+  /** 创建时间（Unix 秒时间戳）。 */
   createdAt: number
+  /** 操作者用户 ID。 */
   userId: number
-  /** @nullable */
+  /**
+   * 操作者显示名称。
+   * @nullable
+   */
   userName?: string | null
 }

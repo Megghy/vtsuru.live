@@ -7,5 +7,8 @@
  */
 
 export type GetApiVtsuruUserFaceIdParams = {
+  /**
+   * 回退头像边长（像素，默认 64）。
+   */
   size?: number
 }

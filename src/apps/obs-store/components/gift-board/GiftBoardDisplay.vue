@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Award, Crown, Gift, HeartHandshake, MessageSquareQuote, Shield, Sparkles } from 'lucide-vue-next'
+import { Award, Crown, Flame, Gift, HeartHandshake, MessageSquareQuote, Shield, Sparkles } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -14,6 +14,7 @@ import {
   formatYuan,
   getAvatarInitial,
   getGuardLevelMeta,
+  resolveComboTier,
 } from './types'
 import type { GiftBoardAction, GiftBoardState, GiftBoardTab } from './types'
 
@@ -92,9 +93,12 @@ function canShowAvatar(url?: string): boolean {
   return Boolean(url && !failedAvatars.value[url])
 }
 
-const activeTab = computed<GiftBoardTab>(() =>
-  state.value.viewMode === 'auto_cycle' ? cycleTab.value : state.value.viewMode,
-)
+const isTickerMode = computed(() => state.value.viewMode === 'ticker')
+
+const activeTab = computed<GiftBoardTab>(() => {
+  if (state.value.viewMode === 'ticker') return 'thanks'
+  return state.value.viewMode === 'auto_cycle' ? cycleTab.value : state.value.viewMode
+})
 
 const maxItems = computed(() => Math.max(3, Math.min(30, state.value.maxItems || 8)))
 
@@ -128,6 +132,13 @@ const thanksList = computed(() => {
   return src.slice(0, maxItems.value)
 })
 
+const latestTickerItem = computed(() => thanksList.value[0] ?? null)
+const tickerComboTier = computed(() => {
+  const item = latestTickerItem.value
+  if (!item) return 1
+  return item.comboTier ?? resolveComboTier(item.count, item.totalPrice)
+})
+
 const guardsList = computed(() => {
   const src =
     (state.value.guards?.length ?? 0) > 0
@@ -135,8 +146,8 @@ const guardsList = computed(() => {
       : state.value.showEmptySample
         ? SAMPLE_GIFT_BOARD_GUARDS
         : []
-  return [...src]
-    .sort((a, b) => (a.guardLevel || 9) - (b.guardLevel || 9) || b.updatedAt - a.updatedAt)
+  return src
+    .toSorted((a, b) => (a.guardLevel || 9) - (b.guardLevel || 9) || b.updatedAt - a.updatedAt)
     .slice(0, maxItems.value)
 })
 
@@ -159,7 +170,7 @@ const scrollDistancePx = ref(0)
 let scrollObserver: ResizeObserver | undefined
 
 function recomputeScrollMetrics() {
-  if (!state.value.autoScroll) {
+  if (!state.value.autoScroll || isTickerMode.value) {
     scrollDistancePx.value = 0
     return
   }
@@ -191,6 +202,7 @@ onMounted(() => {
 watch(
   [
     activeTab,
+    isTickerMode,
     () => state.value.autoScroll,
     () => rankingList.value.length,
     () => thanksList.value.length,
@@ -219,6 +231,8 @@ const scrollStyle = computed(() => ({
       {
         'is-inline': props.inlineMode,
         'is-no-shadow': props.noShadow,
+        'is-light-backdrop': Boolean(state.lightBackdrop),
+        'is-ticker-mode': isTickerMode,
       },
     ]"
     :style="{
@@ -226,11 +240,110 @@ const scrollStyle = computed(() => ({
       fontFamily: customFontCss,
     }"
   >
-    <div class="board-shell">
+    <!-- 极简单行低遮挡展示条（420×64 px） -->
+    <div
+      v-if="isTickerMode"
+      class="board-shell ticker-shell"
+      :class="`combo-tier-${tickerComboTier}`"
+    >
+      <Transition
+        name="ticker-swap"
+        mode="out-in"
+      >
+        <div
+          v-if="latestTickerItem"
+          :key="`${latestTickerItem.id}-${latestTickerItem.count}-${latestTickerItem.updatedAt}`"
+          class="ticker-row"
+        >
+          <div
+            v-if="state.showAvatar"
+            class="avatar-circle is-ticker"
+          >
+            <img
+              v-if="canShowAvatar(latestTickerItem.uface)"
+              :src="latestTickerItem.uface"
+              referrerpolicy="no-referrer"
+              alt=""
+              class="avatar-img"
+              @error="markAvatarFailed(latestTickerItem.uface)"
+            >
+            <span v-else>{{ getAvatarInitial(latestTickerItem.uname) }}</span>
+          </div>
+          <div
+            v-else
+            class="thanks-kind-icon"
+          >
+            <Crown
+              v-if="latestTickerItem.kind === 'guard'"
+              class="size-3.5"
+            />
+            <MessageSquareQuote
+              v-else-if="latestTickerItem.kind === 'sc'"
+              class="size-3.5"
+            />
+            <Gift
+              v-else
+              class="size-3.5"
+            />
+          </div>
+
+          <div class="ticker-text">
+            <span class="ticker-name">{{ latestTickerItem.uname }}</span>
+            <span class="ticker-action">
+              {{
+                latestTickerItem.kind === 'guard'
+                  ? '开通了'
+                  : latestTickerItem.kind === 'sc'
+                    ? '醒目留言'
+                    : '投喂了'
+              }}
+            </span>
+            <span class="ticker-item">{{ latestTickerItem.itemName }}</span>
+          </div>
+
+          <span
+            v-if="latestTickerItem.count > 1 || tickerComboTier >= 2"
+            class="ticker-combo-badge"
+            :class="`tier-${tickerComboTier}`"
+          >
+            <Flame
+              v-if="tickerComboTier >= 2"
+              class="size-3"
+            />
+            <span>×{{ latestTickerItem.count }}</span>
+          </span>
+
+          <span
+            v-if="state.showPrice && latestTickerItem.totalPrice > 0"
+            class="row-price"
+          >
+            {{ formatYuan(latestTickerItem.totalPrice) }}
+          </span>
+        </div>
+
+        <div
+          v-else
+          key="empty"
+          class="ticker-empty"
+        >
+          <Sparkles class="size-3.5 opacity-60" />
+          <span>等待直播间投喂连击...</span>
+        </div>
+      </Transition>
+    </div>
+
+    <!-- 标准竖版榜单 / 感谢流 / 舰长墙 -->
+    <div
+      v-else
+      class="board-shell"
+    >
       <div class="board-header">
         <div class="board-title-group">
           <span class="board-title-icon">
-            <component :is="headerIcon" class="size-4" />
+            <component
+              :is="headerIcon"
+              class="size-4"
+            />
           </span>
           <span class="board-title-text">{{ currentTitle }}</span>
         </div>
@@ -257,7 +370,10 @@ const scrollStyle = computed(() => ({
       </div>
 
       <div class="board-body">
-        <Transition name="board-fade" mode="out-in">
+        <Transition
+          name="board-fade"
+          mode="out-in"
+        >
           <!-- 视图 1: 投喂排行 -->
           <div
             v-if="activeTab === 'ranking'"
@@ -398,7 +514,10 @@ const scrollStyle = computed(() => ({
                   v-for="item in thanksList"
                   :key="item.id"
                   class="thanks-row"
-                  :class="`kind-${item.kind}`"
+                  :class="[
+                    `kind-${item.kind}`,
+                    `combo-row-tier-${item.comboTier ?? resolveComboTier(item.count, item.totalPrice)}`,
+                  ]"
                 >
                   <div
                     v-if="state.showAvatar"
@@ -452,6 +571,14 @@ const scrollStyle = computed(() => ({
                         class="thanks-count"
                       >
                         ×{{ item.count }}
+                      </span>
+                      <span
+                        v-if="(item.comboTier ?? resolveComboTier(item.count, item.totalPrice)) >= 2"
+                        class="combo-tier-pill"
+                        :class="`tier-${item.comboTier ?? resolveComboTier(item.count, item.totalPrice)}`"
+                      >
+                        <Flame class="size-2.5" />
+                        {{ (item.comboTier ?? resolveComboTier(item.count, item.totalPrice)) >= 3 ? '超燃连击' : '火热连击' }}
                       </span>
                     </div>
                   </div>
@@ -587,6 +714,113 @@ const scrollStyle = computed(() => ({
   transition: opacity 180ms ease, transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
 }
 
+/* 极简单行条形态 */
+.board-shell.ticker-shell {
+  max-width: 460px;
+  height: auto;
+  min-height: 54px;
+  max-height: 68px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  justify-content: center;
+}
+
+.board-shell.ticker-shell.combo-tier-2 {
+  border-color: color-mix(in srgb, var(--board-accent, #f59e0b) 65%, rgba(255, 255, 255, 0.25)) !important;
+}
+
+.board-shell.ticker-shell.combo-tier-3 {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.42) !important;
+}
+
+.ticker-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  width: 100%;
+}
+
+.ticker-text {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-name {
+  font-weight: 800;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-action {
+  font-size: 11px;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.ticker-item {
+  font-weight: 700;
+  color: var(--board-accent, #f59e0b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-combo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.ticker-combo-badge.tier-2 {
+  background: color-mix(in srgb, var(--board-accent, #f59e0b) 28%, transparent);
+  color: #fde68a;
+}
+
+.ticker-combo-badge.tier-3 {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #1c1917;
+}
+
+.ticker-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.ticker-swap-enter-active,
+.ticker-swap-leave-active {
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ticker-swap-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.ticker-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
 .board-header {
   display: flex;
   align-items: center;
@@ -595,6 +829,11 @@ const scrollStyle = computed(() => ({
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
+}
+
+.is-light-backdrop .board-header,
+.theme-washi .board-header {
+  border-bottom-color: rgba(15, 23, 42, 0.12);
 }
 
 .board-title-group {
@@ -676,7 +915,6 @@ const scrollStyle = computed(() => ({
   gap: 8px;
 }
 
-/* Top 1 Boss Card */
 .boss-card {
   border-radius: 12px;
   padding: 10px 12px;
@@ -699,7 +937,7 @@ const scrollStyle = computed(() => ({
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #fbbf24;
+  color: #d97706;
 }
 
 .boss-row {
@@ -723,10 +961,9 @@ const scrollStyle = computed(() => ({
   font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #fbbf24;
+  color: #f59e0b;
 }
 
-/* 滚动视口 */
 .scroll-viewport {
   flex: 1;
   min-height: 0;
@@ -745,10 +982,12 @@ const scrollStyle = computed(() => ({
 }
 
 @keyframes board-gentle-scroll {
-  0%, 15% {
+  0%,
+  15% {
     transform: translateY(0);
   }
-  85%, 100% {
+  85%,
+  100% {
     transform: translateY(var(--scroll-distance, 0px));
   }
 }
@@ -764,6 +1003,46 @@ const scrollStyle = computed(() => ({
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
   min-width: 0;
+}
+
+.is-light-backdrop .board-row,
+.is-light-backdrop .thanks-row,
+.is-light-backdrop .guard-row,
+.theme-washi .board-row,
+.theme-washi .thanks-row,
+.theme-washi .guard-row {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.thanks-row.combo-row-tier-2 {
+  border-color: color-mix(in srgb, var(--board-accent, #f59e0b) 42%, transparent);
+}
+
+.thanks-row.combo-row-tier-3 {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.combo-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.combo-tier-pill.tier-2 {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.combo-tier-pill.tier-3 {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #1c1917;
 }
 
 .rank-badge {
@@ -793,7 +1072,8 @@ const scrollStyle = computed(() => ({
 
 .rank-other {
   background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.72);
+  color: inherit;
+  opacity: 0.78;
 }
 
 .avatar-circle {
@@ -809,6 +1089,11 @@ const scrollStyle = computed(() => ({
   background: color-mix(in srgb, var(--board-accent, #f59e0b) 25%, rgba(255, 255, 255, 0.1));
   color: #ffffff;
   flex-shrink: 0;
+}
+
+.avatar-circle.is-ticker {
+  width: 30px;
+  height: 30px;
 }
 
 .avatar-circle.is-boss {
@@ -857,7 +1142,6 @@ const scrollStyle = computed(() => ({
   color: var(--board-accent, #f59e0b);
 }
 
-/* 舰长等级标签 */
 .guard-pill {
   flex-shrink: 0;
   font-size: 10px;
@@ -869,23 +1153,22 @@ const scrollStyle = computed(() => ({
 
 .guard-pill.tone-zongdu {
   background: rgba(250, 204, 21, 0.24);
-  color: #fde047;
+  color: #ca8a04;
   border: 1px solid rgba(250, 204, 21, 0.55);
 }
 
 .guard-pill.tone-tidu {
   background: rgba(192, 132, 252, 0.24);
-  color: #e9d5ff;
+  color: #a855f7;
   border: 1px solid rgba(192, 132, 252, 0.55);
 }
 
 .guard-pill.tone-jianzhang {
   background: rgba(56, 189, 248, 0.22);
-  color: #bae6fd;
+  color: #0284c7;
   border: 1px solid rgba(56, 189, 248, 0.5);
 }
 
-/* 感谢流 */
 .thanks-kind-icon {
   width: 26px;
   height: 26px;
@@ -916,9 +1199,9 @@ const scrollStyle = computed(() => ({
 .thanks-sub {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 11px;
-  opacity: 0.8;
+  opacity: 0.85;
   min-width: 0;
 }
 
@@ -935,7 +1218,6 @@ const scrollStyle = computed(() => ({
   color: var(--board-accent, #f59e0b);
 }
 
-/* 舰长墙 */
 .guard-row.guard-level-1 {
   border-color: rgba(250, 204, 21, 0.4);
   background: rgba(250, 204, 21, 0.08);
@@ -974,7 +1256,6 @@ const scrollStyle = computed(() => ({
   opacity: 0.65;
 }
 
-/* 主题 1: card */
 .theme-card .board-shell {
   background: rgba(16, 18, 26, 0.9);
   color: #f8fafc;
@@ -983,7 +1264,6 @@ const scrollStyle = computed(() => ({
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
-/* 主题 2: minimal */
 .theme-minimal .board-shell {
   background: rgba(12, 14, 20, 0.48);
   color: #ffffff;
@@ -991,7 +1271,6 @@ const scrollStyle = computed(() => ({
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
-/* 主题 3: neon */
 .theme-neon .board-shell {
   background: rgba(8, 10, 18, 0.94);
   color: #f8fafc;
@@ -1003,7 +1282,6 @@ const scrollStyle = computed(() => ({
   text-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
 }
 
-/* 主题 4: glass */
 .theme-glass .board-shell {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
   color: #ffffff;
@@ -1012,14 +1290,12 @@ const scrollStyle = computed(() => ({
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
 }
 
-/* noShadow */
 .is-no-shadow .board-shell,
 .is-no-shadow .boss-price {
   box-shadow: none !important;
   text-shadow: none !important;
 }
 
-/* 页签切换动效 */
 .board-fade-enter-active,
 .board-fade-leave-active {
   transition: opacity 180ms ease, transform 180ms ease;

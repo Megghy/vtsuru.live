@@ -6,11 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 同步单条粉丝团成员信息。
+ */
 export interface SyncFanMedalItem {
+  /** 成员 B 站 UID。 */
   uid: number
+  /** 成员昵称。 */
   uname: string
+  /** 粉丝牌等级。 */
   medalLevel: number
+  /** 亲密度数值。 */
   intimacy: number
+  /** 大航海等级。 */
   guardLevel: number
+  /** 粉丝牌当前是否点亮。 */
   isLighted: boolean
 }

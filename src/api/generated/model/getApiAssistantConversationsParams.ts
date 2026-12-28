@@ -7,6 +7,12 @@
  */
 
 export type GetApiAssistantConversationsParams = {
+  /**
+   * 页码（从 0 开始）。
+   */
   pn?: number
+  /**
+   * 每页条数（1–100）。
+   */
   ps?: number
 }

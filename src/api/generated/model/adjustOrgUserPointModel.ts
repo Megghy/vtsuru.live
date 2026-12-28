@@ -6,14 +6,29 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织代管手动调整观众积分的请求参数。
+ */
 export interface AdjustOrgUserPointModel {
+  /** 所属主播用户 ID。 */
   streamerId: number
-  /** @nullable */
+  /**
+   * 观众认证记录 ID。
+   * @nullable
+   */
   authId?: number | null
-  /** @nullable */
+  /**
+   * 观众 B 站开放平台 OpenId。
+   * @nullable
+   */
   oId?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 积分变动值，正数增加、负数扣减。 */
   delta: number
+  /** 调整原因，必填且最长 100 个字符。 */
   reason: string
 }

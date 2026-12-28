@@ -24,6 +24,7 @@ import type {
   GetApiFanProfileDetailParams,
   GetApiFanProfileListParams,
   GetApiFanProfileRemindersParams,
+  GetApiFanProfileReviewJournalParams,
   ImportLocalNotesRequest,
   MergeFanProfileRequest,
   QuickNoteRequest,
@@ -39,6 +40,7 @@ import type {
   ResponseResultOfFanMemoryItem,
   ResponseResultOfFanProfileAiJobStatus,
   ResponseResultOfFanProfileDashboardItem,
+  ResponseResultOfFanReviewJournalResponse,
   ResponseResultOfFanTodoItem,
   ResponseResultOfImportLocalNotesResponse,
   ResponseResultOfInt32,
@@ -62,6 +64,10 @@ export const getPostApiFanProfileAiExtractLiveUrl = () => {
   return `/api/fan-profile/ai/extract-live`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 同步执行单场直播弹幕的 AI 候选事实提取。
+ */
 export const postApiFanProfileAiExtractLive = async (
   extractLiveFactsRequest?: ExtractLiveFactsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -92,6 +98,10 @@ export const getPostApiFanProfileAiExtractLiveStartUrl = () => {
   return `/api/fan-profile/ai/extract-live/start`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 异步启动单场直播 AI 候选事实提取任务。
+ */
 export const postApiFanProfileAiExtractLiveStart = async (
   extractLiveFactsRequest?: ExtractLiveFactsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -132,6 +142,10 @@ export const getGetApiFanProfileAiJobsUrl = (params?: GetApiFanProfileAiJobsPara
   return stringifiedParams.length > 0 ? `/api/fan-profile/ai/jobs?${stringifiedParams}` : `/api/fan-profile/ai/jobs`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询当前主播的 AI 分析任务列表。
+ */
 export const getApiFanProfileAiJobs = async (
   params?: GetApiFanProfileAiJobsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -146,6 +160,10 @@ export const getGetApiFanProfileAiJobsJobIdUrl = (jobId: string) => {
   return `/api/fan-profile/ai/jobs/${jobId}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询指定 AI 分析任务的状态与结果。
+ */
 export const getApiFanProfileAiJobsJobId = async (
   jobId: string,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -160,6 +178,10 @@ export const getPostApiFanProfileAiSummarizeUrl = () => {
   return `/api/fan-profile/ai/summarize`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 同步执行 AI 粉丝画像总结并返回最新档案。
+ */
 export const postApiFanProfileAiSummarize = async (
   fanAiSummarizeRequest?: FanAiSummarizeRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -190,6 +212,10 @@ export const getPostApiFanProfileAiSummarizeStartUrl = () => {
   return `/api/fan-profile/ai/summarize/start`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 异步启动 AI 粉丝画像总结任务。
+ */
 export const postApiFanProfileAiSummarizeStart = async (
   fanAiSummarizeRequest?: FanAiSummarizeRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -220,6 +246,10 @@ export const getPostApiFanProfileBatchImportUrl = () => {
   return `/api/fan-profile/batch-import`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量导入粉丝档案数据。
+ */
 export const postApiFanProfileBatchImport = async (
   batchImportFanProfilesRequest?: BatchImportFanProfilesRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -250,6 +280,10 @@ export const getPostApiFanProfileBatchUpdateUrl = () => {
   return `/api/fan-profile/batch-update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多名粉丝的标签、阶段或星标等属性。
+ */
 export const postApiFanProfileBatchUpdate = async (
   batchUpdateFansRequest?: BatchUpdateFansRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -292,6 +326,10 @@ export const getGetApiFanProfileCalendarEventsUrl = (params?: GetApiFanProfileCa
     : `/api/fan-profile/calendar-events`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定年月的粉丝生日与纪念日日历事件。
+ */
 export const getApiFanProfileCalendarEvents = async (
   params?: GetApiFanProfileCalendarEventsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -306,6 +344,10 @@ export const getPostApiFanProfileCardSettingsUrl = () => {
   return `/api/fan-profile/card-settings`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新主播接收粉丝自填名片的开关与引导语。
+ */
 export const postApiFanProfileCardSettings = async (
   updateFanCardSettingsRequest?: UpdateFanCardSettingsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -336,6 +378,10 @@ export const getPostApiFanProfileCreateUrl = () => {
   return `/api/fan-profile/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动创建一份粉丝档案。
+ */
 export const postApiFanProfileCreate = async (
   createManualFanRequest?: CreateManualFanRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -376,6 +422,10 @@ export const getGetApiFanProfileDanmakusUrl = (params?: GetApiFanProfileDanmakus
   return stringifiedParams.length > 0 ? `/api/fan-profile/danmakus?${stringifiedParams}` : `/api/fan-profile/danmakus`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询指定粉丝的历史弹幕与互动记录。
+ */
 export const getApiFanProfileDanmakus = async (
   params?: GetApiFanProfileDanmakusParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -390,6 +440,10 @@ export const getGetApiFanProfileDashboardIndexUrl = () => {
   return `/api/fan-profile/dashboard-index`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取粉丝档案工作台概览索引数据。
+ */
 export const getApiFanProfileDashboardIndex = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfFanDashboardIndexResponse> => {
@@ -413,6 +467,10 @@ export const getGetApiFanProfileDetailUrl = (params?: GetApiFanProfileDetailPara
   return stringifiedParams.length > 0 ? `/api/fan-profile/detail?${stringifiedParams}` : `/api/fan-profile/detail`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定粉丝的完整档案详情。
+ */
 export const getApiFanProfileDetail = async (
   params?: GetApiFanProfileDetailParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -427,6 +485,10 @@ export const getGetApiFanProfileExportUrl = () => {
   return `/api/fan-profile/export`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 导出当前主播名下的全部粉丝档案。
+ */
 export const getApiFanProfileExport = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfFanExportResponse> => {
@@ -440,6 +502,10 @@ export const getPostApiFanProfileFactBatchResolveUrl = () => {
   return `/api/fan-profile/fact/batch-resolve`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量采纳或忽略候选事实。
+ */
 export const postApiFanProfileFactBatchResolve = async (
   batchResolveFactsRequest?: BatchResolveFactsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -470,6 +536,10 @@ export const getPostApiFanProfileFactResolveUrl = () => {
   return `/api/fan-profile/fact/resolve`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 采纳或忽略单条候选事实。
+ */
 export const postApiFanProfileFactResolve = async (
   resolveCandidateFactRequest?: ResolveCandidateFactRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -500,6 +570,10 @@ export const getPostApiFanProfileImportNotesUrl = () => {
   return `/api/fan-profile/import-notes`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 导入本地导出的粉丝备注文本。
+ */
 export const postApiFanProfileImportNotes = async (
   importLocalNotesRequest?: ImportLocalNotesRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -540,6 +614,10 @@ export const getGetApiFanProfileListUrl = (params?: GetApiFanProfileListParams) 
   return stringifiedParams.length > 0 ? `/api/fan-profile/list?${stringifiedParams}` : `/api/fan-profile/list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页筛选并排序粉丝档案列表。
+ */
 export const getApiFanProfileList = async (
   params?: GetApiFanProfileListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -554,6 +632,10 @@ export const getPostApiFanProfileMemoryAddUrl = () => {
   return `/api/fan-profile/memory/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 为指定粉丝新增一条记忆条目。
+ */
 export const postApiFanProfileMemoryAdd = async (
   addFanMemoryRequest?: AddFanMemoryRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -584,6 +666,10 @@ export const getPostApiFanProfileMemoryDeleteUrl = () => {
   return `/api/fan-profile/memory/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定的粉丝记忆条目。
+ */
 export const postApiFanProfileMemoryDelete = async (
   deleteFanMemoryRequest?: DeleteFanMemoryRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -614,6 +700,10 @@ export const getPostApiFanProfileMemoryToTodoUrl = () => {
   return `/api/fan-profile/memory/to-todo`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定粉丝记忆转为待办事项。
+ */
 export const postApiFanProfileMemoryToTodo = async (
   convertMemoryToTodoRequest?: ConvertMemoryToTodoRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -644,6 +734,10 @@ export const getPostApiFanProfileMemoryUpdateUrl = () => {
   return `/api/fan-profile/memory/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定的粉丝记忆条目。
+ */
 export const postApiFanProfileMemoryUpdate = async (
   updateFanMemoryRequest?: UpdateFanMemoryRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -674,6 +768,10 @@ export const getPostApiFanProfileMergeUrl = () => {
   return `/api/fan-profile/merge`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将源粉丝档案合并到目标主档案中。
+ */
 export const postApiFanProfileMerge = async (
   mergeFanProfileRequest?: MergeFanProfileRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -704,6 +802,10 @@ export const getGetApiFanProfilePendingFactsUrl = () => {
   return `/api/fan-profile/pending-facts`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取待确认的候选事实收件箱列表。
+ */
 export const getApiFanProfilePendingFacts = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfPendingFactInboxItem> => {
@@ -717,6 +819,10 @@ export const getPostApiFanProfileQuickNoteUrl = () => {
   return `/api/fan-profile/quick-note`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 快速保存粉丝备注并返回更新后的工作台条目。
+ */
 export const postApiFanProfileQuickNote = async (
   quickNoteRequest?: QuickNoteRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -757,6 +863,10 @@ export const getGetApiFanProfileRemindersUrl = (params?: GetApiFanProfileReminde
   return stringifiedParams.length > 0 ? `/api/fan-profile/reminders?${stringifiedParams}` : `/api/fan-profile/reminders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取近期生日与纪念日提醒列表。
+ */
 export const getApiFanProfileReminders = async (
   params?: GetApiFanProfileRemindersParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -767,10 +877,44 @@ export const getApiFanProfileReminders = async (
   })
 }
 
+export const getGetApiFanProfileReviewJournalUrl = (params?: GetApiFanProfileReviewJournalParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/fan-profile/review-journal?${stringifiedParams}`
+    : `/api/fan-profile/review-journal`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 生成指定观众在时间区间内的回顾手账（含主播私密共同梗与记忆摘录）。
+ */
+export const getApiFanProfileReviewJournal = async (
+  params?: GetApiFanProfileReviewJournalParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanReviewJournalResponse> => {
+  return vtsuruMutator<ResponseResultOfFanReviewJournalResponse>(getGetApiFanProfileReviewJournalUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getPostApiFanProfileSaveUrl = () => {
   return `/api/fan-profile/save`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 保存或更新指定粉丝的完整档案信息。
+ */
 export const postApiFanProfileSave = async (
   saveFanProfileRequest?: SaveFanProfileRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -801,6 +945,10 @@ export const getPostApiFanProfileSongDeleteUrl = () => {
   return `/api/fan-profile/song/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定粉丝专属点歌记录。
+ */
 export const postApiFanProfileSongDelete = async (
   deleteFanExclusiveSongRequest?: DeleteFanExclusiveSongRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -831,6 +979,10 @@ export const getPostApiFanProfileSongUpsertUrl = () => {
   return `/api/fan-profile/song/upsert`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增或更新粉丝专属点歌记录。
+ */
 export const postApiFanProfileSongUpsert = async (
   upsertFanExclusiveSongRequest?: UpsertFanExclusiveSongRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -861,6 +1013,10 @@ export const getPostApiFanProfileStarUrl = () => {
   return `/api/fan-profile/star`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 切换指定粉丝的星标状态。
+ */
 export const postApiFanProfileStar = async (
   toggleFanStarRequest?: ToggleFanStarRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -891,6 +1047,10 @@ export const getPostApiFanProfileSyncMedalsUrl = () => {
   return `/api/fan-profile/sync-medals`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量同步粉丝团成员等级与大航海状态到粉丝档案。
+ */
 export const postApiFanProfileSyncMedals = async (
   syncFanMedalsRequest?: SyncFanMedalsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -921,6 +1081,10 @@ export const getPostApiFanProfileTodoDeleteUrl = () => {
   return `/api/fan-profile/todo/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定粉丝待办事项。
+ */
 export const postApiFanProfileTodoDelete = async (
   deleteFanTodoRequest?: DeleteFanTodoRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -951,6 +1115,10 @@ export const getPostApiFanProfileTodoToggleUrl = () => {
   return `/api/fan-profile/todo/toggle`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 切换指定粉丝待办事项的完成状态。
+ */
 export const postApiFanProfileTodoToggle = async (
   toggleFanTodoRequest?: ToggleFanTodoRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -981,6 +1149,10 @@ export const getPostApiFanProfileTodoUpsertUrl = () => {
   return `/api/fan-profile/todo/upsert`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增或更新粉丝待办事项。
+ */
 export const postApiFanProfileTodoUpsert = async (
   upsertFanTodoRequest?: UpsertFanTodoRequest,
   options?: Parameters<typeof vtsuruMutator>[1],

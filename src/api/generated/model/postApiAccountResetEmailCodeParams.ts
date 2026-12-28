@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountResetEmailCodeParams = {
+  /**
+   * 目标新邮箱地址。
+   */
   email?: string
 }

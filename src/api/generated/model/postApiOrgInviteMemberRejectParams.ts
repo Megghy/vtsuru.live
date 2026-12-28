@@ -7,5 +7,8 @@
  */
 
 export type PostApiOrgInviteMemberRejectParams = {
+  /**
+   * 成员邀请令牌。
+   */
   token?: string
 }

@@ -7,15 +7,30 @@
  */
 import type { LotteryUserCardInfo } from './lotteryUserCardInfo'
 
+/**
+ * 抽奖参与用户信息。
+ */
 export interface LotteryUserInfo {
+  /** 用户名。 */
   name: string
+  /** B 站用户 UID。 */
   uId: number
-  /** @nullable */
+  /**
+   * 用户等级。
+   * @nullable
+   */
   level?: number | null
+  /** 头像 URL。 */
   avatar: string
-  /** @nullable */
+  /**
+   * 用户 IP 属地或所在地。
+   * @nullable
+   */
   location?: string | null
-  /** @nullable */
+  /**
+   * 是否为大会员。
+   * @nullable
+   */
   isVIP?: boolean | null
   card?: LotteryUserCardInfo
 }

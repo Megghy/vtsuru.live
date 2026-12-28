@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量导入视频结果统计。
+ */
 export interface ResponseBatchImportVideos {
+  /** 成功新增数量。 */
   imported: number
+  /** 因已存在而跳过数量。 */
   skipped: number
+  /** 解析、抓取或超限失败的条目列表。 */
   failed: string[]
 }

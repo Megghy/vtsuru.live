@@ -7,6 +7,12 @@
  */
 
 export type GetApiUserConfigGetUserParams = {
+  /**
+   * 目标用户 ID。
+   */
   id?: number
+  /**
+   * 配置键名。
+   */
   name?: string
 }

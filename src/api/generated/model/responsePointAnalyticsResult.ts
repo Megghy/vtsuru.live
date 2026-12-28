@@ -9,15 +9,28 @@ import type { ResponsePointDailyTrendItem } from './responsePointDailyTrendItem'
 import type { ResponsePointSourceBreakdownItem } from './responsePointSourceBreakdownItem'
 import type { ResponsePointTopGoodsItem } from './responsePointTopGoodsItem'
 
+/**
+ * 积分商城运营统计结果
+ */
 export interface ResponsePointAnalyticsResult {
+  /** 统计天数 */
   days: number
+  /** 累计发放积分 */
   totalEarned: number
+  /** 累计消耗积分 */
   totalSpent: number
+  /** 积分净变动 */
   netChange: number
+  /** 有效订单总数 */
   orderCount: number
+  /** 参与兑换的去重观众数 */
   activeRedeemers: number
+  /** 兑换不少于 2 次的复购观众数 */
   repeatRedeemers: number
+  /** 按日趋势序列 */
   dailySeries: ResponsePointDailyTrendItem[]
+  /** 积分发放来源分布 */
   earnedBySource: ResponsePointSourceBreakdownItem[]
+  /** 兑换量排名前 10 的商品 */
   topGoods: ResponsePointTopGoodsItem[]
 }

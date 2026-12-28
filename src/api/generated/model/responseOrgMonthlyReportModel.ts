@@ -8,12 +8,21 @@
 import type { OrgMonthlyReportRow } from './orgMonthlyReportRow'
 import type { OrgMonthlyReportSummary } from './orgMonthlyReportSummary'
 
+/**
+ * 组织月度考核报表响应结果。
+ */
 export interface ResponseOrgMonthlyReportModel {
+  /** 报表年份。 */
   year: number
+  /** 报表月份。 */
   month: number
+  /** 统计开始时间（Unix 秒时间戳）。 */
   from: number
+  /** 统计结束时间（Unix 秒时间戳）。 */
   to: number
+  /** 判定有效开播日的单日最低分钟数。 */
   minEffectiveMinutes: number
   summary: OrgMonthlyReportSummary
+  /** 各主播考核明细列表。 */
   items: OrgMonthlyReportRow[]
 }

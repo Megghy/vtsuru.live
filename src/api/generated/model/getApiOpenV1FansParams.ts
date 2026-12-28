@@ -7,11 +7,32 @@
  */
 
 export type GetApiOpenV1FansParams = {
+  /**
+   * 搜索关键词。
+   */
   keyword?: string
+  /**
+   * 筛选条件，默认为 all。
+   */
   filter?: string
+  /**
+   * 按标签筛选。
+   */
   tag?: string
+  /**
+   * 按粉丝阶段筛选。
+   */
   stage?: string
+  /**
+   * 排序字段，默认为 lastActive。
+   */
   sort?: string
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页条数，默认为 30。
+   */
   pageSize?: number
 }

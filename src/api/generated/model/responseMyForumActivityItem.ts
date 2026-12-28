@@ -7,18 +7,33 @@
  */
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 当前用户的讨论区动态条目。
+ */
 export interface ResponseMyForumActivityItem {
+  /** 动态类型（topic、comment 或 reply）。 */
   kind: string
+  /** 对应动态记录的 ID。 */
   id: number
+  /** 所属讨论区 ID。 */
   forumId: number
+  /** 所属讨论区名称。 */
   forumName: string
   forumOwner: ResponseUserBasicInfo
+  /** 关联话题 ID。 */
   topicId: number
+  /** 关联话题标题。 */
   topicTitle: string
+  /** 内容预览（最多 180 个字符）。 */
   contentPreview: string
+  /** 发布时间（Unix 毫秒时间戳）。 */
   createAt: number
+  /** 点赞数。 */
   likeCount: number
+  /** 评论数（仅话题条目有效）。 */
   commentCount: number
+  /** 是否置顶（仅话题条目有效）。 */
   isPinned: boolean
+  /** 是否锁定（仅话题条目有效）。 */
   isLocked: boolean
 }

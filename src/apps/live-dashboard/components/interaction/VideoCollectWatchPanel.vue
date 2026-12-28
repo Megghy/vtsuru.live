@@ -292,12 +292,15 @@ onMounted(() => {
                 · 推荐：{{ item.info.senders[0].sender }}
               </template>
             </div>
-            <div
+            <SimpleTooltip
               v-if="item.info.senders?.[0]?.description"
-              class="text-[11px] text-muted-foreground/90 truncate"
+              :content="item.info.senders[0].description"
+              content-class="whitespace-pre-wrap leading-relaxed"
             >
-              「{{ item.info.senders[0].description }}」
-            </div>
+              <div class="text-[11px] text-muted-foreground/90 truncate">
+                「{{ item.info.senders[0].description }}」
+              </div>
+            </SimpleTooltip>
           </div>
 
           <div class="flex flex-col items-center justify-between shrink-0 gap-0.5">

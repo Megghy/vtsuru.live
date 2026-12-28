@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 测试组织 Webhook 连通性的请求参数。
+ */
 export interface RequestTestOrgWebhook {
-  /** @nullable */
+  /**
+   * 可选的待测试 Webhook URL；为空时使用已保存地址。
+   * @nullable
+   */
   webhookUrl?: string | null
-  /** @nullable */
+  /**
+   * 可选的测试签名密钥。
+   * @nullable
+   */
   webhookSecret?: string | null
 }

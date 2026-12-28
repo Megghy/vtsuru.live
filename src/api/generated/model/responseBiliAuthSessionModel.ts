@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站观众认证会话令牌信息。
+ */
 export interface ResponseBiliAuthSessionModel {
+  /** 会话令牌。 */
   token: string
-  /** @nullable */
+  /**
+   * 过期 Unix 时间戳（秒），为空表示不过期。
+   * @nullable
+   */
   expiresAt?: number | null
 }

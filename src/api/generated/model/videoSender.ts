@@ -7,15 +7,31 @@
  */
 import type { VideoFrom } from './videoFrom'
 
+/**
+ * 视频推荐者提交记录。
+ */
 export interface VideoSender {
+  /** 提交时间。 */
   sendAt: number
   from: VideoFrom
-  /** @nullable */
+  /**
+   * 推荐者昵称。
+   * @nullable
+   */
   sender?: string | null
-  /** @nullable */
+  /**
+   * 推荐者用户 ID。
+   * @nullable
+   */
   senderId?: number | null
-  /** @nullable */
+  /**
+   * 推荐理由或备注。
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 推荐起始播放时间（秒，null 表示从头播放）。
+   * @nullable
+   */
   startTime?: number | null
 }

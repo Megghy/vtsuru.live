@@ -7,7 +7,11 @@
  */
 import type { PointOrderStatus } from './pointOrderStatus'
 
+/**
+ * 批量更新代管普通订单状态的请求参数。
+ */
 export interface UpdateOrgOrdersStatusModel {
+  /** 待更新的订单 ID 数组，单次最多 200 笔。 */
   orderIds: number[]
   status: PointOrderStatus
 }

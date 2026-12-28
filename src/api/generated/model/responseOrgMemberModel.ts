@@ -8,14 +8,26 @@
 import type { OrgMemberRoles } from './orgMemberRoles'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织成员信息。
+ */
 export interface ResponseOrgMemberModel {
   user: ResponseUserBasicInfo
   role: OrgMemberRoles
+  /** 是否具备查看收益权限。 */
   canViewRevenue: boolean
+  /** 加入时间（Unix 秒时间戳）。 */
   joinedAt: number
+  /** 有效权限位掩码。 */
   permissions: number
-  /** @nullable */
+  /**
+   * 权限预设键名。
+   * @nullable
+   */
   presetKey?: string | null
-  /** @nullable */
+  /**
+   * 允许访问的分组 ID 列表。
+   * @nullable
+   */
   allowedGroupIds?: number[] | null
 }

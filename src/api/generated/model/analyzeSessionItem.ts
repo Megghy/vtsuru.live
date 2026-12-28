@@ -6,24 +6,47 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单场直播分析条目。
+ */
 export interface AnalyzeSessionItem {
+  /** 场次 ID。 */
   id: number
+  /** 直播标题。 */
   title: string
+  /** 直播分区名称。 */
   area: string
+  /** 直播父分区名称。 */
   parentArea: string
+  /** 直播封面 URL。 */
   coverUrl: string
+  /** 开播时间戳。 */
   startTime: number
-  /** @nullable */
+  /**
+   * 下播时间戳，为空表示仍在直播或未记录。
+   * @nullable
+   */
   endTime?: number | null
+  /** 本场开播时长（分钟）。 */
   liveMinutes: number
+  /** 本场收入（元，含礼物与 SC）。 */
   totalIncome: number
+  /** 本场礼物收入（元）。 */
   giftIncome: number
+  /** 本场醒目留言（SC）收入（元）。 */
   scIncome: number
+  /** 本场大航海收入（元）。 */
   guardIncome: number
+  /** 包含大航海在内的本场总收入（元）。 */
   totalIncomeWithGuard: number
+  /** 本场弹幕数。 */
   danmakuCount: number
+  /** 本场互动总次数。 */
   interactionCount: number
+  /** 本场互动去重用户数。 */
   uniqueInteractionCount: number
+  /** 本场付费去重用户数。 */
   uniquePayingCount: number
+  /** 本场点赞次数。 */
   likeCount: number
 }

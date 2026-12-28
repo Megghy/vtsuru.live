@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 账户扣费或消费类型。
+ *
+ * 可选值：0 = None（无。）；1 = Recharge（充值。）；2 = DanmakuStorage（弹幕存储扣费。）
+ */
 export enum ConsumptionTypes {
   None = 0,
   Recharge = 1,

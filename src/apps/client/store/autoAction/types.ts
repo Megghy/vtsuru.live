@@ -228,7 +228,7 @@ export interface ActionStepConfig {
   obsWidgetActionId?: string
   obsWidgetAmount?: number
   obsWidgetLabel?: string
-  obsWidgetAlertKind?: 'guard' | 'sc' | 'gift' | 'point_redeem' | 'checkin' | 'follow'
+  obsWidgetAlertKind?: 'guard' | 'sc' | 'gift' | 'point_redeem' | 'checkin' | 'follow' | 'enter'
   obsWidgetAlertUser?: string
   obsWidgetAlertExtra?: string
 

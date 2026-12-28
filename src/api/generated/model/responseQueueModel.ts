@@ -9,34 +9,73 @@ import type { DanmakuUserInfo } from './danmakuUserInfo'
 import type { QueueFrom } from './queueFrom'
 import type { QueueStatus } from './queueStatus'
 
+/**
+ * 排队记录响应模型。
+ */
 export interface ResponseQueueModel {
+  /** 排队记录 ID。 */
   id: number
   status: QueueStatus
   from: QueueFrom
-  /** @nullable */
+  /**
+   * 关联礼物价值。
+   * @nullable
+   */
   giftPrice?: number | null
-  /** @nullable */
+  /**
+   * 消耗积分数量。
+   * @nullable
+   */
   pointCost?: number | null
+  /** 消耗积分是否已退回。 */
   pointRefunded: boolean
+  /** 优先插队等级。 */
   priorityLevel: number
-  /** @nullable */
+  /**
+   * 手动排序序号。
+   * @nullable
+   */
   sortOrder?: number | null
+  /** 是否置顶。 */
   isPinned: boolean
-  /** @nullable */
+  /**
+   * 盲盒名称。
+   * @nullable
+   */
   mysteryBoxName?: string | null
-  /** @nullable */
+  /**
+   * 盲盒价值。
+   * @nullable
+   */
   mysteryBoxPrice?: number | null
-  /** @nullable */
+  /**
+   * 排队备注或留言内容。
+   * @nullable
+   */
   content?: string | null
   user?: DanmakuUserInfo
+  /** 创建时间戳（Unix 秒）。 */
   createAt: number
-  /** @nullable */
+  /**
+   * 开始处理时间戳（Unix 秒）。
+   * @nullable
+   */
   startAt?: number | null
-  /** @nullable */
+  /**
+   * 完成或取消时间戳（Unix 秒）。
+   * @nullable
+   */
   finishAt?: number | null
-  /** @nullable */
+  /**
+   * 所属直播场次 ID。
+   * @nullable
+   */
   liveId?: string | null
-  /** @nullable */
+  /**
+   * 所属车队批次号。
+   * @nullable
+   */
   batchNo?: number | null
+  /** 排队人规范化用户标识。 */
   requestBy: string
 }

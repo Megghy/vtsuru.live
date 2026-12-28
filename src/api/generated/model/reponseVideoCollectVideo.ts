@@ -8,6 +8,9 @@
 import type { VideoCollectInfo } from './videoCollectInfo'
 import type { VideoData } from './videoData'
 
+/**
+ * 征集表中的单条视频投稿及视频元数据。
+ */
 export interface ReponseVideoCollectVideo {
   info: VideoCollectInfo
   video: VideoData

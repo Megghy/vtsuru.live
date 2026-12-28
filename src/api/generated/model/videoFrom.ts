@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 视频推荐来源。
+ *
+ * 可选值：0 = Collect（来自视频征集提交。）；1 = Spam（来自垃圾箱或拦截来源。）
+ */
 export enum VideoFrom {
   Collect = 0,
   Spam = 1,

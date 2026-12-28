@@ -8,11 +8,13 @@
 
 export type PostApiQueueAddParams = {
   /**
+   * 排队观众昵称（最多 30 字）。
    * @minLength 0
    * @maxLength 30
    */
   name?: string
   /**
+   * 排队备注或内容（最多 100 字）。
    * @minLength 0
    * @maxLength 100
    */

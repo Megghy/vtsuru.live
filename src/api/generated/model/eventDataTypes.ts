@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播间事件类型。
+ *
+ * 可选值：0 = Guard（开通或续费大航海。）；1 = SC（醒目留言（SC）。）；2 = Gift（礼物赠送。）；3 = Message（普通弹幕消息。）；4 = Like（直播间点赞。）；5 = SCDel（醒目留言删除。）；6 = Enter（进入直播间。）；7 = Follow（关注主播。）
+ */
 export enum EventDataTypes {
   Guard = 0,
   SC = 1,

@@ -7,9 +7,24 @@
  */
 
 export type GetApiOrgOrgIdStreamersStreamerUserIdDetailParams = {
+  /**
+   * 开始时间（Unix 秒时间戳）。
+   */
   from?: number
+  /**
+   * 结束时间（Unix 秒时间戳）。
+   */
   to?: number
+  /**
+   * 未传 from 时回溯的天数，范围 1 到 366，默认 180。
+   */
   days?: number
+  /**
+   * 场次列表页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页场次数，最大 100，默认 20。
+   */
   pageSize?: number
 }

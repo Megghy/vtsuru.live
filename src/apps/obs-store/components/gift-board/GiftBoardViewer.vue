@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { useObsWorkbench } from '../../sync/previewContext'
-import ObsLiveStatus from '../store/ObsLiveStatus.vue'
-import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Download, Gift, Sparkles, Trash2 } from 'lucide-vue-next'
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -14,6 +11,7 @@ import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/the
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
 import { createEventDeduper, getGuardLevelLabel, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Button } from '@/shared/ui/button'
@@ -26,15 +24,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import { formatUserError } from '@/shared/utils'
 
+import { useObsWorkbench } from '../../sync/previewContext'
+import { useLiveTracking } from '../../sync/useLiveTracking'
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import GiftBoardDisplay from './GiftBoardDisplay.vue'
 import {
   DEFAULT_GIFT_BOARD_STATE,
   SAMPLE_GIFT_BOARD_GUARDS,
   SAMPLE_GIFT_BOARD_RANKING,
   SAMPLE_GIFT_BOARD_THANKS,
+  resolveComboTier,
 } from './types'
 import type {
   GiftBoardAction,
@@ -76,7 +77,13 @@ const viewModeOptions: { label: string; value: GiftBoardViewMode }[] = [
   { label: '感谢流', value: 'thanks' },
   { label: '舰长墙', value: 'guards' },
   { label: '轮播', value: 'auto_cycle' },
+  { label: '单行条', value: 'ticker' },
 ]
+
+const recommendedSize = computed(() =>
+  state.value.viewMode === 'ticker' ? '420 × 64 px' : '360 × 440 px',
+)
+const stageMinHeight = computed(() => (state.value.viewMode === 'ticker' ? 140 : 420))
 
 function recordSeenKey(key: string): boolean {
   return !eventDeduper.hasOrAdd(key)
@@ -94,23 +101,30 @@ function mergeIncomingContribution(input: {
 }) {
   const now = Date.now()
 
-  // 1. 合并实时感谢流（同用户 + 同类型 + 同名称合并计数与金额并置顶）
+  // 1. 合并实时感谢流（同用户 + 同类型 + 同名称合并计数、金额与连击升档并置顶）
   const nextThanks: GiftBoardThanksItem[] = [...(state.value.thanks ?? [])]
   const thanksKey = `${input.userKey}:${input.kind}:${input.itemName}`
   const existingThanksIdx = nextThanks.findIndex((item) => item.id === thanksKey)
   if (existingThanksIdx >= 0) {
     const prev = nextThanks[existingThanksIdx]
+    const nextCount = prev.count + input.count
+    const nextTotalPrice = Number((prev.totalPrice + input.price).toFixed(2))
+    const withinComboWindow = now - prev.updatedAt <= 20_000
+    const comboStreak = withinComboWindow ? (prev.comboStreak ?? 1) + 1 : 1
     nextThanks.splice(existingThanksIdx, 1)
     nextThanks.unshift({
       ...prev,
       uname: input.uname,
       uface: input.uface || prev.uface,
-      count: prev.count + input.count,
-      totalPrice: Number((prev.totalPrice + input.price).toFixed(2)),
+      count: nextCount,
+      totalPrice: nextTotalPrice,
       guardLevel: input.guardLevel || prev.guardLevel,
+      comboStreak,
+      comboTier: resolveComboTier(nextCount, nextTotalPrice),
       updatedAt: now,
     })
   } else {
+    const totalPrice = Number(input.price.toFixed(2))
     nextThanks.unshift({
       id: thanksKey,
       uname: input.uname,
@@ -118,8 +132,10 @@ function mergeIncomingContribution(input: {
       kind: input.kind,
       itemName: input.itemName,
       count: input.count,
-      totalPrice: Number(input.price.toFixed(2)),
+      totalPrice,
       guardLevel: input.guardLevel,
+      comboStreak: 1,
+      comboTier: resolveComboTier(input.count, totalPrice),
       updatedAt: now,
     })
   }
@@ -127,9 +143,7 @@ function mergeIncomingContribution(input: {
   // 2. 合并付费排行
   const nextRanking: GiftBoardRankingItem[] = [...(state.value.ranking ?? [])]
   if (input.price > 0) {
-    const idx = nextRanking.findIndex(
-      (item) => item.id === input.userKey || item.uname === input.uname,
-    )
+    const idx = nextRanking.findIndex((item) => item.id === input.userKey || item.uname === input.uname)
     if (idx >= 0) {
       const prev = nextRanking[idx]
       nextRanking[idx] = {
@@ -155,9 +169,7 @@ function mergeIncomingContribution(input: {
   const nextGuards: GiftBoardGuardItem[] = [...(state.value.guards ?? [])]
   if (input.kind === 'guard') {
     const level = input.guardLevel || GuardLevel.Jianzhang
-    const gIdx = nextGuards.findIndex(
-      (item) => item.id === input.userKey || item.uname === input.uname,
-    )
+    const gIdx = nextGuards.findIndex((item) => item.id === input.userKey || item.uname === input.uname)
     if (gIdx >= 0) {
       const prev = nextGuards[gIdx]
       nextGuards[gIdx] = {
@@ -287,7 +299,7 @@ let simSeq = 0
 function simulateOneContribution() {
   const pool = [
     { uname: '星海巡航官', kind: 'gift' as const, itemName: '璀璨星河', count: 1, price: 52, guardLevel: 2 },
-    { uname: '早安打call机', kind: 'sc' as const, itemName: '主播加油，声音超治愈！', count: 1, price: 30, guardLevel: 3 },
+    { uname: '早安打call机', kind: 'sc' as const, itemName: '主播加油，声音超治愈', count: 1, price: 30, guardLevel: 3 },
     { uname: '新登船水手', kind: 'guard' as const, itemName: '舰长', count: 1, price: 198, guardLevel: 3 },
     { uname: '魔法少女酱', kind: 'gift' as const, itemName: '心动盲盒', count: 2, price: 30 },
   ]
@@ -315,20 +327,24 @@ function unbindDanmaku() {
   danmakuClient.offEvent('guard', handleGuardEvent)
 }
 
-watch(autoTrack, async (enabled) => {
-  if (enabled) {
-    danmakuClient.onEvent('gift', handleGiftEvent)
-    danmakuClient.onEvent('sc', handleScEvent)
-    danmakuClient.onEvent('guard', handleGuardEvent)
-    try {
-      await danmakuClient.ensureOpenlive()
-    } catch {
-      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+watch(
+  autoTrack,
+  async (enabled) => {
+    if (enabled) {
+      danmakuClient.onEvent('gift', handleGiftEvent)
+      danmakuClient.onEvent('sc', handleScEvent)
+      danmakuClient.onEvent('guard', handleGuardEvent)
+      try {
+        await danmakuClient.ensureOpenlive()
+      } catch {
+        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+      }
+    } else {
+      unbindDanmaku()
     }
-  } else {
-    unbindDanmaku()
-  }
-}, { immediate: true })
+  },
+  { immediate: true },
+)
 
 onUnmounted(() => {
   unbindDanmaku()
@@ -340,7 +356,15 @@ if (workbench) {
     if (kind !== 'gift' && kind !== 'sc' && kind !== 'guard') return
     const sample = { gift: ['小花花', 10], sc: ['主播加油', 30], guard: ['舰长', 198] } as const
     const [itemName, price] = sample[kind]
-    mergeIncomingContribution({ userKey: 'sim-viewer', uname: '测试观众', kind, itemName, count: 1, price, guardLevel: kind === 'guard' ? 3 : undefined })
+    mergeIncomingContribution({
+      userKey: 'sim-viewer',
+      uname: '测试观众',
+      kind,
+      itemName,
+      count: 1,
+      price,
+      guardLevel: kind === 'guard' ? 3 : undefined,
+    })
   }
 }
 </script>
@@ -349,14 +373,15 @@ if (workbench) {
   <ObsWidgetWorkbench
     component-id="gift-board"
     title="本场感谢榜与舰长墙"
+    version="v2.0"
     obs-path="/obs-store/gift-board"
-    recommended-size="360 × 440 px"
+    :recommended-size="recommendedSize"
     :channel-id="channelId"
     :is-syncing="isSyncing"
     :last-sync-error="lastSyncError"
     :has-pending-changes="hasPendingChanges"
     :current-hash="currentHash"
-    :stage-min-height="420"
+    :stage-min-height="stageMinHeight"
     @update:channel-id="(val) => (channelId = val)"
     @retry="retry"
   >
@@ -365,7 +390,7 @@ if (workbench) {
       <FormField label="展示视图模式">
         <ToggleGroup
           type="single"
-          class="w-full grid grid-cols-4"
+          class="w-full grid grid-cols-5"
           :model-value="state.viewMode"
           @update:model-value="(val) => val && updateState({ viewMode: val as GiftBoardViewMode })"
         >
@@ -384,7 +409,7 @@ if (workbench) {
         type="switch"
         variant="card"
         title="自动追踪直播间礼物 / SC / 上舰"
-        description="实时弹幕监听需保持本控制台页打开，自动合并感谢、排行与舰长"
+        description="实时弹幕监听需保持本控制台页打开，自动合并感谢、连击升档、排行与舰长"
       />
 
       <div class="grid grid-cols-2 gap-1.5">
@@ -478,7 +503,10 @@ if (workbench) {
 
     <template #settings>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <FormField label="视觉主题" class="min-w-0">
+        <FormField
+          label="视觉主题"
+          class="min-w-0"
+        >
           <Select
             :model-value="state.theme"
             @update:model-value="(val) => updateState({ theme: val as ObsWidgetTheme })"
@@ -498,7 +526,10 @@ if (workbench) {
           </Select>
         </FormField>
 
-        <FormField label="强调色" class="min-w-0">
+        <FormField
+          label="强调色"
+          class="min-w-0"
+        >
           <ColorPicker
             :model-value="state.accentColor"
             :show-alpha="false"
@@ -506,7 +537,10 @@ if (workbench) {
           />
         </FormField>
 
-        <FormField label="自定义字体" class="min-w-0">
+        <FormField
+          label="自定义字体"
+          class="min-w-0"
+        >
           <GoogleFontPicker
             :model-value="state.fontFamily || null"
             :extra-options="SYSTEM_CHINESE_FONT_OPTIONS"
@@ -515,21 +549,30 @@ if (workbench) {
           />
         </FormField>
 
-        <FormField label="投喂榜标题" class="min-w-0">
+        <FormField
+          label="投喂榜标题"
+          class="min-w-0"
+        >
           <Input
             :model-value="state.titleRanking"
             @update:model-value="(val) => updateStateDebounced({ titleRanking: String(val) })"
           />
         </FormField>
 
-        <FormField label="感谢流标题" class="min-w-0">
+        <FormField
+          label="感谢流标题"
+          class="min-w-0"
+        >
           <Input
             :model-value="state.titleThanks"
             @update:model-value="(val) => updateStateDebounced({ titleThanks: String(val) })"
           />
         </FormField>
 
-        <FormField label="舰长墙标题" class="min-w-0">
+        <FormField
+          label="舰长墙标题"
+          class="min-w-0"
+        >
           <Input
             :model-value="state.titleGuards"
             @update:model-value="(val) => updateStateDebounced({ titleGuards: String(val) })"
@@ -574,15 +617,15 @@ if (workbench) {
           />
         </FormField>
 
-        <div class="space-y-1.5 min-w-0">
-          <SettingRow
-            type="switch"
-            variant="compact"
-            title="列表平滑滚动"
-            :model-value="state.autoScroll"
-            @change="(val: boolean) => updateState({ autoScroll: val })"
-          />
-          <div class="grid grid-cols-2 gap-1.5">
+        <div class="space-y-1.5 min-w-0 md:col-span-3">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <SettingRow
+              type="switch"
+              variant="compact"
+              title="列表平滑滚动"
+              :model-value="state.autoScroll"
+              @change="(val: boolean) => updateState({ autoScroll: val })"
+            />
             <SettingRow
               type="switch"
               variant="compact"
@@ -596,6 +639,13 @@ if (workbench) {
               title="显示金额"
               :model-value="state.showPrice"
               @change="(val: boolean) => updateState({ showPrice: val })"
+            />
+            <SettingRow
+              type="switch"
+              variant="compact"
+              title="浅色背景适配"
+              :model-value="Boolean(state.lightBackdrop)"
+              @change="(val: boolean) => updateState({ lightBackdrop: val })"
             />
           </div>
         </div>

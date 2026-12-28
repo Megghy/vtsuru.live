@@ -6,17 +6,35 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站 UP 主空间动态项。
+ */
 export interface BiliSpaceDynamicItem {
+  /** 动态 ID。 */
   id: string
+  /** 动态类型标识。 */
   type: string
+  /** 发布时间戳（Unix 秒）。 */
   pubTs: number
+  /** 动态正文或摘要。 */
   text: string
+  /** 配图 HTTPS 地址列表。 */
   images: string[]
+  /** 动态详情页链接。 */
   jumpUrl: string
-  /** @nullable */
+  /**
+   * 关联投稿 BV 号（若有）。
+   * @nullable
+   */
   videoBvid?: string | null
-  /** @nullable */
+  /**
+   * 关联投稿标题（若有）。
+   * @nullable
+   */
   videoTitle?: string | null
-  /** @nullable */
+  /**
+   * 关联投稿封面 HTTPS 地址（若有）。
+   * @nullable
+   */
   videoCover?: string | null
 }

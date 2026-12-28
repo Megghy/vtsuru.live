@@ -8,14 +8,23 @@
 
 export type GetApiOrgOrgIdLivesParams = {
   /**
-   * 开始时间(Unix), 不传默认60天
+   * 开始时间（Unix 秒时间戳），不传默认近 60 天。
    */
   from?: number
   /**
-   * 结束时间(Unix), 不传默认当前
+   * 结束时间（Unix 秒时间戳），不传默认当前时间。
    */
   to?: number
+  /**
+   * 可选的指定主播用户 ID 筛选。
+   */
   streamerId?: number
+  /**
+   * 为 true 时仅返回当前直播中的场次。
+   */
   livingOnly?: boolean
+  /**
+   * 可选的主播分组 ID 筛选。
+   */
   groupId?: number
 }

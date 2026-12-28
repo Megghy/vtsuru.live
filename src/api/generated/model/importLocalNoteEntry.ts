@@ -6,12 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条本地粉丝备注导入项。
+ */
 export interface ImportLocalNoteEntry {
+  /** 本地存储中的用户键。 */
   userKey: string
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 粉丝昵称。 */
   uName: string
+  /** 本地备注正文。 */
   note: string
 }

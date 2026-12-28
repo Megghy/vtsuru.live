@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 调整排队置顶状态请求模型。
+ */
 export interface ToggleQueuePinModel {
+  /** 排队记录 ID。 */
   id: number
+  /** 是否置顶。 */
   isPinned: boolean
 }

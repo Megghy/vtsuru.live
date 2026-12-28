@@ -7,8 +7,13 @@
  */
 import type { ResponseAccountInfo } from './responseAccountInfo'
 
+/**
+ * B 站认证凭据兑换登录态响应。
+ */
 export interface ExchangeAccountBiliAuthResponse {
   account: ResponseAccountInfo
+  /** 签发的登录令牌。 */
   token: string
+  /** 本次执行的关联动作类型。 */
   action: string
 }

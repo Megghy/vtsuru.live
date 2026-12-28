@@ -6,15 +6,30 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 公开访问的 OBS 场景快照数据。
+ */
 export interface ResponsePublicSceneSnapshot {
+  /** 场景所属用户 ID。 */
   ownerUserId: number
+  /** 场景项目名称。 */
   name: string
+  /** 已发布版本号。 */
   publishedVersion: number
+  /** 已发布场景内容的哈希值。 */
   publishedHash: string
-  /** @nullable */
+  /**
+   * 当前激活的子场景 ID。
+   * @nullable
+   */
   activeSceneId?: string | null
+  /** 相对于客户端传入哈希，内容是否发生变化。 */
   changed: boolean
-  /** @nullable */
+  /**
+   * 已发布场景 JSON 内容；未变化时为空。
+   * @nullable
+   */
   data?: string | null
+  /** 发布时间（Unix 毫秒时间戳）。 */
   publishedAt: number
 }

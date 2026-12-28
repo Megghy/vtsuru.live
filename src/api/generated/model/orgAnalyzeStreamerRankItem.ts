@@ -6,22 +6,44 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织下属主播排行条目。
+ */
 export interface OrgAnalyzeStreamerRankItem {
+  /** 主播用户 ID。 */
   streamerId: number
+  /** 主播昵称。 */
   name: string
-  /** @nullable */
+  /**
+   * 主播头像 URL。
+   * @nullable
+   */
   faceUrl?: string | null
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
+  /** 当前是否正在直播。 */
   isLiving: boolean
+  /** 总收入（元，含礼物与 SC）。 */
   totalIncome: number
+  /** 包含大航海在内的总收入（元）。 */
   totalIncomeWithGuard: number
+  /** 礼物收入合计（元）。 */
   totalGiftIncome: number
+  /** 醒目留言（SC）收入合计（元）。 */
   totalSCIncome: number
+  /** 大航海收入合计（元）。 */
   totalGuardIncome: number
+  /** 弹幕总条数。 */
   danmakuCount: number
+  /** 互动总次数。 */
   interactionCount: number
+  /** 累计开播时长（分钟）。 */
   liveMinutes: number
+  /** 直播场次数量。 */
   liveCount: number
+  /** 有效开播天数。 */
   effectiveDays: number
 }

@@ -8,13 +8,13 @@
 
 export type PostApiEventUpdateV2Params = {
   /**
-   * 状态
+   * 采集端状态文本。
    * @minLength 0
    * @maxLength 20
    */
   status?: string
   /**
-   * 是否是临时事件
+   * 是否为临时事件。
    */
   temp?: boolean
 }

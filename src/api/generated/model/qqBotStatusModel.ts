@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * QQ 机器人运行状态。
+ */
 export interface QqBotStatusModel {
+  /** 是否已配置机器人凭据。 */
   configured: boolean
+  /** 机器人是否已就绪并可收发消息。 */
   ready: boolean
 }

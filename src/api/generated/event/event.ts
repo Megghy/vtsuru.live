@@ -57,6 +57,10 @@ export const getGetApiEventGetUrl = (params?: GetApiEventGetParams) => {
   return stringifiedParams.length > 0 ? `/api/event/get?${stringifiedParams}` : `/api/event/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按时间范围、事件类型与观众筛选查询直播事件记录。
+ */
 export const getApiEventGet = async (
   params?: GetApiEventGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -71,6 +75,10 @@ export const getPostApiEventGuardDeleteUrl = () => {
   return `/api/event/guard/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除当前主播名下指定的上舰事件记录。
+ */
 export const postApiEventGuardDelete = async (
   deleteGuardEventRequest?: DeleteGuardEventRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -101,6 +109,10 @@ export const getPostApiEventGuardManualUrl = () => {
   return `/api/event/guard/manual`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动添加一条上舰事件记录。
+ */
 export const postApiEventGuardManual = async (
   manualGuardEventRequest?: ManualGuardEventRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -131,6 +143,10 @@ export const getPostApiEventGuardReconcileSyncUrl = () => {
   return `/api/event/guard/reconcile-sync`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将对账识别出缺失的舰长记录批量补录进站内事件库。
+ */
 export const postApiEventGuardReconcileSync = async (
   syncRequest?: SyncRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -161,6 +177,10 @@ export const getPostApiEventGuardReconcileUrl = () => {
   return `/api/event/guard/reconcile`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将外部导入的舰长明细与站内现有上舰事件进行对账。
+ */
 export const postApiEventGuardReconcile = async (
   reconcileRequest?: ReconcileRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -201,6 +221,10 @@ export const getPostApiEventUpdateV2Url = (params?: PostApiEventUpdateV2Params) 
   return stringifiedParams.length > 0 ? `/api/event/update-v2?${stringifiedParams}` : `/api/event/update-v2`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上报批量直播间事件（V2）。
+ */
 export const postApiEventUpdateV2 = async (
   eventModel?: NonReadonly<EventModel[]>,
   params?: PostApiEventUpdateV2Params,
@@ -242,6 +266,10 @@ export const getPostApiEventUpdateV3Url = (params?: PostApiEventUpdateV3Params) 
   return stringifiedParams.length > 0 ? `/api/event/update-v3?${stringifiedParams}` : `/api/event/update-v3`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上报批量原始直播间事件（V3）。
+ */
 export const postApiEventUpdateV3 = async (
   requestEventModelV3?: RequestEventModelV3,
   params?: PostApiEventUpdateV3Params,
@@ -283,6 +311,10 @@ export const getPostApiEventUpdateUrl = (params?: PostApiEventUpdateParams) => {
   return stringifiedParams.length > 0 ? `/api/event/update?${stringifiedParams}` : `/api/event/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上报批量直播间事件（V1）。
+ */
 export const postApiEventUpdate = async (
   eventModel?: NonReadonly<EventModel[]>,
   params?: PostApiEventUpdateParams,

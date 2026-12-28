@@ -7,26 +7,43 @@
  */
 import type { GoodsPreviewKind } from './goodsPreviewKind'
 
+/**
+ * 商品试听/试看预览配置请求模型
+ */
 export interface RequestGoodsPreviewModel {
   kind: GoodsPreviewKind
   /**
+   * 预览标题，最多 100 个字符
    * @minLength 0
    * @maxLength 100
    * @nullable
    */
   title?: string | null
-  /** @nullable */
+  /**
+   * 音视频预览对应的文件 ID
+   * @nullable
+   */
   fileId?: number | null
   /**
+   * B 站视频 BV 号
    * @minLength 0
    * @maxLength 32
    * @nullable
    */
   bvid?: string | null
-  /** @nullable */
+  /**
+   * B 站视频分 P 序号（1-999）
+   * @nullable
+   */
   page?: number | null
-  /** @nullable */
+  /**
+   * B 站视频起始播放秒数（1-86400）
+   * @nullable
+   */
   startTime?: number | null
-  /** @nullable */
+  /**
+   * 预览时长（秒，1-86400）
+   * @nullable
+   */
   durationSec?: number | null
 }

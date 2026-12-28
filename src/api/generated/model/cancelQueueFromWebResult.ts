@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众网页自助撤回排队结果响应模型。
+ */
 export interface CancelQueueFromWebResult {
+  /** 被撤回的排队记录 ID。 */
   id: number
+  /** 本次撤回是否实际退回了积分。 */
   pointRefunded: boolean
+  /** 退回的积分数量。 */
   refundedAmount: number
 }

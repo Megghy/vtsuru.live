@@ -8,6 +8,7 @@
 
 export type PostApiLiveRequestAddParams = {
   /**
+   * 曲目名称，最长 30 个字符。
    * @minLength 0
    * @maxLength 30
    */

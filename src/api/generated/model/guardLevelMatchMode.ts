@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 大航海等级匹配模式。
+ *
+ * 可选值：0 = Exact（精确匹配指定等级。）；1 = AtLeast（匹配指定等级及以上。）
+ */
 export enum GuardLevelMatchMode {
   Exact = 0,
   AtLeast = 1,

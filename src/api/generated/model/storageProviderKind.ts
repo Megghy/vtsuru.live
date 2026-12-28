@@ -8,6 +8,8 @@
 
 /**
  * 存储位置类型。Local 为本站磁盘，其余为可配置的远端。
+ *
+ * 可选值：0 = Local（本站本地磁盘存储。）；1 = S3（兼容 S3 协议的对象存储。）；2 = WebDav（WebDAV 远端存储。）
  */
 export enum StorageProviderKind {
   Local = 0,

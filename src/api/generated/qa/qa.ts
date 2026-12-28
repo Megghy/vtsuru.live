@@ -56,6 +56,10 @@ export const getPostApiQaAddTagUrl = (params?: PostApiQaAddTagParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/add-tag?${stringifiedParams}` : `/api/qa/add-tag`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增提问箱话题标签（最多 30 个）。
+ */
 export const postApiQaAddTag = async (
   params?: PostApiQaAddTagParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -80,6 +84,10 @@ export const getPostApiQaApproveUrl = (params?: PostApiQaApproveParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/approve?${stringifiedParams}` : `/api/qa/approve`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 标记指定提问的审查结果（通过或未通过）。
+ */
 export const postApiQaApprove = async (
   params?: PostApiQaApproveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -94,6 +102,10 @@ export const getPostApiQaBatchUrl = () => {
   return `/api/qa/batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 对多条收到的提问执行批量操作（已读、收藏、公开、置顶、审核、改标签或删除）。
+ */
 export const postApiQaBatch = async (
   requestBatchQAOperation?: RequestBatchQAOperation,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -134,6 +146,10 @@ export const getPostApiQaBlacklistSenderUrl = (params?: PostApiQaBlacklistSender
   return stringifiedParams.length > 0 ? `/api/qa/blacklist-sender?${stringifiedParams}` : `/api/qa/blacklist-sender`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 拉黑指定提问的发送者来源（站点账号、B 站 UID 或匿名来源哈希）。
+ */
 export const postApiQaBlacklistSender = async (
   params?: PostApiQaBlacklistSenderParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -148,6 +164,10 @@ export const getGetApiQaBlockedSendersUrl = () => {
   return `/api/qa/blocked-senders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户提问箱已屏蔽的来源统计及 B 站 UID 黑名单。
+ */
 export const getApiQaBlockedSenders = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseQABlockedSenders> => {
@@ -161,6 +181,10 @@ export const getPostApiQaClearBlockedSendersUrl = () => {
   return `/api/qa/clear-blocked-senders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清空当前用户提问箱中全部匿名来源 IP 哈希屏蔽记录。
+ */
 export const postApiQaClearBlockedSenders = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseQABlockedSenders> => {
@@ -184,6 +208,10 @@ export const getPostApiQaDeleteTagUrl = (params?: PostApiQaDeleteTagParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/delete-tag?${stringifiedParams}` : `/api/qa/delete-tag`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定的提问箱话题标签。
+ */
 export const postApiQaDeleteTag = async (
   params?: PostApiQaDeleteTagParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -208,6 +236,10 @@ export const getPostApiQaDeleteUrl = (params?: PostApiQaDeleteParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/delete?${stringifiedParams}` : `/api/qa/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除收到的指定提问。
+ */
 export const postApiQaDelete = async (
   params?: PostApiQaDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -232,6 +264,10 @@ export const getPostApiQaFavoriteUrl = (params?: PostApiQaFavoriteParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/favorite?${stringifiedParams}` : `/api/qa/favorite`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 收藏或取消收藏指定提问。
+ */
 export const postApiQaFavorite = async (
   params?: PostApiQaFavoriteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -258,6 +294,9 @@ export const getGetApiQaGetCurrentAndSettingsUrl = (params?: GetApiQaGetCurrentA
     : `/api/qa/get-current-and-settings`
 }
 
+/**
+ * @summary 获取指定主播当前展示中的提问及展示设置。
+ */
 export const getApiQaGetCurrentAndSettings = async (
   params?: GetApiQaGetCurrentAndSettingsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -312,6 +351,9 @@ export const getGetApiQaGetPublicUrl = (params?: GetApiQaGetPublicParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/get-public?${stringifiedParams}` : `/api/qa/get-public`
 }
 
+/**
+ * @summary 获取指定主播公开展示的提问列表。
+ */
 export const getApiQaGetPublic = async (
   params?: GetApiQaGetPublicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -326,6 +368,10 @@ export const getGetApiQaGetReceiveUrl = () => {
   return `/api/qa/get-receive`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录用户收到的提问列表及待审核数量。
+ */
 export const getApiQaGetReceive = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfTempResponseRecievedQuestions> => {
@@ -339,6 +385,9 @@ export const getGetApiQaGetSendUrl = () => {
   return `/api/qa/get-send`
 }
 
+/**
+ * @summary 获取当前登录用户或已认证 B 站账号发出的提问列表。
+ */
 export const getApiQaGetSend = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseQAInfo> => {
@@ -362,6 +411,9 @@ export const getGetApiQaGetTagsUrl = (params?: GetApiQaGetTagsParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/get-tags?${stringifiedParams}` : `/api/qa/get-tags`
 }
 
+/**
+ * @summary 获取指定主播或当前用户的提问箱话题标签列表。
+ */
 export const getApiQaGetTags = async (
   params?: GetApiQaGetTagsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -386,6 +438,9 @@ export const getPostApiQaLikeUrl = (params?: PostApiQaLikeParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/like?${stringifiedParams}` : `/api/qa/like`
 }
 
+/**
+ * @summary 对指定公开提问切换点赞状态。
+ */
 export const postApiQaLike = async (
   params?: PostApiQaLikeParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -410,6 +465,10 @@ export const getPostApiQaMarkAsNormalUrl = (params?: PostApiQaMarkAsNormalParams
   return stringifiedParams.length > 0 ? `/api/qa/mark-as-normal?${stringifiedParams}` : `/api/qa/mark-as-normal`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将被审核拦截或待审的提问人工标记为正常通过。
+ */
 export const postApiQaMarkAsNormal = async (
   params?: PostApiQaMarkAsNormalParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -434,6 +493,10 @@ export const getPostApiQaPinUrl = (params?: PostApiQaPinParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/pin?${stringifiedParams}` : `/api/qa/pin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 置顶或取消置顶指定提问。
+ */
 export const postApiQaPin = async (
   params?: PostApiQaPinParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -458,6 +521,10 @@ export const getPostApiQaPublicUrl = (params?: PostApiQaPublicParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/public?${stringifiedParams}` : `/api/qa/public`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 设置指定提问是否公开展示。
+ */
 export const postApiQaPublic = async (
   params?: PostApiQaPublicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -482,6 +549,10 @@ export const getPostApiQaReadUrl = (params?: PostApiQaReadParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/read?${stringifiedParams}` : `/api/qa/read`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 标记指定提问为已读或未读。
+ */
 export const postApiQaRead = async (
   params?: PostApiQaReadParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -496,6 +567,10 @@ export const getPostApiQaReplyUrl = () => {
   return `/api/qa/reply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 回复收到的指定提问（支持更新已有回复、附带图片与语音）。
+ */
 export const postApiQaReply = async (
   postApiQaReplyBody?: PostApiQaReplyBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -531,6 +606,10 @@ export const getPostApiQaSendUrl = () => {
   return `/api/qa/send`
 }
 
+/**
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 向指定主播发送提问（支持文本、图片及语音附件，以及对已有提问追问）。
+ */
 export const postApiQaSend = async (
   postApiQaSendBody?: PostApiQaSendBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -567,6 +646,10 @@ export const getPostApiQaSetCurrentUrl = (params?: PostApiQaSetCurrentParams) =>
   return stringifiedParams.length > 0 ? `/api/qa/set-current?${stringifiedParams}` : `/api/qa/set-current`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 设置当前在 OBS 展示层显示的提问。
+ */
 export const postApiQaSetCurrent = async (
   params?: PostApiQaSetCurrentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -591,6 +674,10 @@ export const getPostApiQaUnblockBiliUidUrl = (params?: PostApiQaUnblockBiliUidPa
   return stringifiedParams.length > 0 ? `/api/qa/unblock-bili-uid?${stringifiedParams}` : `/api/qa/unblock-bili-uid`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解除提问箱对指定 B 站 UID 的屏蔽。
+ */
 export const postApiQaUnblockBiliUid = async (
   params?: PostApiQaUnblockBiliUidParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -615,6 +702,10 @@ export const getPostApiQaUpdateTagVisibleUrl = (params?: PostApiQaUpdateTagVisib
   return stringifiedParams.length > 0 ? `/api/qa/update-tag-visible?${stringifiedParams}` : `/api/qa/update-tag-visible`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定提问箱话题标签的公开可见性。
+ */
 export const postApiQaUpdateTagVisible = async (
   params?: PostApiQaUpdateTagVisibleParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -639,6 +730,10 @@ export const getPostApiQaUpdateTagUrl = (params?: PostApiQaUpdateTagParams) => {
   return stringifiedParams.length > 0 ? `/api/qa/update-tag?${stringifiedParams}` : `/api/qa/update-tag`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定提问所属的话题标签。
+ */
 export const postApiQaUpdateTag = async (
   params?: PostApiQaUpdateTagParams,
   options?: Parameters<typeof vtsuruMutator>[1],

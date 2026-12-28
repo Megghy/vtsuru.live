@@ -6,15 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织数据分析图表时间点数据。
+ */
 export interface OrgAnalyzeChartPoint {
+  /** 收入（元，含礼物与 SC）。 */
   income: number
+  /** 包含大航海在内的总收入（元）。 */
   incomeWithGuard: number
+  /** 礼物收入（元）。 */
   giftIncome: number
+  /** 醒目留言（SC）收入（元）。 */
   scIncome: number
+  /** 大航海收入（元）。 */
   guardIncome: number
+  /** 互动次数。 */
   interactionCount: number
+  /** 弹幕条数。 */
   danmakuCount: number
+  /** 付费去重用户数。 */
   payingUsers: number
+  /** 互动去重用户数。 */
   interactionUsers: number
+  /** 开播时长（分钟）。 */
   liveMinutes: number
 }

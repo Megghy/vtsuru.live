@@ -8,7 +8,7 @@
 
 export type GetApiQaGetPublicParams = {
   /**
-   * 用户id
+   * 目标主播用户 ID 或用户名。
    */
   id?: string
 }

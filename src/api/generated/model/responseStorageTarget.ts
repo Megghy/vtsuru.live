@@ -8,23 +8,46 @@
 import type { StorageProviderKind } from './storageProviderKind'
 import type { StorageTargetStatus } from './storageTargetStatus'
 
+/**
+ * 存储目标信息与当前用量统计。
+ */
 export interface ResponseStorageTarget {
+  /** 存储目标 ID。 */
   id: number
+  /** 展示名称。 */
   name: string
   provider: StorageProviderKind
-  /** @nullable */
+  /**
+   * 端点地址。
+   * @nullable
+   */
   endpoint?: string | null
-  /** @nullable */
+  /**
+   * S3 区域名称。
+   * @nullable
+   */
   region?: string | null
-  /** @nullable */
+  /**
+   * S3 存储桶名称。
+   * @nullable
+   */
   bucket?: string | null
-  /** @nullable */
+  /**
+   * 根路径前缀。
+   * @nullable
+   */
   rootPath?: string | null
   status: StorageTargetStatus
+  /** 是否为站点内置存储目标。 */
   isSite: boolean
+  /** 是否已配置访问凭据。 */
   hasCredentials: boolean
+  /** 已存储文件数量。 */
   fileCount: number
+  /** 已占用字节数。 */
   usedBytes: number
+  /** 创建时间。 */
   createTime: string
+  /** 最后更新时间。 */
   updateTime: string
 }

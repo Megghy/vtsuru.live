@@ -6,14 +6,30 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量更新粉丝档案属性请求。
+ */
 export interface BatchUpdateFansRequest {
+  /** 目标粉丝归一化身份 ID 列表。 */
   canonicalOUIds: string[]
-  /** @nullable */
+  /**
+   * 批量设置的星标状态（为空表示不修改）。
+   * @nullable
+   */
   isStarred?: boolean | null
-  /** @nullable */
+  /**
+   * 需要追加的标签列表。
+   * @nullable
+   */
   addTags?: string[] | null
-  /** @nullable */
+  /**
+   * 需要移除的标签列表。
+   * @nullable
+   */
   removeTags?: string[] | null
-  /** @nullable */
+  /**
+   * 批量设置的关系阶段。
+   * @nullable
+   */
   relationStage?: string | null
 }

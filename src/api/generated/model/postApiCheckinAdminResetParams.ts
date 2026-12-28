@@ -7,5 +7,8 @@
  */
 
 export type PostApiCheckinAdminResetParams = {
+  /**
+   * 可选观众 OUID；为空时重置全部观众。
+   */
   ouId?: string
 }

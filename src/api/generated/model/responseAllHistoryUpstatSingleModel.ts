@@ -7,7 +7,12 @@
  */
 import type { ResponseUpstatModel } from './responseUpstatModel'
 
+/**
+ * UP 主播放与阅读统计历史集合及最后更新时间。
+ */
 export interface ResponseAllHistoryUpstatSingleModel {
+  /** 统计历史记录列表。 */
   records: ResponseUpstatModel[]
+  /** 最近更新时间（Unix 毫秒时间戳）。 */
   updateAt: number
 }

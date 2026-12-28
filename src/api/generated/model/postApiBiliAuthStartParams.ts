@@ -8,7 +8,7 @@
 
 export type PostApiBiliAuthStartParams = {
   /**
-   * 认证key
+   * 客户端生成的认证流程唯一标识。
    */
   key?: string
 }

@@ -8,7 +8,16 @@
 import type { QueueStatus } from './queueStatus'
 
 export type PostApiQueueSetStatusParams = {
+  /**
+   * 排队记录 ID。
+   */
   id?: number
+  /**
+   * 目标排队状态。
+   */
   status?: QueueStatus
+  /**
+   * 取消时是否退回观众消耗的积分。
+   */
   refundPoint?: boolean
 }

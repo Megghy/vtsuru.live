@@ -6,16 +6,29 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 新增或编辑积分商品分类请求模型
+ */
 export interface RequestSaveGoodsCategoryModel {
-  /** @nullable */
+  /**
+   * 分类 ID，新增时为空
+   * @nullable
+   */
   id?: number | null
   /**
+   * 分类名称，最多 50 个字符
    * @minLength 0
    * @maxLength 50
    */
   name: string
-  /** @nullable */
+  /**
+   * 上级分类 ID，顶级分类为空（最多支持两级）
+   * @nullable
+   */
   parentId?: number | null
-  /** @nullable */
+  /**
+   * 同级排序值，未传时自动排在末尾或保留原值
+   * @nullable
+   */
   sort?: number | null
 }

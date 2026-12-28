@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 完成 B 站账号认证绑定或重置密码请求。
+ */
 export interface CompleteAccountBiliAuthRequest {
+  /** 准备阶段签发的一次性凭据。 */
   proof: string
-  /** @nullable */
+  /**
+   * 新建账号或重置密码时设置的新密码。
+   * @nullable
+   */
   password?: string | null
+  /** 是否同时重置已关联账号的登录密码。 */
   resetPassword: boolean
 }

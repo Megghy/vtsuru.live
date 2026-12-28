@@ -8,9 +8,11 @@
 import type { ProposalEditItemValues } from './proposalEditItemValues'
 
 /**
- * 单个预览项的编辑: Index 对齐 BuildPreview 下标, Values 为 字段Key -> 新值。
+ * 单个预览项的编辑: Index 对齐 BuildPreview 下标, Values 为 字段Key 到 新值。
  */
 export interface ProposalEditItem {
+  /** 预览项下标（对齐 BuildPreview 顺序）。 */
   index: number
+  /** 待更新的字段键值对。 */
   values: ProposalEditItemValues
 }

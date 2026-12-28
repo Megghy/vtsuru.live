@@ -6,17 +6,36 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织代管视角下的观众积分账户项。
+ */
 export interface OrgPointUserItem {
+  /** 所属主播用户 ID。 */
   streamerId: number
-  /** @nullable */
+  /**
+   * 所属主播显示名称。
+   * @nullable
+   */
   streamerName?: string | null
+  /** 观众匿名/平台标识 Guid。 */
   ouId?: string
-  /** @nullable */
+  /**
+   * 观众认证记录 ID。
+   * @nullable
+   */
   authId?: number | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID。
+   * @nullable
+   */
   biliUid?: number | null
+  /** 观众显示名称。 */
   name: string
+  /** 当前积分余额。 */
   point: number
-  /** @nullable */
+  /**
+   * 最近更新时间（Unix 秒时间戳）。
+   * @nullable
+   */
   lastUpdateAt?: number | null
 }

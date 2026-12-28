@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * API Key 权限作用域定义。
+ */
 export interface Definition {
+  /** 权限作用域标识（如 read:song）。 */
   scope: string
+  /** 权限作用域展示名称。 */
   label: string
+  /** 权限作用域说明。 */
   description: string
+  /** 权限分类（read、write 或 delete）。 */
   category: string
+  /** 所属业务分组名称。 */
+  group: string
 }

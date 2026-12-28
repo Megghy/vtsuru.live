@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * UP 主播放量与获赞数统计二元组。
+ */
 export interface UpstatTuple {
+  /** 累计播放量。 */
   views: number
+  /** 累计获赞数。 */
   likes: number
 }

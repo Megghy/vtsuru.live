@@ -6,11 +6,21 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 公开的主播粉丝名片开关配置响应。
+ */
 export interface PublicStreamerFanCardConfigResponse {
+  /** 主播账号 ID。 */
   streamerId: number
+  /** 主播昵称。 */
   streamerName: string
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   streamerAvatar?: string | null
+  /** 是否开启自填名片收集。 */
   enableSelfCard: boolean
+  /** 自填名片引导文案。 */
   selfCardPrompt: string
 }

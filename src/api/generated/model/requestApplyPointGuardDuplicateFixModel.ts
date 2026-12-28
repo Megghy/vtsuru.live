@@ -7,25 +7,40 @@
  */
 import type { RequestPointGuardDuplicatePointValues } from './requestPointGuardDuplicatePointValues'
 
+/**
+ * 执行重复上舰修复请求模型
+ */
 export interface RequestApplyPointGuardDuplicateFixModel {
   /**
+   * 扫描近多少天的记录（1-90）
    * @minimum 1
    * @maximum 90
    */
   dayCount: number
   /**
+   * 判重时间窗口秒数（1-30）
    * @minimum 1
    * @maximum 30
    */
   windowSeconds: number
+  /** 是否包含直播中场次 */
   includeLiving: boolean
+  /** 是否包含已结束场次 */
   includeFinished: boolean
+  /** 是否排除已修复记录 */
   excludeFixed: boolean
+  /** 是否扣减多发放的积分 */
   deductPoints: boolean
+  /** 是否删除重复事件记录 */
   deleteEvents: boolean
+  /** 是否清理直播统计中的重复记录 */
   cleanLiveData: boolean
+  /** 是否使用手动指定的积分值计算扣减 */
   useManualPointValues: boolean
   manualPointValues?: RequestPointGuardDuplicatePointValues
-  /** @nullable */
+  /**
+   * 仅修复指定的观众 OUId 列表，为空表示全部
+   * @nullable
+   */
   guardOuIds?: string[] | null
 }

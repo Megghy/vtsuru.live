@@ -7,10 +7,16 @@
  */
 
 export type PostApiToolsMediaTranscodeBody = {
+  /** 待转码视频文件，最大 100 MB。 */
   file?: Blob | File
+  /** 目标视频封装格式。 */
   format?: string
+  /** 输出视频最大宽度（像素）。 */
   maxWidth?: number
+  /** 输出视频最大帧率。 */
   maxFps?: number
+  /** 恒定质量因子（数值越小画质越高）。 */
   crf?: number
+  /** 是否移除音轨。 */
   stripAudio?: boolean
 }

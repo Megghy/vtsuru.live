@@ -7,29 +7,40 @@
  */
 import type { ResponseScheduleDayModel } from './responseScheduleDayModel'
 
+/**
+ * 组织代编辑主播日程的请求参数。
+ */
 export interface RequestOrgUpdateScheduleModel {
   /**
+   * 目标主播用户 ID。
    * @minimum 1
    * @maximum 2147483647
    */
   streamerId: number
   /**
+   * 目标 ISO 年份。
    * @minimum 1
    * @maximum 9999
    */
   year: number
   /**
+   * 目标 ISO 周次。
    * @minimum 1
    * @maximum 53
    */
   week: number
   /**
+   * 可选，仅更新指定星期索引（0 到 6）；为空时更新整周。
    * @minimum 0
    * @maximum 6
    * @nullable
    */
   day?: number | null
-  /** @nullable */
+  /**
+   * 周一至周日的日程数组，长度必须为 7。
+   * @nullable
+   */
   days?: ResponseScheduleDayModel[][] | null
+  /** 乐观锁校验版本号。 */
   expectedVersion: string
 }

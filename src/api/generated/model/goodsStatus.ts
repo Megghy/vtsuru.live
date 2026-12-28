@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分商品状态。
+ *
+ * 可选值：0 = Normal（商品正常在售。）；1 = Discontinued（商品已下架。）；2 = Removed（商品已删除。）
+ */
 export enum GoodsStatus {
   Normal = 0,
   Discontinued = 1,

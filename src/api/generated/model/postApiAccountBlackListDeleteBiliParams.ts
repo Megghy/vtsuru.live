@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountBlackListDeleteBiliParams = {
+  /**
+   * 目标观众 OUID。
+   */
   id?: string
 }

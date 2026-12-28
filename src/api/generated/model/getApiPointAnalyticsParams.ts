@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointAnalyticsParams = {
+  /**
+   * 统计天数，范围 7-365
+   */
   days?: number
 }

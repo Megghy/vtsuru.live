@@ -6,20 +6,39 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站视频元数据实体。
+ */
 export interface VideoData {
+  /** 视频标题。 */
   title: string
+  /** 视频简介。 */
   description: string
+  /** 视频发布时间。 */
   publistTime: number
+  /** 视频作者昵称。 */
   ownerName: string
+  /** 视频作者 B 站 UID。 */
   ownerUId: number
+  /** 视频封面 URL。 */
   cover: string
+  /** 视频时长（秒）。 */
   length: number
+  /** 视频分区 ID。 */
   partitionId: number
+  /** 视频分区名称。 */
   partitionName: string
-  /** @nullable */
+  /**
+   * 记录主键 ID。
+   * @nullable
+   */
   id?: string | null
+  /** 记录创建时间。 */
   createTime: string
+  /** 记录最后更新时间。 */
   updateTime: string
+  /** 是否已逻辑删除。 */
   isDeleted: boolean
+  /** 排序权重。 */
   sort: number
 }

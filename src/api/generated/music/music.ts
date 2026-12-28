@@ -34,6 +34,10 @@ export const getGetApiMusicBilibiliPagesUrl = (params: GetApiMusicBilibiliPagesP
   return stringifiedParams.length > 0 ? `/api/music/bilibili-pages?${stringifiedParams}` : `/api/music/bilibili-pages`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定 B 站视频的分 P 列表。
+ */
 export const getApiMusicBilibiliPages = async (
   params: GetApiMusicBilibiliPagesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -58,6 +62,9 @@ export const getGetApiMusicLyricUrl = (params?: GetApiMusicLyricParams) => {
   return stringifiedParams.length > 0 ? `/api/music/lyric?${stringifiedParams}` : `/api/music/lyric`
 }
 
+/**
+ * @summary 查询指定曲目的歌词、翻译及罗马音。
+ */
 export const getApiMusicLyric = async (
   params?: GetApiMusicLyricParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -82,6 +89,10 @@ export const getGetApiMusicResolveUrl = (params?: GetApiMusicResolveParams) => {
   return stringifiedParams.length > 0 ? `/api/music/resolve?${stringifiedParams}` : `/api/music/resolve`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解析指定曲目的可播放音频流地址或代理地址。
+ */
 export const getApiMusicResolve = async (
   params?: GetApiMusicResolveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -96,6 +107,9 @@ export const getPostApiMusicRomajiUrl = () => {
   return `/api/music/romaji`
 }
 
+/**
+ * @summary 为日语 LRC 歌词生成罗马音行。
+ */
 export const postApiMusicRomaji = async (
   romajiLyricRequest?: RomajiLyricRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -138,6 +152,10 @@ export const getGetApiMusicSearchInstrumentalUrl = (params: GetApiMusicSearchIns
     : `/api/music/search-instrumental`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 跨平台检索指定曲目的伴奏版本。
+ */
 export const getApiMusicSearchInstrumental = async (
   params: GetApiMusicSearchInstrumentalParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -162,6 +180,10 @@ export const getGetApiMusicSearchUrl = (params: GetApiMusicSearchParams) => {
   return stringifiedParams.length > 0 ? `/api/music/search?${stringifiedParams}` : `/api/music/search`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 在指定音乐平台搜索曲目。
+ */
 export const getApiMusicSearch = async (
   params: GetApiMusicSearchParams,
   options?: Parameters<typeof vtsuruMutator>[1],

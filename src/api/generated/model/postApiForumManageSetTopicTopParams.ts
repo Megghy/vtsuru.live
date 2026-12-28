@@ -7,6 +7,12 @@
  */
 
 export type PostApiForumManageSetTopicTopParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
+  /**
+   * 是否置顶。
+   */
   top?: boolean
 }

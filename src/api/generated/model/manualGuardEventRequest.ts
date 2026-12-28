@@ -6,17 +6,37 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 手动补录上舰事件请求。
+ */
 export interface ManualGuardEventRequest {
-  /** @nullable */
+  /**
+   * 观众 OUID（与 Uid 至少提供一项）。
+   * @nullable
+   */
   ouid?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID（与 Ouid 至少提供一项）。
+   * @nullable
+   */
   uid?: number | null
+  /** 观众昵称。 */
   uname: string
+  /** 上舰等级文案（如舰长、提督、总督）。 */
   msg: string
-  /** @nullable */
+  /**
+   * 事件发生 Unix 时间戳（秒），为空时取当前时间。
+   * @nullable
+   */
   time?: number | null
-  /** @nullable */
+  /**
+   * 开通数量，默认为 1。
+   * @nullable
+   */
   num?: number | null
-  /** @nullable */
+  /**
+   * 总金额（元），为空时按默认舰长/提督/总督单价填充。
+   * @nullable
+   */
   price?: number | null
 }

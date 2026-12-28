@@ -7,9 +7,14 @@
  */
 
 export type PostApiToolsMediaThumbnailBody = {
+  /** 待抽帧视频文件，最大 100 MB。 */
   file?: Blob | File
+  /** 抽帧时间点（秒）。 */
   timeSec?: number
+  /** 输出缩略图最大宽度（像素）。 */
   maxWidth?: number
+  /** 输出图片格式。 */
   format?: string
+  /** 输出图片质量（1–100）。 */
   quality?: number
 }

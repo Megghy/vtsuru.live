@@ -3,8 +3,11 @@ import { checklistComponent } from './items/checklist'
 import { clockComponent } from './items/clock'
 import { counterComponent } from './items/counter'
 import { emoteHypeComponent } from './items/emoteHype'
+import { fireworksComponent } from './items/fireworks'
 import { gamepadComponent } from './items/gamepad'
 import { giftBoardComponent } from './items/giftBoard'
+import { giftReceiptComponent } from './items/giftReceipt'
+import { giftTypewriterComponent } from './items/giftTypewriter'
 import { goalComponent } from './items/goal'
 import { keycastComponent } from './items/keycast'
 import { liveHudComponent } from './items/liveHud'
@@ -31,6 +34,9 @@ export * from './types'
 export const obsComponentList: ObsComponentDefinition[] = [
   goalComponent,
   alertBoxComponent,
+  giftReceiptComponent,
+  giftTypewriterComponent,
+  fireworksComponent,
   liveHudComponent,
   giftBoardComponent,
   scheduleComponent,

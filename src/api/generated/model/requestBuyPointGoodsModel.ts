@@ -8,16 +8,34 @@
 import type { RequestBuyPointGoodsModelServiceAnswers } from './requestBuyPointGoodsModelServiceAnswers'
 import type { RequestBuySubItemModel } from './requestBuySubItemModel'
 
+/**
+ * 单个商品兑换请求模型
+ */
 export interface RequestBuyPointGoodsModel {
+  /** 主播用户 ID */
   vId: number
+  /** 商品 ID */
   goodsId: number
+  /** 兑换数量 */
   count: number
-  /** @nullable */
+  /**
+   * 收货地址 ID
+   * @nullable
+   */
   addressId?: string | null
-  /** @nullable */
+  /**
+   * 下单备注，最多 200 个字符
+   * @nullable
+   */
   remark?: string | null
-  /** @nullable */
+  /**
+   * 选中的子选项（款式）列表
+   * @nullable
+   */
   selectedSubItems?: RequestBuySubItemModel[] | null
-  /** @nullable */
+  /**
+   * 服务类商品表单回答
+   * @nullable
+   */
   serviceAnswers?: RequestBuyPointGoodsModelServiceAnswers
 }

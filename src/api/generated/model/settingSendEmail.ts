@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 邮件通知设置。
+ */
 export interface SettingSendEmail {
+  /** 收到新提问时是否发送邮件通知。 */
   recieveQA: boolean
+  /** 提问收到回复时是否发送邮件通知。 */
   recieveQAReply: boolean
+  /** 收到积分商城订单时是否发送邮件通知。 */
   receiveOrder: boolean
 }

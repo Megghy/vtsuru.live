@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 标签及对应粉丝数量统计。
+ */
 export interface FanTagCountItem {
+  /** 标签名称。 */
   tag: string
+  /** 包含该标签的档案数。 */
   count: number
 }

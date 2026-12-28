@@ -7,10 +7,28 @@
  */
 
 export type GetApiPointCheckEligibilityParams = {
+  /**
+   * 商品 ID
+   */
   goodsId?: number
+  /**
+   * 已认证观众 AuthId
+   */
   authId?: number
+  /**
+   * 观众 OpenId
+   */
   oId?: string
+  /**
+   * 观众 B 站 UID
+   */
   uId?: number
+  /**
+   * 拟兑换数量
+   */
   count?: number
+  /**
+   * 指定款式（子选项）ID
+   */
   subItemId?: number
 }

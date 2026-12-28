@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 大航海奖励发放数量计算方式。
+ *
+ * 可选值：0 = Fixed（固定发放数量。）；1 = PerMonth（按开通月数发放。）
+ */
 export enum GuardQuantityMode {
   Fixed = 0,
   PerMonth = 1,

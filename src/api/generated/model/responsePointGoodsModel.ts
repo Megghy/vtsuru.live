@@ -18,66 +18,138 @@ import type { VirtualAttachmentModel } from './virtualAttachmentModel'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
 import type { VirtualKeyUsageRecord } from './virtualKeyUsageRecord'
 
+/**
+ * 管理端积分商品详情响应模型
+ */
 export interface ResponsePointGoodsModel {
-  /** @nullable */
+  /**
+   * 虚拟商品交付内容
+   * @nullable
+   */
   content?: string | null
   setting: TempRequestGoodsSetting
-  /** @nullable */
+  /**
+   * 虚拟商品待发放卡密列表
+   * @nullable
+   */
   virtualKeys?: string[] | null
-  /** @nullable */
+  /**
+   * 已发放的虚拟卡密消耗记录（仅管理端可见）
+   * @nullable
+   */
   consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
   keySelectionMode: VirtualKeySelectionMode
-  /** @nullable */
+  /**
+   * 虚拟商品私有附件元数据（仅管理端可见）
+   * @nullable
+   */
   privateAttachments?: VirtualAttachmentModel[] | null
+  /** 商品 ID */
   id: number
+  /** 商品名称 */
   name: string
-  /** @nullable */
+  /**
+   * 商品描述
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 剩余库存，为空表示不限量
+   * @nullable
+   */
   count?: number | null
+  /** 当前生效价格（积分，含折扣） */
   price: number
+  /** 商品原价（积分） */
   originalPrice: number
-  /** @nullable */
+  /**
+   * 开售 Unix 时间戳（毫秒）
+   * @nullable
+   */
   saleStartTime?: number | null
-  /** @nullable */
+  /**
+   * 停售 Unix 时间戳（毫秒）
+   * @nullable
+   */
   saleEndTime?: number | null
-  /** @nullable */
+  /**
+   * 限时折扣价（积分）
+   * @nullable
+   */
   discountPrice?: number | null
-  /** @nullable */
+  /**
+   * 折扣开始 Unix 时间戳（毫秒）
+   * @nullable
+   */
   discountStartTime?: number | null
-  /** @nullable */
+  /**
+   * 折扣结束 Unix 时间戳（毫秒）
+   * @nullable
+   */
   discountEndTime?: number | null
+  /** 当前是否处于折扣期 */
   isOnDiscount: boolean
   salePhase: GoodsSalePhase
-  /** @nullable */
+  /**
+   * 所属分类 ID
+   * @nullable
+   */
   categoryId?: number | null
+  /** 商品标签列表 */
   tags: string[]
+  /** 商品附加图片 ID 列表 */
   images: number[]
   status: GoodsStatus
   type: GoodsTypes
+  /** 是否置顶展示 */
   isPinned: boolean
+  /** 是否允许重复兑换 */
   isAllowRebuy: boolean
+  /** 单人最大兑换次数 */
   maxBuyCount: number
-  /** @nullable */
+  /**
+   * 单笔订单最多可选的子选项数量
+   * @nullable
+   */
   maxSubItemSelections?: number | null
+  /** 商品创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 站外信息收集链接
+   * @nullable
+   */
   collectUrl?: string | null
+  /** 是否内嵌展示信息收集链接 */
   embedCollectUrl: boolean
   serviceConfig?: ServiceConfigData
+  /** 当前观众是否满足大航海免费兑换条件 */
   canFreeBuy: boolean
+  /** 商品或其子选项是否配置了大航海免费兑换权益 */
   hasGuardFreePrivilege: boolean
   allowGuardLevel: GuardLevel
+  /** 是否仅限定向发放 */
   grantOnly: boolean
+  /** 仅限定向发放的商品是否在商店列表中展示 */
   showGrantOnlyInShop: boolean
   cover?: APIFileModel
+  /** 商品试听/试看预览列表 */
   previews: ResponseGoodsPreviewModel[]
+  /** 当前观众已兑换次数 */
   purchasedCount: number
+  /** 商品累计已售数量 */
   soldCount: number
+  /** 当前观众是否曾兑换过该商品 */
   hasPurchased: boolean
+  /** 当前观众是否可以兑换该商品 */
   canPurchase: boolean
-  /** @nullable */
+  /**
+   * 不可兑换的原因说明
+   * @nullable
+   */
   cannotPurchaseReason?: string | null
-  /** @nullable */
+  /**
+   * 商品子选项（款式）列表
+   * @nullable
+   */
   subItems?: ResponseSubPointGoodsModel[] | null
 }

@@ -9,6 +9,9 @@ import type { AppStartAnchorInfo } from './appStartAnchorInfo'
 import type { AppStartGameInfo } from './appStartGameInfo'
 import type { AppStartWebsocketInfo } from './appStartWebsocketInfo'
 
+/**
+ * B 站开放平台互动玩法启动结果。
+ */
 export interface AppStartData {
   game_info?: AppStartGameInfo
   websocket_info?: AppStartWebsocketInfo

@@ -7,13 +7,24 @@
  */
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 投票参与者明细信息。
+ */
 export interface VoteVoterInfo {
+  /** 投票者唯一标识。 */
   voterId: string
+  /** 投票者昵称。 */
   name: string
-  /** @nullable */
+  /**
+   * 投票者 OUId。
+   * @nullable
+   */
   ouId?: string | null
+  /** 投票次数。 */
   count: number
+  /** 累计贡献金额（元）。 */
   contribution: number
   guardLevel: GuardLevel
+  /** 最近一次投票时间戳。 */
   lastVoteTime: number
 }

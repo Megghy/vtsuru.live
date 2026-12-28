@@ -8,23 +8,42 @@
 import type { DuplicateVideoPolicy } from './duplicateVideoPolicy'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 视频征集表摘要信息。
+ */
 export interface ResponseVideoCollectModel {
+  /** 征集表唯一 ID。 */
   id: string
   owner: ResponseUserBasicInfo
+  /** 征集表短 ID。 */
   shortId: string
+  /** 征集表名称。 */
   name: string
+  /** 征集表说明。 */
   description: string
+  /** 创建时间（Unix 时间戳）。 */
   createAt: number
+  /** 开始时间（Unix 时间戳）。 */
   startAt: number
+  /** 截止时间（Unix 时间戳）。 */
   endAt: number
+  /** 当前占用名额的视频数量。 */
   videoCount: number
+  /** 最大可征集视频数量。 */
   maxVideoCount: number
+  /** 允许的最短视频时长（秒，0 表示不限）。 */
   minVideoDuration: number
+  /** 允许的最长视频时长（秒，0 表示不限）。 */
   maxVideoDuration: number
+  /** 允许投稿的 B 站分区名称列表（空表示不限）。 */
   allowedPartitions: string[]
+  /** 是否允许未绑定 B 站账号的用户推荐。 */
   allowUnregisteredUser: boolean
+  /** 每位推荐者最多可推荐的视频数（0 表示不限）。 */
   maxVideoPerUser: number
+  /** 是否要求填写推荐理由。 */
   requireDescription: boolean
   duplicatePolicy: DuplicateVideoPolicy
+  /** 是否已手动结束。 */
   isFinish: boolean
 }

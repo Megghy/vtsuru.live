@@ -1,7 +1,7 @@
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 
 export type GiftBoardTab = 'ranking' | 'thanks' | 'guards'
-export type GiftBoardViewMode = GiftBoardTab | 'auto_cycle'
+export type GiftBoardViewMode = GiftBoardTab | 'auto_cycle' | 'ticker'
 
 export interface GiftBoardRankingItem {
   id: string
@@ -20,6 +20,9 @@ export interface GiftBoardThanksItem {
   count: number
   totalPrice: number
   guardLevel?: number
+  /** 高并发连击次数与升档等级（1 常规 / 2 火热 / 3 超燃） */
+  comboStreak?: number
+  comboTier?: 1 | 2 | 3
   updatedAt: number
 }
 
@@ -35,6 +38,7 @@ export interface GiftBoardGuardItem {
 
 export interface GiftBoardState {
   theme: ObsWidgetTheme
+  lightBackdrop?: boolean
   viewMode: GiftBoardViewMode
   cycleIntervalSec: number
   accentColor: string
@@ -73,16 +77,20 @@ export const SAMPLE_GIFT_BOARD_THANKS: GiftBoardThanksItem[] = [
     count: 1,
     totalPrice: 1998,
     guardLevel: 2,
+    comboStreak: 1,
+    comboTier: 3,
     updatedAt: 1,
   },
   {
     id: 'sample-t2',
     uname: '早安打call机',
     kind: 'sc',
-    itemName: '今天歌回太好听啦！',
+    itemName: '今天歌回太好听啦',
     count: 1,
     totalPrice: 50,
     guardLevel: 3,
+    comboStreak: 1,
+    comboTier: 2,
     updatedAt: 2,
   },
   {
@@ -93,6 +101,8 @@ export const SAMPLE_GIFT_BOARD_THANKS: GiftBoardThanksItem[] = [
     count: 3,
     totalPrice: 156,
     guardLevel: 3,
+    comboStreak: 3,
+    comboTier: 2,
     updatedAt: 3,
   },
   {
@@ -102,6 +112,8 @@ export const SAMPLE_GIFT_BOARD_THANKS: GiftBoardThanksItem[] = [
     itemName: '魔法书',
     count: 5,
     totalPrice: 99,
+    comboStreak: 5,
+    comboTier: 2,
     updatedAt: 4,
   },
   {
@@ -111,6 +123,8 @@ export const SAMPLE_GIFT_BOARD_THANKS: GiftBoardThanksItem[] = [
     itemName: '小花花',
     count: 20,
     totalPrice: 20,
+    comboStreak: 4,
+    comboTier: 3,
     updatedAt: 5,
   },
 ]
@@ -125,6 +139,7 @@ export const SAMPLE_GIFT_BOARD_GUARDS: GiftBoardGuardItem[] = [
 
 export const DEFAULT_GIFT_BOARD_STATE: GiftBoardState = {
   theme: 'card',
+  lightBackdrop: false,
   viewMode: 'ranking',
   cycleIntervalSec: 10,
   accentColor: '#f59e0b',
@@ -141,6 +156,12 @@ export const DEFAULT_GIFT_BOARD_STATE: GiftBoardState = {
   ranking: [],
   thanks: [],
   guards: [],
+}
+
+export function resolveComboTier(count: number, totalPrice: number): 1 | 2 | 3 {
+  if (totalPrice >= 200 || count >= 20) return 3
+  if (totalPrice >= 50 || count >= 5) return 2
+  return 1
 }
 
 export function getGuardLevelMeta(level?: number): { label: string; tone: 'zongdu' | 'tidu' | 'jianzhang' } | null {

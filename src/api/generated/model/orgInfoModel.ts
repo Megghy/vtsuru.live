@@ -7,27 +7,57 @@
  */
 import type { OrgMemberRoles } from './orgMemberRoles'
 
+/**
+ * 组织基本信息与当前用户在该组织中的权限概览。
+ */
 export interface OrgInfoModel {
+  /** 组织 ID。 */
   id: number
+  /** 组织名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 组织简介。
+   * @nullable
+   */
   description?: string | null
+  /** 组织 Owner 用户 ID。 */
   ownerUserId: number
-  /** @nullable */
+  /**
+   * 组织 Owner 显示名称。
+   * @nullable
+   */
   ownerName?: string | null
   role: OrgMemberRoles
+  /** 当前用户是否可查看收益数据。 */
   canViewRevenue: boolean
+  /** 组织成员总数。 */
   memberCount: number
+  /** 当前可见范围内已授权主播数。 */
   streamerCount: number
+  /** 当前可见范围内正在开播的主播数。 */
   liveStreamerCount: number
+  /** 当前用户的有效权限位掩码。 */
   permissions: number
-  /** @nullable */
+  /**
+   * 当前用户使用的权限预设键名。
+   * @nullable
+   */
   presetKey?: string | null
-  /** @nullable */
+  /**
+   * 当前用户允许访问的分组 ID 列表；为空表示不限。
+   * @nullable
+   */
   allowedGroupIds?: number[] | null
-  /** @nullable */
+  /**
+   * 组织公开页短链标识。
+   * @nullable
+   */
   slug?: string | null
-  /** @nullable */
+  /**
+   * 组织头像地址。
+   * @nullable
+   */
   avatarUrl?: string | null
+  /** 是否开启对外公开展示页。 */
   isPublic: boolean
 }

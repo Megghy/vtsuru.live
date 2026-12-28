@@ -6,23 +6,46 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝日历事件项（生日或纪念日）。
+ */
 export interface FanCalendarEventItem {
+  /** 档案记录 ID。 */
   profileId: number
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 优先展示名称。 */
   displayName: string
+  /** 最近一次观测到的昵称。 */
   latestKnownName: string
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
-  /** birthday | anniversary */
+  /** 事件类型（birthday 或 anniversary）。 */
   kind: string
+  /** 事件标题。 */
   title: string
+  /** 事件日期字符串。 */
   date: string
+  /** 事件月份（1 到 12）。 */
   month: number
+  /** 事件日期（1 到 31）。 */
   day: number
-  /** @nullable */
+  /**
+   * 纪念日周年数（适用时）。
+   * @nullable
+   */
   years?: number | null
-  /** @nullable */
+  /**
+   * 日期来源（manual 或 self）。
+   * @nullable
+   */
   source?: string | null
 }

@@ -12,8 +12,12 @@ import type { AssistantToolEventDto } from './assistantToolEventDto'
  * Kind=reasoning 时 Text 有效; Kind=tool 时 Tool 有效。按时序排列以还原交错过程。
  */
 export interface AssistantProcessStepDto {
+  /** 步骤类型（reasoning 或 tool）。 */
   kind: string
-  /** @nullable */
+  /**
+   * 推理思考文本（Kind=reasoning 时有效）。
+   * @nullable
+   */
   text?: string | null
   tool?: AssistantToolEventDto
 }

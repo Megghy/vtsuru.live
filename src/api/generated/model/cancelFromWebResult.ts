@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 网页端撤回点歌结果。
+ */
 export interface CancelFromWebResult {
+  /** 被撤回的点播记录 ID。 */
   id: number
+  /** 是否退还了积分。 */
   pointRefunded: boolean
+  /** 退还的积分数额。 */
   refundedAmount: number
 }

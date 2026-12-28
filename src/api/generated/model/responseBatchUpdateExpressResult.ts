@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量回填订单物流结果
+ */
 export interface ResponseBatchUpdateExpressResult {
+  /** 成功更新的订单数量 */
   updatedCount: number
+  /** 成功更新的订单 ID 列表 */
   updatedOrderIds: number[]
+  /** 失败条目错误说明列表 */
   errors: string[]
 }

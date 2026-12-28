@@ -7,10 +7,18 @@
  */
 import type { FanCandidateFact } from './fanCandidateFact'
 
+/**
+ * 提取出的单条粉丝候选情报预览。
+ */
 export interface ExtractedFanFactPreview {
+  /** 粉丝归一化身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 粉丝昵称。 */
   fanName: string
   fact: FanCandidateFact
 }

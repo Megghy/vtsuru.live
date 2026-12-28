@@ -7,10 +7,18 @@
  */
 import type { VideoStatus } from './videoStatus'
 
+/**
+ * 批量更新视频审核状态的请求参数。
+ */
 export interface RequestBatchSetStatus {
+  /** 征集表 ID 或短 ID。 */
   id: string
+  /** 目标视频 BV 号列表。 */
   bvids: string[]
   status: VideoStatus
-  /** @nullable */
+  /**
+   * 拒绝理由（仅拒绝状态生效）。
+   * @nullable
+   */
   rejectReason?: string | null
 }

@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新单笔订单快递信息请求模型
+ */
 export interface RequestUpdateOrderExpressModel {
+  /** 订单 ID */
   id: number
+  /** 快递单号 */
   trackingNumber: string
+  /** 快递公司名称 */
   expressCompany: string
 }

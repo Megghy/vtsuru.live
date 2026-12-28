@@ -7,10 +7,18 @@
  */
 import type { ResponseLiveTranscriptSegmentModel } from './responseLiveTranscriptSegmentModel'
 
+/**
+ * 直播语音转写句段分页结果。
+ */
 export interface ResponseLiveTranscriptSegmentPage {
+  /** 当前页句段列表。 */
   segments: ResponseLiveTranscriptSegmentModel[]
+  /** 当前页码，从 1 开始。 */
   page: number
+  /** 每页条数。 */
   pageSize: number
+  /** 句段总数。 */
   total: number
+  /** 是否还有下一页。 */
   more: boolean
 }

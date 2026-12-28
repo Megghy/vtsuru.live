@@ -25,6 +25,10 @@ export const getPostApiMusicRequestAddUrl = () => {
   return `/api/music-request/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 向当前主播的听歌歌单批量添加曲目（自动去重，上限 5000 首）。
+ */
 export const postApiMusicRequestAdd = async (
   addSongModel?: AddSongModel[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -55,6 +59,10 @@ export const getPostApiMusicRequestClearUrl = () => {
   return `/api/music-request/clear`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清空当前主播的听歌歌单。
+ */
 export const postApiMusicRequestClear = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -68,6 +76,10 @@ export const getPostApiMusicRequestDeleteUrl = () => {
   return `/api/music-request/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 从当前主播的听歌歌单批量删除曲目。
+ */
 export const postApiMusicRequestDelete = async (
   postApiMusicRequestDeleteBody?: string[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -110,6 +122,9 @@ export const getGetApiMusicRequestGetWaitingUrl = (params?: GetApiMusicRequestGe
     : `/api/music-request/get-waiting`
 }
 
+/**
+ * @summary 获取指定主播当前的听歌等待队列及 OBS 展示设置。
+ */
 export const getApiMusicRequestGetWaiting = async (
   params?: GetApiMusicRequestGetWaitingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -124,6 +139,10 @@ export const getGetApiMusicRequestGetUrl = () => {
   return `/api/music-request/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播的听歌歌单。
+ */
 export const getApiMusicRequestGet = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseSongModel> => {
@@ -149,6 +168,12 @@ export const getGetApiMusicRequestSearchKugouListUrl = (params?: GetApiMusicRequ
     : `/api/music-request/search-kugou-list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 在酷狗音乐搜索并返回候选曲目列表。
+ */
 export const getApiMusicRequestSearchKugouList = async (
   params?: GetApiMusicRequestSearchKugouListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -175,6 +200,12 @@ export const getGetApiMusicRequestSearchKugouUrl = (params?: GetApiMusicRequestS
     : `/api/music-request/search-kugou`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 在酷狗音乐搜索并返回最佳匹配的单曲。
+ */
 export const getApiMusicRequestSearchKugou = async (
   params?: GetApiMusicRequestSearchKugouParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -201,6 +232,12 @@ export const getGetApiMusicRequestSearchNeteaseListUrl = (params?: GetApiMusicRe
     : `/api/music-request/search-netease-list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 在网易云音乐搜索并返回候选曲目列表。
+ */
 export const getApiMusicRequestSearchNeteaseList = async (
   params?: GetApiMusicRequestSearchNeteaseListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -227,6 +264,12 @@ export const getGetApiMusicRequestSearchNeteaseUrl = (params?: GetApiMusicReques
     : `/api/music-request/search-netease`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 在网易云音乐搜索并返回最佳匹配的单曲。
+ */
 export const getApiMusicRequestSearchNetease = async (
   params?: GetApiMusicRequestSearchNeteaseParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -241,6 +284,10 @@ export const getPostApiMusicRequestUpdateWaitingUrl = () => {
   return `/api/music-request/update-waiting`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新当前主播的听歌队列快照并广播给 OBS 挂件。
+ */
 export const postApiMusicRequestUpdateWaiting = async (
   witingListModel?: WitingListModel,
   options?: Parameters<typeof vtsuruMutator>[1],

@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 使用已完成的 B 站认证凭据兑换登录态请求。
+ */
 export interface ExchangeAccountBiliAuthRequest {
+  /** B 站认证流程唯一标识。 */
   key: string
 }

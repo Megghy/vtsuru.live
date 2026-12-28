@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 虚拟商品卡密分配模式。
+ *
+ * 可选值：0 = None（不自动分配卡密。）；1 = Random（随机分配。）；2 = Sequential（按顺序分配。）
+ */
 export enum VirtualKeySelectionMode {
   None = 0,
   Random = 1,

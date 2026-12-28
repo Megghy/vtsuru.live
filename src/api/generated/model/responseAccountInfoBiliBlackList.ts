@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 已拉黑的 B 站观众映射（OUID 到备注名）。
+ */
 export type ResponseAccountInfoBiliBlackList = { [key: string]: string }

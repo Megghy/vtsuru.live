@@ -7,7 +7,16 @@
  */
 
 export type GetApiCheckinStatusParams = {
+  /**
+   * 可选 B 站 UID。
+   */
   uId?: number
+  /**
+   * 可选 B 站 OpenId。
+   */
   oId?: string
+  /**
+   * 可选认证记录 ID。
+   */
   authId?: number
 }

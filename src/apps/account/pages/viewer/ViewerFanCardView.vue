@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  BookOpenText,
   Cake,
   Crown,
   ExternalLink,
@@ -26,6 +27,7 @@ import {
 } from '@/api/fanProfile'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import FanCardSubmitDialog from '@/apps/user/components/FanCardSubmitDialog.vue'
+import FanReviewJournalDialog from '@/domains/fan-journal/FanReviewJournalDialog.vue'
 import MonthDayPicker from '@/shared/components/MonthDayPicker.vue'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
@@ -64,6 +66,18 @@ const targetStreamer = ref<{
   avatar?: string | null
   prompt?: string
 } | null>(null)
+
+// 观众回顾手账弹窗
+const journalDialogOpen = ref(false)
+const journalStreamer = ref<{
+  id: number
+  name: string
+} | null>(null)
+
+function openViewerJournal(streamerId: number, streamerName: string) {
+  journalStreamer.value = { id: streamerId, name: streamerName }
+  journalDialogOpen.value = true
+}
 
 async function loadOverview() {
   loading.value = true
@@ -385,6 +399,14 @@ onMounted(() => {
                   <Button
                     size="xs"
                     variant="outline"
+                    @click="openViewerJournal(sub.streamerId, sub.streamerName)"
+                  >
+                    <BookOpenText class="size-3 mr-1 text-primary" />
+                    我的回顾手账
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
                     @click="openEditSubmission(sub)"
                   >
                     <Pencil class="size-3 mr-1" />
@@ -475,15 +497,25 @@ onMounted(() => {
                 </Badge>
               </div>
 
-              <Button
-                size="xs"
-                variant="secondary"
-                :disabled="!st.enableSelfCard"
-                @click="openSubmitSuggested(st)"
-              >
-                <Send class="size-3 mr-1" />
-                {{ st.enableSelfCard ? '递交名片' : '暂未开放' }}
-              </Button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  @click="openViewerJournal(st.streamerId, st.streamerName)"
+                >
+                  <BookOpenText class="size-3 mr-1 text-primary" />
+                  回顾手账
+                </Button>
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  :disabled="!st.enableSelfCard"
+                  @click="openSubmitSuggested(st)"
+                >
+                  <Send class="size-3 mr-1" />
+                  {{ st.enableSelfCard ? '递交名片' : '暂未开放' }}
+                </Button>
+              </div>
             </div>
           </div>
         </Card>
@@ -499,6 +531,13 @@ onMounted(() => {
       :self-card-prompt="targetStreamer?.prompt"
       @submitted="loadOverview"
       @withdrawn="loadOverview"
+    />
+
+    <FanReviewJournalDialog
+      v-model:open="journalDialogOpen"
+      mode="viewer"
+      :streamer-id="journalStreamer?.id"
+      :initial-title-name="journalStreamer?.name"
     />
   </div>
 </template>

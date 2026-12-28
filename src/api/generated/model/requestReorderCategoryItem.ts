@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 分类排序项
+ */
 export interface RequestReorderCategoryItem {
+  /** 分类 ID */
   id: number
-  /** @nullable */
+  /**
+   * 目标上级分类 ID，顶级分类为空
+   * @nullable
+   */
   parentId?: number | null
+  /** 目标排序值 */
   sort: number
 }

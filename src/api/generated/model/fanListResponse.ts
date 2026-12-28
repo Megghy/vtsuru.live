@@ -10,12 +10,21 @@ import type { FanOverviewStats } from './fanOverviewStats'
 import type { FanReminderItem } from './fanReminderItem'
 import type { FanTagCountItem } from './fanTagCountItem'
 
+/**
+ * 粉丝档案列表查询响应。
+ */
 export interface FanListResponse {
   stats: FanOverviewStats
+  /** 当前筛选条件下的总条数。 */
   total: number
+  /** 当前页粉丝列表。 */
   items: FanListItemResponse[]
+  /** 即将到来的生日与纪念日提醒。 */
   upcomingReminders: FanReminderItem[]
+  /** 全部标签及出现次数。 */
   allTags: FanTagCountItem[]
+  /** 是否开启粉丝自填名片功能。 */
   enableSelfCard: boolean
+  /** 粉丝自填名片引导文案。 */
   selfCardPrompt: string
 }

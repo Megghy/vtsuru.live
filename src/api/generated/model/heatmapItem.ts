@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 每日热力图数据点。
+ */
 export interface HeatmapItem {
+  /** 日期（Unix 秒时间戳）。 */
   date: number
+  /** 对应数值（如当日开播分钟数）。 */
   value: number
 }

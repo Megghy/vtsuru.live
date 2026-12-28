@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建或更新讨论区的请求参数。
+ */
 export interface RequestCreateForum {
+  /** 讨论区名称，长度 1 至 20 个字符。 */
   name: string
-  /** @nullable */
+  /**
+   * 讨论区简介，最长 200 个字符。
+   * @nullable
+   */
   description?: string | null
 }

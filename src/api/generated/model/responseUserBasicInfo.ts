@@ -6,10 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 用户公开基础信息。
+ */
 export interface ResponseUserBasicInfo {
+  /** 站内用户名。 */
   name: string
+  /** 站内用户 ID。 */
   id: number
+  /** 是否已绑定 B 站账号。 */
   isBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
 }

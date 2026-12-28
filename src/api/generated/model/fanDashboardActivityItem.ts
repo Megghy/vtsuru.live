@@ -6,13 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工作台展示的近期粉丝互动汇总项。
+ */
 export interface FanDashboardActivityItem {
+  /** 粉丝身份 ID。 */
   ouId?: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 参与直播场次数。 */
   liveCount: number
+  /** 累计互动次数。 */
   interactCount: number
+  /** 累计消费金额（元）。 */
   totalPrice: number
+  /** 最近一次互动时间。 */
   lastActiveAt: string
+  /** 最近一次使用的昵称。 */
   lastName: string
 }

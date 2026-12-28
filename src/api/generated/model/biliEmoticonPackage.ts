@@ -7,9 +7,16 @@
  */
 import type { BiliEmoticonPackageEmoticons } from './biliEmoticonPackageEmoticons'
 
+/**
+ * B 站直播间表情包分组。
+ */
 export interface BiliEmoticonPackage {
+  /** 表情包 ID。 */
   pkgId: number
+  /** 表情包类型。 */
   pkgType: number
+  /** 表情包名称。 */
   pkgName: string
+  /** 表情文本到图片 HTTPS 地址的映射。 */
   emoticons: BiliEmoticonPackageEmoticons
 }

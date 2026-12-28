@@ -31,6 +31,8 @@ export interface DanmujiStyle {
   accentColor: string
   lineGap: number
   cardRadius: number
+  /** 外部 BLC / 弹幕样式 CSS 链接（支持直接贴 URL 或 @import url(...)） */
+  remoteCssUrl: string
   customCss: string
 }
 
@@ -54,6 +56,7 @@ export const defaultDanmujiStyle: DanmujiStyle = {
   accentColor: '',
   lineGap: 6,
   cardRadius: 12,
+  remoteCssUrl: '',
   customCss: '',
 }
 
@@ -67,6 +70,18 @@ const VALID_PRESETS = new Set<DanmujiPreset>([
   'glass-dark',
   'glass-light',
 ])
+
+export function extractRemoteCssUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return ''
+  let text = raw.trim()
+  if (!text) return ''
+  const importMatch = text.match(/@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)['"]?\s*\)?/i)
+  if (importMatch?.[1]) {
+    text = importMatch[1].trim()
+  }
+  if (!/^https?:\/\/[^\s"'<>()]+$/i.test(text)) return ''
+  return text.slice(0, 1024)
+}
 
 function normalizeHexColor(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback
@@ -106,6 +121,7 @@ export function normalizeDanmujiStyle(input: unknown): DanmujiStyle {
   style.strokeColor = normalizeHexColor(raw.strokeColor, defaultDanmujiStyle.strokeColor)
   style.textColor = normalizeHexColor(raw.textColor, defaultDanmujiStyle.textColor)
   style.accentColor = normalizeHexColor(raw.accentColor, defaultDanmujiStyle.accentColor)
+  style.remoteCssUrl = extractRemoteCssUrl(raw.remoteCssUrl)
   if (typeof raw.customCss === 'string') style.customCss = raw.customCss
   return style
 }
@@ -166,7 +182,9 @@ yt-live-chat-renderer #purchase-amount { font-family: ${fontCss} !important; }\n
     ? `yt-live-chat-renderer * { text-shadow: ${strokeShadow} !important; }\n`
     : ''
 
-  return `${defaultDanmujiCss}
+  const remoteImport = style.remoteCssUrl ? `@import url("${style.remoteCssUrl}");\n` : ''
+
+  return `${remoteImport}${defaultDanmujiCss}
 ${youtubePresets[style.preset]}
 yt-live-chat-renderer { opacity: ${style.opacity}; --danmuji-font-size: ${style.fontSize}px; }
 yt-live-chat-renderer #message, yt-live-chat-renderer #message *,
@@ -207,7 +225,9 @@ function buildSemanticCss(style: DanmujiStyle, fontCss: string | undefined): str
   const cardBlur = style.preset === 'glass-dark' || style.preset === 'glass-light' ? 'blur(14px)' : 'none'
   const itemPadding = isBare || style.preset === 'minimal' ? '2px 4px' : '8px 12px'
 
-  return `.vtsuru-danmuji-root {
+  const remoteImport = style.remoteCssUrl ? `@import url("${style.remoteCssUrl}");\n` : ''
+
+  return `${remoteImport}.vtsuru-danmuji-root {
   opacity: ${style.opacity};
   --vd-font-size: ${style.fontSize}px;
   --vd-font-family: ${fontCss || '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif'};
@@ -260,8 +280,10 @@ function buildLaplaceCss(style: DanmujiStyle, fontCss: string | undefined): stri
             : 'rgba(0, 0, 0, 0.42)'
   const borderRule = isBare || style.preset === 'minimal' ? 'none' : isLight ? '1px solid rgba(15, 23, 42, 0.12)' : '1px solid rgba(255, 255, 255, 0.14)'
 
-  return `@layer template, remote-css, custom-css;
+  const remoteImport = style.remoteCssUrl ? `@import url("${style.remoteCssUrl}") layer(remote-css);\n` : ''
 
+  return `@layer template, remote-css, custom-css;
+${remoteImport}
 @layer template {
   .laplace-chat {
     opacity: ${style.opacity};

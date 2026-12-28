@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 解析视频并校验投稿规则的请求参数。
+ */
 export interface RequestResolveVideo {
+  /** B 站视频链接或 BV 号。 */
   video: string
-  /** @nullable */
+  /**
+   * 可选的征集表 ID 或短 ID，用于校验规则与查重。
+   * @nullable
+   */
   tableId?: string | null
 }

@@ -7,6 +7,12 @@
  */
 
 export type PostApiLiveRequestCancelParams = {
+  /**
+   * 点播记录 ID。
+   */
   id?: number
+  /**
+   * 是否退还消耗的积分。
+   */
   refundPoint?: boolean
 }

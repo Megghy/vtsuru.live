@@ -6,10 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * OBS 组件同步状态快照。
+ */
 export interface ResponseObsSyncState {
+  /** 当前状态 JSON 的 SHA-256 哈希值。 */
   hash: string
+  /** 相对于客户端传入哈希，状态是否发生变化。 */
   changed: boolean
-  /** @nullable */
+  /**
+   * 状态 JSON 内容；未变化或不存在时为空。
+   * @nullable
+   */
   data?: string | null
+  /** 最后更新时间（Unix 毫秒时间戳）。 */
   updatedAt: number
 }

@@ -7,9 +7,16 @@
  */
 import type { BiliUserApiResponseData } from './biliUserApiResponseData'
 
+/**
+ * B 站用户信息接口响应。
+ */
 export interface BiliUserApiResponse {
+  /** 上游状态码（0 表示成功）。 */
   code: number
-  /** @nullable */
+  /**
+   * 上游提示或错误信息。
+   * @nullable
+   */
   message?: string | null
   data?: BiliUserApiResponseData
 }

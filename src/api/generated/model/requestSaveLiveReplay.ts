@@ -6,12 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 保存直播录播绑定的请求参数。
+ */
 export interface RequestSaveLiveReplay {
+  /** 直播场次 ID。 */
   liveId: string
+  /** 录播视频 BV 号或视频链接。 */
   replayBvid: string
-  /** @nullable */
+  /**
+   * 录播视频 AV 号，可选（为空时自动拉取）。
+   * @nullable
+   */
   replayAid?: number | null
-  /** @nullable */
+  /**
+   * 录播视频标题，可选（为空时自动拉取）。
+   * @nullable
+   */
   replayTitle?: string | null
+  /** 录播相对于直播开播时间的偏移秒数。 */
   replayOffsetSeconds: number
 }

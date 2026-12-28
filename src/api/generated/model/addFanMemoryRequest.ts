@@ -7,19 +7,41 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 新增粉丝记忆片段请求。
+ */
 export interface AddFanMemoryRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
+  /** 记忆片段正文。 */
   content: string
-  /** @nullable */
+  /**
+   * 发生背景或上下文说明。
+   * @nullable
+   */
   context?: string | null
   eventType?: EventDataTypes
-  /** @nullable */
+  /**
+   * 关联金额（元）。
+   * @nullable
+   */
   price?: number | null
-  /** @nullable */
+  /**
+   * 来源直播场次 ID。
+   * @nullable
+   */
   sourceLiveId?: string | null
 }

@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * blivechat 兼容表情映射项。
+ */
 export interface TempResponseEmoiconModel {
+  /** 表情触发关键词。 */
   keyword: string
+  /** 表情图片 URL。 */
   url: string
 }

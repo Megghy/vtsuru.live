@@ -7,13 +7,40 @@
  */
 
 export type GetApiLiveThankYouSummaryParams = {
+  /**
+   * 直播场次 ID；指定时按单场查询，为空时按时间范围查询。
+   */
   liveId?: string
+  /**
+   * 起始时间（Unix 毫秒时间戳）。
+   */
   start?: number
+  /**
+   * 结束时间（Unix 毫秒时间戳）。
+   */
   end?: number
+  /**
+   * 是否包含免费礼物。
+   */
   includeFreeGifts?: boolean
+  /**
+   * 是否包含大航海。
+   */
   includeGuard?: boolean
+  /**
+   * 是否包含醒目留言（SC）。
+   */
   includeSc?: boolean
+  /**
+   * 盲盒统计模式：opened（按开出内容）或 box（按盲盒本身）。
+   */
   blindBoxMode?: string
+  /**
+   * 排序字段：value（按价值）或 count（按数量）。
+   */
   sortBy?: string
+  /**
+   * 返回条目数量上限。
+   */
   limit?: number
 }

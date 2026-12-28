@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 奖励发放来源。
+ *
+ * 可选值：0 = GuardAuto（大航海规则自动发放。）；1 = Manual（主播或管理员手动发放。）
+ */
 export enum RewardGrantSource {
   GuardAuto = 0,
   Manual = 1,

@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除投票选项请求参数。
+ */
 export interface RequestRemoveVoteOption {
-  /** @minLength 1 */
+  /**
+   * 待删除的选项文本。
+   * @minLength 1
+   */
   optionText: string
 }

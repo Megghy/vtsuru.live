@@ -74,6 +74,10 @@ export const getPostApiLiveRequestActiveUrl = (params?: PostApiLiveRequestActive
   return stringifiedParams.length > 0 ? `/api/live-request/active?${stringifiedParams}` : `/api/live-request/active`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定点播记录恢复为等待状态。
+ */
 export const postApiLiveRequestActive = async (
   params?: PostApiLiveRequestActiveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -100,6 +104,9 @@ export const getPostApiLiveRequestAddFromWebUrl = (params?: PostApiLiveRequestAd
     : `/api/live-request/add-from-web`
 }
 
+/**
+ * @summary 观众从网页端向指定主播发起点歌。
+ */
 export const postApiLiveRequestAddFromWeb = async (
   params?: PostApiLiveRequestAddFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -124,6 +131,10 @@ export const getPostApiLiveRequestAddUrl = (params?: PostApiLiveRequestAddParams
   return stringifiedParams.length > 0 ? `/api/live-request/add?${stringifiedParams}` : `/api/live-request/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动向当前主播队列添加一首点播曲目。
+ */
 export const postApiLiveRequestAdd = async (
   params?: PostApiLiveRequestAddParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -138,6 +149,10 @@ export const getPostApiLiveRequestBatchStatusUrl = () => {
   return `/api/live-request/batch-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多条点播记录的状态。
+ */
 export const postApiLiveRequestBatchStatus = async (
   batchLiveRequestStatusModel?: BatchLiveRequestStatusModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -180,6 +195,9 @@ export const getPostApiLiveRequestCancelFromWebUrl = (params?: PostApiLiveReques
     : `/api/live-request/cancel-from-web`
 }
 
+/**
+ * @summary 观众自助撤回自己待唱的点播记录并退还积分。
+ */
 export const postApiLiveRequestCancelFromWeb = async (
   params?: PostApiLiveRequestCancelFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -204,6 +222,10 @@ export const getPostApiLiveRequestCancelUrl = (params?: PostApiLiveRequestCancel
   return stringifiedParams.length > 0 ? `/api/live-request/cancel?${stringifiedParams}` : `/api/live-request/cancel`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 取消当前队列中的指定点播记录。
+ */
 export const postApiLiveRequestCancel = async (
   params?: PostApiLiveRequestCancelParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -230,6 +252,10 @@ export const getPostApiLiveRequestDeactivateUrl = (params?: PostApiLiveRequestDe
     : `/api/live-request/deactivate`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量取消当前等待队列中的全部点播记录。
+ */
 export const postApiLiveRequestDeactivate = async (
   params?: PostApiLiveRequestDeactivateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -244,6 +270,10 @@ export const getPostApiLiveRequestDeleteUrl = () => {
   return `/api/live-request/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量删除指定点播历史记录。
+ */
 export const postApiLiveRequestDelete = async (
   postApiLiveRequestDeleteBody?: number[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -274,6 +304,10 @@ export const getPostApiLiveRequestFinishAndNextUrl = () => {
   return `/api/live-request/finish-and-next`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 完成当前正在演唱的曲目并自动开始队列中的下一首。
+ */
 export const postApiLiveRequestFinishAndNext = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfFinishAndNextResult> => {
@@ -297,6 +331,10 @@ export const getPostApiLiveRequestFinishUrl = (params?: PostApiLiveRequestFinish
   return stringifiedParams.length > 0 ? `/api/live-request/finish?${stringifiedParams}` : `/api/live-request/finish`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定点播记录标记为已完成。
+ */
 export const postApiLiveRequestFinish = async (
   params?: PostApiLiveRequestFinishParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -323,6 +361,9 @@ export const getGetApiLiveRequestGetActiveAndSettingsUrl = (params?: GetApiLiveR
     : `/api/live-request/get-active-and-settings`
 }
 
+/**
+ * @summary 获取指定主播当前点播队列及公开点播设置。
+ */
 export const getApiLiveRequestGetActiveAndSettings = async (
   params?: GetApiLiveRequestGetActiveAndSettingsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -352,6 +393,9 @@ export const getGetApiLiveRequestGetActiveUrl = (params?: GetApiLiveRequestGetAc
     : `/api/live-request/get-active`
 }
 
+/**
+ * @summary 获取指定主播当前等待中与演唱中的点播队列。
+ */
 export const getApiLiveRequestGetActive = async (
   params?: GetApiLiveRequestGetActiveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -366,6 +410,10 @@ export const getGetApiLiveRequestGetAllUrl = () => {
   return `/api/live-request/get-all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播的全部点播记录。
+ */
 export const getApiLiveRequestGetAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseSongRequestModel> => {
@@ -379,6 +427,10 @@ export const getGetApiLiveRequestGetHashUrl = () => {
   return `/api/live-request/get-hash`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前点播设置与等待队列的状态哈希值。
+ */
 export const getApiLiveRequestGetHash = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {
@@ -404,6 +456,9 @@ export const getGetApiLiveRequestGetTodayUrl = (params?: GetApiLiveRequestGetTod
     : `/api/live-request/get-today`
 }
 
+/**
+ * @summary 获取指定主播今日已完成的点播记录及公开点播设置。
+ */
 export const getApiLiveRequestGetToday = async (
   params?: GetApiLiveRequestGetTodayParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -431,6 +486,10 @@ export const getGetApiLiveRequestGetUrl = (params?: GetApiLiveRequestGetParams) 
   return stringifiedParams.length > 0 ? `/api/live-request/get?${stringifiedParams}` : `/api/live-request/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前主播的点播记录。
+ */
 export const getApiLiveRequestGet = async (
   params?: GetApiLiveRequestGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -457,6 +516,9 @@ export const getGetApiLiveRequestMyRequestsUrl = (params?: GetApiLiveRequestMyRe
     : `/api/live-request/my-requests`
 }
 
+/**
+ * @summary 分页查询当前已认证 B 站账号发起的点播记录。
+ */
 export const getApiLiveRequestMyRequests = async (
   params?: GetApiLiveRequestMyRequestsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -474,6 +536,10 @@ export const getPostApiLiveRequestPinUrl = () => {
   return `/api/live-request/pin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 设置或取消待唱或演唱中点播记录的置顶状态。
+ */
 export const postApiLiveRequestPin = async (
   toggleLiveRequestPinModel?: ToggleLiveRequestPinModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -516,6 +582,9 @@ export const getGetApiLiveRequestPlaybackStateUrl = (params?: GetApiLiveRequestP
     : `/api/live-request/playback-state`
 }
 
+/**
+ * @summary 获取指定主播当前的播放同步状态。
+ */
 export const getApiLiveRequestPlaybackState = async (
   params?: GetApiLiveRequestPlaybackStateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -530,6 +599,10 @@ export const getPostApiLiveRequestPlaybackStateUrl = () => {
   return `/api/live-request/playback-state`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新并广播当前主播的播放同步状态。
+ */
 export const postApiLiveRequestPlaybackState = async (
   playbackSyncState?: PlaybackSyncState,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -572,6 +645,9 @@ export const getPostApiLiveRequestPriorityFromWebUrl = (params?: PostApiLiveRequ
     : `/api/live-request/priority-from-web`
 }
 
+/**
+ * @summary 观众使用积分为自己待唱的点播记录插队。
+ */
 export const postApiLiveRequestPriorityFromWeb = async (
   params?: PostApiLiveRequestPriorityFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -586,6 +662,10 @@ export const getPostApiLiveRequestReorderUrl = () => {
   return `/api/live-request/reorder`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按指定顺序手动重排当前待唱队列。
+ */
 export const postApiLiveRequestReorder = async (
   postApiLiveRequestReorderBody?: number[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -616,6 +696,10 @@ export const getPostApiLiveRequestResetOrderUrl = () => {
   return `/api/live-request/reset-order`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清除手动排序序号并恢复规则排序。
+ */
 export const postApiLiveRequestResetOrder = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfInt32> => {
@@ -639,6 +723,10 @@ export const getPostApiLiveRequestSingingUrl = (params?: PostApiLiveRequestSingi
   return stringifiedParams.length > 0 ? `/api/live-request/singing?${stringifiedParams}` : `/api/live-request/singing`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定点播记录设为演唱中（同一时间仅允许一首）。
+ */
 export const postApiLiveRequestSinging = async (
   params?: PostApiLiveRequestSingingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -653,6 +741,10 @@ export const getGetApiLiveRequestStatsUrl = () => {
   return `/api/live-request/stats`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播的点播统计与排行榜数据。
+ */
 export const getApiLiveRequestStats = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseLiveRequestStatsModel> => {
@@ -666,6 +758,10 @@ export const getPostApiLiveRequestTryAddUrl = () => {
   return `/api/live-request/try-add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 根据直播事件尝试解析并新增点播记录。
+ */
 export const postApiLiveRequestTryAdd = async (
   eventModel?: NonReadonly<EventModel>,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -696,6 +792,10 @@ export const getPostApiLiveRequestUpdateItemUrl = () => {
   return `/api/live-request/update-item`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 修改点播记录的曲名或关联歌单曲目。
+ */
 export const postApiLiveRequestUpdateItem = async (
   updateLiveRequestItemModel?: UpdateLiveRequestItemModel,
   options?: Parameters<typeof vtsuruMutator>[1],

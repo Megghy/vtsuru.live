@@ -7,11 +7,20 @@
  */
 import type { GuardItem } from './guardItem'
 
+/**
+ * 公开大航海统计与成员列表。
+ */
 export interface GuardStats {
+  /** 是否开启了公开大航海列表。 */
   enabled: boolean
+  /** 有效大航海总人数。 */
   totalCount: number
+  /** 总督人数。 */
   zongduCount: number
+  /** 提督人数。 */
   tiduCount: number
+  /** 舰长人数。 */
   jianzhangCount: number
+  /** 大航海成员列表。 */
   items: GuardItem[]
 }

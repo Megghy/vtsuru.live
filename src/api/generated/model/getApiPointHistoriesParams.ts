@@ -8,10 +8,28 @@
 import type { PointFrom } from './pointFrom'
 
 export type GetApiPointHistoriesParams = {
+  /**
+   * 页码，从 1 开始
+   */
   page?: number
+  /**
+   * 每页条数，范围 1-200
+   */
   pageSize?: number
+  /**
+   * 按积分来源筛选
+   */
   from?: PointFrom
+  /**
+   * 按观众昵称或备注关键字筛选
+   */
   keyword?: string
+  /**
+   * 起始 Unix 时间戳（毫秒）
+   */
   startTime?: number
+  /**
+   * 结束 Unix 时间戳（毫秒）
+   */
   endTime?: number
 }

@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众取消订单请求模型
+ */
 export interface RequestUserCancelOrderModel {
+  /** 订单 ID */
   orderId: number
-  /** @nullable */
+  /**
+   * 取消原因
+   * @nullable
+   */
   reason?: string | null
 }

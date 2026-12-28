@@ -7,5 +7,8 @@
  */
 
 export type GetApiObsStoreVoiceRoomInfoParams = {
+  /**
+   * 连麦房间码。
+   */
   code?: string
 }

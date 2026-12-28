@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换点播置顶状态的请求参数。
+ */
 export interface ToggleLiveRequestPinModel {
+  /** 点播记录 ID。 */
   id: number
+  /** 是否置顶。 */
   isPinned: boolean
 }

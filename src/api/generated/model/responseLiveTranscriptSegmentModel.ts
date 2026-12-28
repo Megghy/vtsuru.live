@@ -6,12 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条直播语音转写句段。
+ */
 export interface ResponseLiveTranscriptSegmentModel {
+  /** 所属转写会话 ID。 */
   sessionId: string
+  /** 句段在会话内的序号。 */
   sequence: number
+  /** 相对起始时间（毫秒）。 */
   startMs: number
+  /** 相对结束时间（毫秒）。 */
   endMs: number
+  /** 转写文本。 */
   text: string
-  /** @nullable */
+  /**
+   * 说话人标识，可选。
+   * @nullable
+   */
   speaker?: string | null
 }

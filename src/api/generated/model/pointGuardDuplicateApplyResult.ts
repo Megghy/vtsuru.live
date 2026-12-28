@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重复上舰积分扣回与数据清理执行结果。
+ */
 export interface PointGuardDuplicateApplyResult {
+  /** 本次修复批次 ID。 */
   batchId: string
+  /** 实际处理的重复上舰用户数。 */
   selectedUserCount: number
+  /** 新增的防重修复记录数。 */
   fixRowsInserted: number
+  /** 新增的扣分流水条数。 */
   pointHistoryInserted: number
+  /** 本次累计扣除积分。 */
   totalPointsDeducted: number
+  /** 删除的重复事件行数。 */
   eventRowsDeleted: number
+  /** 删除的临时表重复事件行数。 */
   tempEventRowsDeleted: number
+  /** 更新的直播记录场次数。 */
   liveRowsUpdated: number
+  /** 从直播记录中移除的重复条数。 */
   liveDuplicateRowsRemoved: number
 }

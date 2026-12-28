@@ -7,5 +7,8 @@
  */
 
 export type GetApiCheckinKeywordParams = {
+  /**
+   * 目标主播站内 ID。
+   */
   vId?: number
 }

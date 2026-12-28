@@ -8,41 +8,84 @@
 import type { VoteOptionDto } from './voteOptionDto'
 import type { VoteResultMode } from './voteResultMode'
 
+/**
+ * OBS 浏览器源渲染用的投票快照数据。
+ */
 export interface VoteOBSData {
+  /** 投票会话 ID。 */
   sessionId: number
+  /** 投票标题。 */
   title: string
+  /** 投票选项统计列表。 */
   options: VoteOptionDto[]
+  /** 总票数。 */
   totalVotes: number
+  /** 总贡献金额。 */
   totalContribution: number
   resultMode: VoteResultMode
+  /** 是否展示实时票数结果。 */
   showResults: boolean
+  /** 是否正在进行中。 */
   isActive: boolean
+  /** 是否已暂停。 */
   isPaused: boolean
+  /** 是否为不限时投票。 */
   isUnlimited: boolean
+  /** 是否处于结束展示阶段。 */
   isEnding: boolean
-  /** @nullable */
+  /**
+   * 胜出选项文本。
+   * @nullable
+   */
   winnerOption?: string | null
+  /** 胜出结果是否通过抽签决定。 */
   winnerByDraw: boolean
+  /** 挂件主题名称。 */
   theme: string
+  /** 是否启用圆角外观。 */
   roundedCorners: boolean
+  /** 挂件展示位置。 */
   displayPosition: string
+  /** 开始时间（Unix 时间戳）。 */
   startTime: number
-  /** @nullable */
+  /**
+   * 结束时间（Unix 时间戳）。
+   * @nullable
+   */
   endTime?: number | null
-  /** @nullable */
+  /**
+   * 最近一位投票观众昵称。
+   * @nullable
+   */
   recentVoterName?: string | null
-  /** @nullable */
+  /**
+   * 最近一票选择的选项文本。
+   * @nullable
+   */
   recentVoterOption?: string | null
-  /** @nullable */
+  /**
+   * 最近一票的时间（Unix 时间戳）。
+   * @nullable
+   */
   recentVoteTime?: number | null
+  /** 自定义字体名称。 */
   fontFamily: string
+  /** 字体缩放比例。 */
   fontScale: number
+  /** 卡片圆角半径（像素）。 */
   borderRadius: number
+  /** 卡片背景不透明度。 */
   cardOpacity: number
+  /** 背景模糊半径（像素）。 */
   backdropBlur: number
+  /** 主题强调色。 */
   accentColor: string
+  /** 领先选项颜色。 */
   leadingColor: string
+  /** 对决模式左侧颜色。 */
   duelLeftColor: string
+  /** 对决模式右侧颜色。 */
   duelRightColor: string
+  /** 是否显示最近投票动态。 */
   showRecentVoter: boolean
 }

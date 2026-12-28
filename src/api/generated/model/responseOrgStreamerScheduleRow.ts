@@ -8,15 +8,30 @@
 import type { ResponseScheduleDayModel } from './responseScheduleDayModel'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织周日程表中的单个主播日程行。
+ */
 export interface ResponseOrgStreamerScheduleRow {
   streamer: ResponseUserBasicInfo
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
-  /** @nullable */
+  /**
+   * 所属分组名称。
+   * @nullable
+   */
   groupName?: string | null
-  /** @nullable */
+  /**
+   * 所属分组标签颜色。
+   * @nullable
+   */
   groupColor?: string | null
+  /** 是否允许组织代编辑该主播日程。 */
   allowScheduleManage: boolean
+  /** 当前周日程的乐观锁版本号。 */
   version: string
+  /** 周一至周日的日程条目数组（长度为 7）。 */
   days: ResponseScheduleDayModel[][]
 }

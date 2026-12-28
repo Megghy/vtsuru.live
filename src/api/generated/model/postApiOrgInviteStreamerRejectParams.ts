@@ -7,5 +7,8 @@
  */
 
 export type PostApiOrgInviteStreamerRejectParams = {
+  /**
+   * 主播授权邀请令牌。
+   */
   token?: string
 }

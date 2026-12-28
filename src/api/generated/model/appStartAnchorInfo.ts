@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站开放平台主播基础信息。
+ */
 export interface AppStartAnchorInfo {
+  /** B 站直播间房间号。 */
   room_id?: number
+  /** 主播昵称。 */
   uname?: string
+  /** 主播头像地址。 */
   uface?: string
+  /** 主播 B 站 UID。 */
   uid?: number
 }

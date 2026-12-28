@@ -7,5 +7,8 @@
  */
 
 export type GetApiFanProfileRemindersParams = {
+  /**
+   * 向后查询的天数范围。
+   */
   withinDays?: number
 }

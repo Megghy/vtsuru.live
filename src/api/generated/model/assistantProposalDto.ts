@@ -11,14 +11,24 @@ import type { AssistantPreviewItem } from './assistantPreviewItem'
  * 返回给前端的提案 (审批卡片)
  */
 export interface AssistantProposalDto {
+  /** 提案 ID。 */
   id: string
+  /** 提案业务类型标识。 */
   kind: string
+  /** 提案标题。 */
   title: string
+  /** 提案变更摘要。 */
   summary: string
+  /** 风险等级（low、medium 或 high）。 */
   risk: string
+  /** 提案状态（如 requires_confirmation、scheduled、executed）。 */
   status: string
+  /** 操作预览项列表。 */
   preview: AssistantPreviewItem[]
-  /** @nullable */
+  /**
+   * 执行失败时的错误信息。
+   * @nullable
+   */
   error?: string | null
   /**
    * 定时执行的目标时间 (Unix 毫秒); 仅 Status=scheduled 时有值。

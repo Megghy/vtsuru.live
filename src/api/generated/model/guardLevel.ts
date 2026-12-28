@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站大航海等级。
+ *
+ * 可选值：0 = None（无大航海身份。）；1 = Zongdu（总督。）；2 = Tidu（提督。）；3 = Jianzhang（舰长。）
+ */
 export enum GuardLevel {
   None = 0,
   Zongdu = 1,

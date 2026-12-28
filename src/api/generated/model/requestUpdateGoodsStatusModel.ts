@@ -7,7 +7,11 @@
  */
 import type { GoodsStatus } from './goodsStatus'
 
+/**
+ * 批量更新商品状态请求模型
+ */
 export interface RequestUpdateGoodsStatusModel {
+  /** 目标商品 ID 列表 */
   ids: number[]
   status: GoodsStatus
 }

@@ -7,10 +7,19 @@
  */
 import type { StreamItemInput } from './streamItemInput'
 
+/**
+ * 大航海对账请求。
+ */
 export interface ReconcileRequest {
+  /** 查询起始时间戳（Unix 毫秒）。 */
   start: number
+  /** 查询结束时间戳（Unix 毫秒）。 */
   end: number
-  /** @nullable */
+  /**
+   * 允许的时间匹配误差窗口（秒）。
+   * @nullable
+   */
   timeWindowSeconds?: number | null
+  /** 待对账的 B 站流水列表。 */
   items: StreamItemInput[]
 }

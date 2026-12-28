@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量更新歌曲布尔标记请求模型。
+ */
 export interface BatchUpdateBool {
+  /** 目标歌曲唯一键值数组。 */
   ids: string[]
+  /** 目标布尔值。 */
   value: boolean
 }

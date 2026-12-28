@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 准备 B 站账号认证绑定请求。
+ */
 export interface PrepareAccountBiliAuthRequest {
+  /** B 站认证流程唯一标识。 */
   key: string
 }

@@ -7,10 +7,20 @@
  */
 import type { ViolationTypes } from './violationTypes'
 
+/**
+ * 提问文本自动审核结果信息。
+ */
 export interface ResponseQATextReviewInfo {
-  /** @nullable */
+  /**
+   * 是否通过审核，null 表示待审核。
+   * @nullable
+   */
   isApproved?: boolean | null
-  /** @nullable */
+  /**
+   * 安全评分。
+   * @nullable
+   */
   saftyScore?: number | null
+  /** 命中的违规类型列表。 */
   violationType: ViolationTypes[]
 }

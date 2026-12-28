@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 已上传场景图片素材的返回信息。
+ */
 export interface ResponseUploadedSceneAsset {
+  /** 素材访问地址。 */
   url: string
+  /** 图片宽度（像素）。 */
   width: number
+  /** 图片高度（像素）。 */
   height: number
+  /** 转码后文件大小（字节）。 */
   size: number
 }

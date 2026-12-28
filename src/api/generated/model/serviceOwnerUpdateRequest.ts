@@ -7,15 +7,31 @@
  */
 import type { PointOrderStatus } from './pointOrderStatus'
 
+/**
+ * 主播端更新服务类订单请求模型
+ */
 export interface ServiceOwnerUpdateRequest {
+  /** 订单 ID */
   orderId: number
   status?: PointOrderStatus
-  /** @nullable */
+  /**
+   * 状态变更或拒绝原因
+   * @nullable
+   */
   reason?: string | null
-  /** @nullable */
+  /**
+   * 预约服务时间（Unix 秒级时间戳）
+   * @nullable
+   */
   appointmentAt?: number | null
-  /** @nullable */
+  /**
+   * 服务交付链接
+   * @nullable
+   */
   deliveryUrl?: string | null
-  /** @nullable */
+  /**
+   * 发送给观众的留言
+   * @nullable
+   */
   message?: string | null
 }

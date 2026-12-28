@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 内容垂直对齐方式。
+ *
+ * 可选值：0 = Top（顶部对齐。）；1 = Center（垂直居中。）；2 = Bottom（底部对齐。）
+ */
 export enum QuestionDisplayVerticalAlign {
   Top = 0,
   Center = 1,

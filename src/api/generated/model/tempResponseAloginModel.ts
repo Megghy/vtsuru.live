@@ -7,7 +7,11 @@
  */
 import type { ResponseAccountInfo } from './responseAccountInfo'
 
+/**
+ * 登录成功响应模型。
+ */
 export interface TempResponseAloginModel {
   account: ResponseAccountInfo
+  /** 签发的登录令牌。 */
   token: string
 }

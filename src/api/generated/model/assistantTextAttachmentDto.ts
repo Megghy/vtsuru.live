@@ -10,8 +10,13 @@
  * 文本类附件 (如歌单 CSV、发货单、排班文本)
  */
 export interface AssistantTextAttachmentDto {
+  /** 附件文件名。 */
   name: string
+  /** 附件文本内容。 */
   content: string
-  /** @nullable */
+  /**
+   * 附件 MIME 类型。
+   * @nullable
+   */
   mimeType?: string | null
 }

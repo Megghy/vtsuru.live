@@ -7,5 +7,8 @@
  */
 
 export type GetApiForumGetForumParams = {
+  /**
+   * 讨论区拥有者的用户名或用户 ID。
+   */
   owner?: string
 }

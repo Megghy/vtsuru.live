@@ -8,7 +8,7 @@
 
 export type PostApiUserIndexAddVideoParams = {
   /**
-   * 视频bvid
+   * 视频 BV 号或 B 站视频链接。
    */
   video?: string
 }

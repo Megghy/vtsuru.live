@@ -6,17 +6,32 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 主播基础信息与直播间实时状态模型。
+ */
 export interface StreamerBaseModel {
+  /** 当前是否正在直播。 */
   isStreaming?: boolean
+  /** 直播状态描述文本。 */
   status: string
+  /** 主播 B 站昵称。 */
   name: string
+  /** 主播 B 站 UID。 */
   uId: number
+  /** B 站直播间房间号。 */
   roomId: number
+  /** 主播头像 URL。 */
   faceUrl: string
+  /** 当前或最近直播标题。 */
   title: string
+  /** 直播封面 URL。 */
   coverUrl: string
+  /** 直播间关键帧图片 URL。 */
   frameUrl: string
+  /** 直播子分区名称。 */
   area: string
+  /** 直播父分区名称。 */
   parentArea: string
+  /** 最近开播时间的 Unix 时间戳（秒）。 */
   lastStreamAt: number
 }

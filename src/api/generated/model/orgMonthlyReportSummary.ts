@@ -6,19 +6,36 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织月度考核报表汇总指标。
+ */
 export interface OrgMonthlyReportSummary {
+  /** 纳入统计的主播总数。 */
   totalStreamers: number
+  /** 期间有开播记录的主播数。 */
   activeStreamers: number
+  /** 达成月度目标的主播数。 */
   targetAchievedStreamers: number
+  /** 累计有效开播天数。 */
   totalEffectiveDays: number
+  /** 累计直播场次数。 */
   totalLives: number
+  /** 累计开播总时长（分钟）。 */
   totalLiveMinutes: number
+  /** 礼物与 SC 总收益。 */
   totalIncome: number
+  /** 含舰长总收益。 */
   totalIncomeWithGuard: number
+  /** 礼物总收益。 */
   totalGiftIncome: number
+  /** SC 总收益。 */
   totalSCIncome: number
+  /** 舰长总收益。 */
   totalGuardIncome: number
+  /** 弹幕总数。 */
   totalDanmakuCount: number
+  /** 互动总数。 */
   totalInteractionCount: number
+  /** 累计付费人数（按主播去重后求和）。 */
   totalPayingUsers: number
 }

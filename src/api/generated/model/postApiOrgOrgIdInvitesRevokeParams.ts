@@ -7,6 +7,12 @@
  */
 
 export type PostApiOrgOrgIdInvitesRevokeParams = {
+  /**
+   * 邀请类型：member 或 streamer。
+   */
   type?: string
+  /**
+   * 待撤销邀请的令牌。
+   */
   token?: string
 }

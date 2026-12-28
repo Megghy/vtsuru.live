@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 启动或续期 B 站开放平台场次的签名请求参数。
+ */
 export interface RequestStartOpenLiveModel {
+  /** 请求时间戳（Unix 秒或毫秒字符串）。 */
   timestamp: string
+  /** 主播的开放平台身份码。 */
   code: string
+  /** 主播的 B 站 UID 字符串。 */
   mid: string
+  /** 调用方标识。 */
   caller: string
+  /** HMAC-SHA256 请求签名。 */
   codeSign: string
 }

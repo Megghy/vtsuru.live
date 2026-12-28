@@ -6,14 +6,27 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 用于历史趋势标注的直播场次摘要。
+ */
 export interface ResponseHistoryLiveEventModel {
+  /** 直播场次 ID。 */
   id: string
+  /** 开播时间（Unix 毫秒时间戳）。 */
   startTime: number
-  /** @nullable */
+  /**
+   * 下播时间（Unix 毫秒时间戳），直播中为空。
+   * @nullable
+   */
   stopTime?: number | null
+  /** 直播标题。 */
   title: string
+  /** 直播分区名称。 */
   area: string
+  /** 直播时长（分钟）。 */
   durationMinutes: number
+  /** 弹幕总数。 */
   danmakuCount: number
+  /** 总收益（含大航海）。 */
   totalIncome: number
 }

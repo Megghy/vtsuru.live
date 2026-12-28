@@ -11,14 +11,22 @@ import type { ResponseDailySnapshotModel } from './responseDailySnapshotModel'
 import type { ResponseHistoryLiveEventModel } from './responseHistoryLiveEventModel'
 import type { ResponseReservationTrendModel } from './responseReservationTrendModel'
 
+/**
+ * 账号全量历史数据响应。
+ */
 export interface ResponseAllHistoryModel {
   fan: ResponseAllHistorySingleModel
   guard: ResponseAllHistorySingleModel
   upstat: ResponseAllHistoryUpstatSingleModel
   like: ResponseAllHistorySingleModel
+  /** 每日数据快照列表。 */
   dailySnapshots: ResponseDailySnapshotModel[]
+  /** 直播场次摘要列表。 */
   liveEvents: ResponseHistoryLiveEventModel[]
+  /** 最近 12 场直播预约趋势列表。 */
   reservations: ResponseReservationTrendModel[]
+  /** 每日快照最近更新时间（Unix 毫秒时间戳）。 */
   dailySnapshotUpdateAt: number
+  /** 创作中心最近同步时间（Unix 毫秒时间戳）。 */
   creatorSyncAt: number
 }

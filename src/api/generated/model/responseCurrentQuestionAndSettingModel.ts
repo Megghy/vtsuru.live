@@ -8,6 +8,9 @@
 import type { ResponseQAInfo } from './responseQAInfo'
 import type { SettingQuestionDisplay } from './settingQuestionDisplay'
 
+/**
+ * 当前展示提问及提问箱展示设置组合响应。
+ */
 export interface ResponseCurrentQuestionAndSettingModel {
   question?: ResponseQAInfo
   setting: SettingQuestionDisplay

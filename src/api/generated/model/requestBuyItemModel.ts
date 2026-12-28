@@ -7,11 +7,22 @@
  */
 import type { RequestBuySubItemModel } from './requestBuySubItemModel'
 
+/**
+ * 购物车批量兑换单个商品项
+ */
 export interface RequestBuyItemModel {
+  /** 商品 ID */
   goodsId: number
+  /** 兑换数量 */
   count: number
-  /** @nullable */
+  /**
+   * 选中的子选项（款式）列表
+   * @nullable
+   */
   selectedSubItems?: RequestBuySubItemModel[] | null
-  /** @nullable */
+  /**
+   * 该商品项下单备注
+   * @nullable
+   */
   remark?: string | null
 }

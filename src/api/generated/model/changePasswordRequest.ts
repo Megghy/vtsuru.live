@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 修改登录密码请求。
+ */
 export interface ChangePasswordRequest {
-  /** @nullable */
+  /**
+   * 原密码（已设置密码时必填）。
+   * @nullable
+   */
   oldPassword?: string | null
+  /** 新密码。 */
   password: string
 }

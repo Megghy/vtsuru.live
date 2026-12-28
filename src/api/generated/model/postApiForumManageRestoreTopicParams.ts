@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumManageRestoreTopicParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
 }

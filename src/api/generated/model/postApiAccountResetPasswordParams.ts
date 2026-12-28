@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountResetPasswordParams = {
+  /**
+   * 注册邮箱地址。
+   */
   email?: string
 }

@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播录制或采集分段信息。
+ */
 export interface LiveCaptureSegment {
+  /** 分段开始时间戳（毫秒）。 */
   startedAt: number
-  /** @nullable */
+  /**
+   * 分段结束时间戳（毫秒），为空表示尚未结束。
+   * @nullable
+   */
   endedAt?: number | null
+  /** 采集来源标识。 */
   source: string
-  /** @nullable */
+  /**
+   * 分段结束原因。
+   * @nullable
+   */
   endReason?: string | null
 }

@@ -7,21 +7,44 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 单条直播互动事件（弹幕、礼物、SC、大航海等）。
+ */
 export interface DanmakuModel {
-  /** @nullable */
+  /**
+   * 用户 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 用户匿名唯一标识。 */
   ouId?: string
+  /** 用户昵称。 */
   uName: string
   type: EventDataTypes
+  /** 事件发生时间（Unix 毫秒时间戳）。 */
   time: number
-  /** @nullable */
+  /**
+   * 弹幕或留言内容（或礼物名称）。
+   * @nullable
+   */
   msg?: string | null
-  /** @nullable */
+  /**
+   * 金额。
+   * @nullable
+   */
   price?: number | null
-  /** @nullable */
+  /**
+   * 盲盒名称（若来自盲盒）。
+   * @nullable
+   */
   mysteryBoxName?: string | null
-  /** @nullable */
+  /**
+   * 盲盒单价（若来自盲盒）。
+   * @nullable
+   */
   mysteryBoxPrice?: number | null
+  /** 是否为表情包弹幕。 */
   isEmoji: boolean
+  /** 数量。 */
   num: number
 }

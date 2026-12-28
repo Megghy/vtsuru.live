@@ -6,22 +6,49 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 保存观众全局名片模板请求。
+ */
 export interface SaveViewerFanCardTemplateRequest {
-  /** @nullable */
+  /**
+   * 希望被称呼的昵称。
+   * @nullable
+   */
   preferredNickname?: string | null
-  /** @nullable */
+  /**
+   * 称呼读音提示。
+   * @nullable
+   */
   pronunciation?: string | null
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 喜好内容。
+   * @nullable
+   */
   likes?: string | null
-  /** @nullable */
+  /**
+   * 互动偏好说明。
+   * @nullable
+   */
   interactionPreference?: string | null
-  /** @nullable */
+  /**
+   * 自我介绍正文。
+   * @nullable
+   */
   bio?: string | null
+  /** 默认是否公开展示生日。 */
   defaultShowBirthdayPublicly: boolean
+  /** 默认是否公开展示名片。 */
   defaultShowCardPublicly: boolean
+  /** 是否同步覆盖已提交给各主播的名片。 */
   syncExistingSubmissions: boolean
 }

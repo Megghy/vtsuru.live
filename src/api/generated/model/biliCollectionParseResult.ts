@@ -7,8 +7,14 @@
  */
 import type { BiliCollectionVideoItem } from './biliCollectionVideoItem'
 
+/**
+ * 收藏夹、合集或 BV 视频链接解析结果。
+ */
 export interface BiliCollectionParseResult {
+  /** 来源类型（fav、season 或 video）。 */
   sourceType: string
+  /** 集合或视频标题。 */
   title: string
+  /** 解析出的视频条目列表。 */
   items: BiliCollectionVideoItem[]
 }

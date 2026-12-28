@@ -7,32 +7,71 @@
  */
 import type { ActiveTaskSegmentItem } from './activeTaskSegmentItem'
 
+/**
+ * 进行中转写任务状态及增量字幕片段视图。
+ */
 export interface LiveTranscriptActiveSegmentsView {
+  /** 直播场次 ID。 */
   liveId: string
+  /** 当前是否存在活跃转写任务。 */
   hasActiveTask: boolean
+  /** 任务来源（manual、auto-replay 或 none）。 */
   source: string
+  /** 当前任务状态。 */
   status: string
-  /** @nullable */
+  /**
+   * 上游转写任务 ID。
+   * @nullable
+   */
   jobId?: string | null
-  /** @nullable */
+  /**
+   * 实际使用的转写模型标识。
+   * @nullable
+   */
   model?: string | null
-  /** @nullable */
+  /**
+   * 任务或匹配回放标题。
+   * @nullable
+   */
   title?: string | null
-  /** @nullable */
+  /**
+   * 自动回放匹配的 B 站 BV 号。
+   * @nullable
+   */
   matchedBvid?: string | null
+  /** 媒体总时长（毫秒）。 */
   audioDurationMs: number
+  /** 已处理时长（毫秒）。 */
   processedMs: number
+  /** 处理进度（0 到 1）。 */
   progress: number
+  /** 已产出的字幕片段数。 */
   segmentCount: number
-  /** @nullable */
+  /**
+   * 上游累计处理耗时（毫秒）。
+   * @nullable
+   */
   processingMs?: number | null
-  /** @nullable */
+  /**
+   * 完成后落库的字幕会话 ID。
+   * @nullable
+   */
   sessionId?: string | null
-  /** @nullable */
+  /**
+   * 自动回放下次检查时间戳（Unix 毫秒）。
+   * @nullable
+   */
   nextCheckAtMs?: number | null
+  /** 本次返回的最新片段游标序号。 */
   lastIndex: number
-  /** @nullable */
+  /**
+   * 增量字幕片段列表。
+   * @nullable
+   */
   segments?: ActiveTaskSegmentItem[] | null
-  /** @nullable */
+  /**
+   * 脱敏后的错误提示。
+   * @nullable
+   */
   error?: string | null
 }

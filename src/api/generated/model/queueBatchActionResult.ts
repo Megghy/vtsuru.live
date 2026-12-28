@@ -7,8 +7,14 @@
  */
 import type { ResponseQueueModel } from './responseQueueModel'
 
+/**
+ * 车队批次操作结果响应模型。
+ */
 export interface QueueBatchActionResult {
+  /** 当前或新生成的车队批次号。 */
   batchNo: number
+  /** 本轮标记为已完成的排队记录 ID 数组。 */
   finishedIds: number[]
+  /** 本轮拉取进入处理中的排队记录列表。 */
   started: ResponseQueueModel[]
 }

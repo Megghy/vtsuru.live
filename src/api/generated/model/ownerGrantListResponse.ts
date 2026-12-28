@@ -7,10 +7,18 @@
  */
 import type { OwnerGrantRecordModel } from './ownerGrantRecordModel'
 
+/**
+ * 管理端定向发放记录列表与汇总响应
+ */
 export interface OwnerGrantListResponse {
+  /** 当前页发放记录列表 */
   items: OwnerGrantRecordModel[]
+  /** 符合筛选条件的记录总数 */
   total: number
+  /** 待领取记录总数 */
   unclaimedCount: number
+  /** 已领取记录总数 */
   claimedCount: number
+  /** 发放失败记录总数 */
   failedCount: number
 }

@@ -8,6 +8,8 @@
 
 /**
  * 目标是否接收用户上传。Disabled 后不再写入新对象，读取仍然可用。
+ *
+ * 可选值：0 = Active（启用中，可正常写入与读取。）；1 = Disabled（已停用，仅保留读取能力。）
  */
 export enum StorageTargetStatus {
   Active = 0,

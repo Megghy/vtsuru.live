@@ -28,6 +28,10 @@ export const getPostApiUserIndexAddVideoUrl = (params?: PostApiUserIndexAddVideo
   return stringifiedParams.length > 0 ? `/api/user-index/add-video?${stringifiedParams}` : `/api/user-index/add-video`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 向当前用户个人主页添加推荐视频。
+ */
 export const postApiUserIndexAddVideo = async (
   params?: PostApiUserIndexAddVideoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -54,6 +58,10 @@ export const getPostApiUserIndexDeleteVideoUrl = (params?: PostApiUserIndexDelet
     : `/api/user-index/delete-video`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 从当前用户个人主页移除指定推荐视频。
+ */
 export const postApiUserIndexDeleteVideo = async (
   params?: PostApiUserIndexDeleteVideoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -78,6 +86,9 @@ export const getGetApiUserIndexGetUrl = (params?: GetApiUserIndexGetParams) => {
   return stringifiedParams.length > 0 ? `/api/user-index/get?${stringifiedParams}` : `/api/user-index/get`
 }
 
+/**
+ * @summary 获取指定用户的个人主页数据。
+ */
 export const getApiUserIndexGet = async (
   params?: GetApiUserIndexGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],

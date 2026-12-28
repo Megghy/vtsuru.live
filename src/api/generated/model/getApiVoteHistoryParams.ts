@@ -7,7 +7,16 @@
  */
 
 export type GetApiVoteHistoryParams = {
+  /**
+   * 返回条数上限（1 到 100）。
+   */
   limit?: number
+  /**
+   * 跳过的记录数。
+   */
   offset?: number
+  /**
+   * 可选的标题搜索关键词。
+   */
   keyword?: string
 }

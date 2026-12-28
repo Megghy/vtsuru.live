@@ -6,53 +6,116 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝档案列表单项响应。
+ */
 export interface FanListItemResponse {
-  /** @nullable */
+  /**
+   * 档案记录 ID（未建档时为空）。
+   * @nullable
+   */
   profileId?: number | null
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 是否已星标关注。 */
   isStarred: boolean
+  /** 关系阶段标签。 */
   relationStage: string
+  /** 优先展示名称。 */
   displayName: string
+  /** 最近一次观测到的昵称。 */
   latestKnownName: string
-  /** @nullable */
+  /**
+   * 头像地址。
+   * @nullable
+   */
   avatar?: string | null
+  /** 主播备注称呼。 */
   nickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 生日来源（manual 或 self）。
+   * @nullable
+   */
   birthdaySource?: string | null
-  /** @nullable */
+  /**
+   * 距离下次生日的天数。
+   * @nullable
+   */
   daysUntilBirthday?: number | null
-  /** @nullable */
+  /**
+   * 主纪念日日期。
+   * @nullable
+   */
   anniversaryDate?: string | null
+  /** 档案标签列表。 */
   tags: string[]
+  /** 偏好与喜好备注。 */
   likes: string
+  /** 忌讳与雷区备注。 */
   taboos: string
+  /** 备注内容预览。 */
   notePreview: string
+  /** AI 生成的档案摘要。 */
   aiSummary: string
+  /** AI 总结的互动风格。 */
   aiStyle: string
+  /** 记忆片段条数。 */
   memoryCount: number
+  /** 未完成待办条数。 */
   openTodoCount: number
+  /** 待确认候选情报条数。 */
   pendingFactCount: number
+  /** 是否已提交粉丝自填名片。 */
   hasSelfProfile: boolean
+  /** 累计参与直播场次数。 */
   liveCount: number
+  /** 累计发送弹幕数。 */
   danmakuCount: number
+  /** 累计互动次数。 */
   interactCount: number
+  /** 累计消费金额（元）。 */
   totalPrice: number
-  /** @nullable */
+  /**
+   * 首次互动时间。
+   * @nullable
+   */
   firstActiveAt?: string | null
-  /** @nullable */
+  /**
+   * 最近一次互动时间。
+   * @nullable
+   */
   lastActiveAt?: string | null
-  /** @nullable */
+  /**
+   * 距离上次互动已沉睡的天数。
+   * @nullable
+   */
   dormantDays?: number | null
+  /** 大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 当前是否仍在舰。 */
   isActiveGuard: boolean
+  /** 大航海累计陪伴天数。 */
   accompanyDays: number
-  /** @nullable */
+  /**
+   * 档案最近更新时间。
+   * @nullable
+   */
   updatedAt?: string | null
 }

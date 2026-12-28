@@ -7,10 +7,18 @@
  */
 import type { ReconcileEntry } from './reconcileEntry'
 
+/**
+ * 大航海对账响应。
+ */
 export interface ReconcileResponse {
+  /** 时间范围内站内已有大航海事件数量。 */
   existingCount: number
+  /** 实际生效的匹配窗口（秒）。 */
   timeWindowSeconds: number
+  /** 高置信度已匹配条目。 */
   matched: ReconcileEntry[]
+  /** 疑似同一笔需人工确认的条目。 */
   needsConfirm: ReconcileEntry[]
+  /** 站内缺失的条目。 */
   missing: ReconcileEntry[]
 }

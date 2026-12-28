@@ -70,6 +70,10 @@ export const getPostApiQueueAddUrl = (params?: PostApiQueueAddParams) => {
   return stringifiedParams.length > 0 ? `/api/queue/add?${stringifiedParams}` : `/api/queue/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动添加一条排队记录。
+ */
 export const postApiQueueAdd = async (
   params?: PostApiQueueAddParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -84,6 +88,10 @@ export const getPostApiQueueBatchStatusUrl = () => {
   return `/api/queue/batch-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多条排队记录的状态。
+ */
 export const postApiQueueBatchStatus = async (
   batchQueueStatusModel?: BatchQueueStatusModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -124,6 +132,9 @@ export const getPostApiQueueCancelFromWebUrl = (params?: PostApiQueueCancelFromW
   return stringifiedParams.length > 0 ? `/api/queue/cancel-from-web?${stringifiedParams}` : `/api/queue/cancel-from-web`
 }
 
+/**
+ * @summary 观众从网页端自助撤回自己等待中的排队记录。
+ */
 export const postApiQueueCancelFromWeb = async (
   params?: PostApiQueueCancelFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -148,6 +159,10 @@ export const getPostApiQueueDeactivateUrl = (params?: PostApiQueueDeactivatePara
   return stringifiedParams.length > 0 ? `/api/queue/deactivate?${stringifiedParams}` : `/api/queue/deactivate`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 取消当前所有活跃排队记录并清空活跃队列。
+ */
 export const postApiQueueDeactivate = async (
   params?: PostApiQueueDeactivateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -162,6 +177,10 @@ export const getPostApiQueueDeleteUrl = () => {
   return `/api/queue/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量删除指定的排队记录。
+ */
 export const postApiQueueDelete = async (
   postApiQueueDeleteBody?: number[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -204,6 +223,10 @@ export const getPostApiQueueFinishAndNextBatchUrl = (params?: PostApiQueueFinish
     : `/api/queue/finish-and-next-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 结束当前正在处理的全部观众并拉取下一批观众上车。
+ */
 export const postApiQueueFinishAndNextBatch = async (
   params?: PostApiQueueFinishAndNextBatchParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -230,6 +253,9 @@ export const getGetApiQueueGetActiveAndSettingsUrl = (params?: GetApiQueueGetAct
     : `/api/queue/get-active-and-settings`
 }
 
+/**
+ * @summary 获取指定主播当前活跃的排队列表及公开排队设置。
+ */
 export const getApiQueueGetActiveAndSettings = async (
   params?: GetApiQueueGetActiveAndSettingsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -257,6 +283,9 @@ export const getGetApiQueueGetActiveUrl = (params?: GetApiQueueGetActiveParams) 
   return stringifiedParams.length > 0 ? `/api/queue/get-active?${stringifiedParams}` : `/api/queue/get-active`
 }
 
+/**
+ * @summary 获取指定主播当前活跃的排队列表。
+ */
 export const getApiQueueGetActive = async (
   params?: GetApiQueueGetActiveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -271,6 +300,10 @@ export const getGetApiQueueGetAllUrl = () => {
   return `/api/queue/get-all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录主播的全部排队记录（按创建时间倒序）。
+ */
 export const getApiQueueGetAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseQueueModel> => {
@@ -294,6 +327,10 @@ export const getGetApiQueueGetUrl = (params?: GetApiQueueGetParams) => {
   return stringifiedParams.length > 0 ? `/api/queue/get?${stringifiedParams}` : `/api/queue/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前登录主播的排队记录。
+ */
 export const getApiQueueGet = async (
   params?: GetApiQueueGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -318,6 +355,9 @@ export const getPostApiQueueJoinFromWebUrl = (params?: PostApiQueueJoinFromWebPa
   return stringifiedParams.length > 0 ? `/api/queue/join-from-web?${stringifiedParams}` : `/api/queue/join-from-web`
 }
 
+/**
+ * @summary 观众从网页端加入指定主播的排队队列。
+ */
 export const postApiQueueJoinFromWeb = async (
   params?: PostApiQueueJoinFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -342,6 +382,9 @@ export const getGetApiQueueMyRecordsUrl = (params?: GetApiQueueMyRecordsParams) 
   return stringifiedParams.length > 0 ? `/api/queue/my-records?${stringifiedParams}` : `/api/queue/my-records`
 }
 
+/**
+ * @summary 分页查询当前登录用户或已认证 B 站账号的排队记录。
+ */
 export const getApiQueueMyRecords = async (
   params?: GetApiQueueMyRecordsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -366,6 +409,10 @@ export const getPostApiQueueNextBatchUrl = (params?: PostApiQueueNextBatchParams
   return stringifiedParams.length > 0 ? `/api/queue/next-batch?${stringifiedParams}` : `/api/queue/next-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按车队空位从等待队列拉取下一批观众进入处理中。
+ */
 export const postApiQueueNextBatch = async (
   params?: PostApiQueueNextBatchParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -380,6 +427,10 @@ export const getPostApiQueuePinUrl = () => {
   return `/api/queue/pin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 置顶或取消置顶等待中或处理中的排队记录。
+ */
 export const postApiQueuePin = async (
   toggleQueuePinModel?: ToggleQueuePinModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -422,6 +473,9 @@ export const getPostApiQueuePriorityFromWebUrl = (params?: PostApiQueuePriorityF
     : `/api/queue/priority-from-web`
 }
 
+/**
+ * @summary 观众从网页端为自己等待中的排队记录使用积分插队。
+ */
 export const postApiQueuePriorityFromWeb = async (
   params?: PostApiQueuePriorityFromWebParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -436,6 +490,10 @@ export const getPostApiQueueReorderUrl = () => {
   return `/api/queue/reorder`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动调整当前活跃排队队列的顺序。
+ */
 export const postApiQueueReorder = async (
   postApiQueueReorderBody?: number[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -466,6 +524,10 @@ export const getPostApiQueueReplaceMemberUrl = () => {
   return `/api/queue/replace-member`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 移出或顺延指定活跃成员，并可自动补位下一位等待中的观众。
+ */
 export const postApiQueueReplaceMember = async (
   replaceQueueMemberModel?: ReplaceQueueMemberModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -496,6 +558,10 @@ export const getPostApiQueueResetOrderUrl = () => {
   return `/api/queue/reset-order`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清除手动排序，恢复按规则排序。
+ */
 export const postApiQueueResetOrder = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfInt32> => {
@@ -519,6 +585,10 @@ export const getPostApiQueueSetStatusUrl = (params?: PostApiQueueSetStatusParams
   return stringifiedParams.length > 0 ? `/api/queue/set-status?${stringifiedParams}` : `/api/queue/set-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定排队记录的状态，并可选择是否退回积分。
+ */
 export const postApiQueueSetStatus = async (
   params?: PostApiQueueSetStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -533,6 +603,10 @@ export const getGetApiQueueStatsUrl = () => {
   return `/api/queue/stats`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录主播的排队统计概览与常客排行。
+ */
 export const getApiQueueStats = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseQueueStatsModel> => {
@@ -546,6 +620,10 @@ export const getPostApiQueueTryAddUrl = () => {
   return `/api/queue/try-add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 尝试根据弹幕或礼物事件加入排队队列。
+ */
 export const postApiQueueTryAdd = async (
   eventModel?: NonReadonly<EventModel>,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -576,6 +654,10 @@ export const getPostApiQueueUpdateItemUrl = () => {
   return `/api/queue/update-item`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定排队记录的备注内容（手动条目可同步修改昵称）。
+ */
 export const postApiQueueUpdateItem = async (
   updateQueueItemModel?: UpdateQueueItemModel,
   options?: Parameters<typeof vtsuruMutator>[1],

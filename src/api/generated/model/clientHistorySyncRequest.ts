@@ -7,39 +7,93 @@
  */
 import type { ClientPandectPoint } from './clientPandectPoint'
 
+/**
+ * 客户端上报的创作中心与账号历史快照请求。
+ */
 export interface ClientHistorySyncRequest {
-  /** @nullable */
+  /**
+   * 关联的 B 站 UID。
+   * @nullable
+   */
   biliUid?: number | null
-  /** @nullable */
+  /**
+   * 累计视频播放量。
+   * @nullable
+   */
   videoViews?: number | null
-  /** @nullable */
+  /**
+   * 累计专栏阅读量。
+   * @nullable
+   */
   articleViews?: number | null
-  /** @nullable */
+  /**
+   * 累计视频点赞数。
+   * @nullable
+   */
   videoLikes?: number | null
-  /** @nullable */
+  /**
+   * 空间获赞总数。
+   * @nullable
+   */
   spaceLikeNum?: number | null
-  /** @nullable */
+  /**
+   * 累计投币数。
+   * @nullable
+   */
   videoCoins?: number | null
-  /** @nullable */
+  /**
+   * 累计收藏数。
+   * @nullable
+   */
   videoFavs?: number | null
-  /** @nullable */
+  /**
+   * 累计评论数。
+   * @nullable
+   */
   videoReplies?: number | null
-  /** @nullable */
+  /**
+   * 累计弹幕数。
+   * @nullable
+   */
   videoDanmaku?: number | null
-  /** @nullable */
+  /**
+   * 累计分享数。
+   * @nullable
+   */
   videoShares?: number | null
-  /** @nullable */
+  /**
+   * 当月充电人数。
+   * @nullable
+   */
   elecMonthCount?: number | null
-  /** @nullable */
+  /**
+   * 累计充电人数。
+   * @nullable
+   */
   elecTotalCount?: number | null
-  /** @nullable */
+  /**
+   * 粉丝团总人数。
+   * @nullable
+   */
   fansClubCount?: number | null
-  /** @nullable */
+  /**
+   * 粉丝勋章状态。
+   * @nullable
+   */
   fansClubMedalStatus?: number | null
-  /** @nullable */
+  /**
+   * 7 天内到期大航海人数。
+   * @nullable
+   */
   guardExpiring7dCount?: number | null
-  /** @nullable */
+  /**
+   * 30 天内到期大航海人数。
+   * @nullable
+   */
   guardExpiring30dCount?: number | null
-  /** @nullable */
+  /**
+   * 近 45 日单日增量趋势点列表。
+   * @nullable
+   */
   pandect?: ClientPandectPoint[] | null
 }

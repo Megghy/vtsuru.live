@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 论坛板块实体。
+ */
 export interface ForumSectionData {
+  /** 板块 ID。 */
   id: number
+  /** 所属论坛 ID。 */
   forumId: number
+  /** 板块名称。 */
   name: string
+  /** 板块描述。 */
   description: string
+  /** 创建时间。 */
   createAt: number
 }

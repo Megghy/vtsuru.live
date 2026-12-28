@@ -7,5 +7,8 @@
  */
 
 export type PostApiQaUnblockBiliUidParams = {
+  /**
+   * 待解除屏蔽的 B 站 UID。
+   */
   uid?: number
 }

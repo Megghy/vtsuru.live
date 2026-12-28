@@ -7,5 +7,8 @@
  */
 
 export type PostApiOrgOrgIdWebhookSendSummaryParams = {
+  /**
+   * 可选的统计日期字符串，默认为当天。
+   */
   date?: string
 }

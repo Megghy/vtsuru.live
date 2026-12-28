@@ -284,6 +284,7 @@ function handleAction(status: VideoStatus) {
           <SimpleTooltip
             v-if="primarySender.description"
             :content="primarySender.description"
+            content-class="whitespace-pre-wrap leading-relaxed"
           >
             <div
               class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted/50 border border-border text-[11px] text-muted-foreground max-w-full sm:max-w-lg truncate"
@@ -360,10 +361,8 @@ function handleAction(status: VideoStatus) {
             <span>{{ formatRelative(sender.sendAt) }}</span>
             <span
               v-if="sender.description"
-              class="italic text-foreground"
-            >
-              “{{ sender.description }}”
-            </span>
+              class="italic text-foreground whitespace-pre-wrap break-words"
+            >“{{ sender.description }}”</span>
           </div>
           <Popconfirm
             title="移除该推荐记录？"
@@ -582,8 +581,11 @@ function handleAction(status: VideoStatus) {
             v-if="primarySender.description"
             class="p-2 rounded bg-muted/30 border border-border text-[11px] text-muted-foreground space-y-1"
           >
-            <SimpleTooltip :content="primarySender.description">
-              <p class="italic text-foreground line-clamp-2">“{{ primarySender.description }}”</p>
+            <SimpleTooltip
+              :content="primarySender.description"
+              content-class="whitespace-pre-wrap leading-relaxed"
+            >
+              <p class="italic text-foreground line-clamp-2 break-words">“{{ primarySender.description }}”</p>
             </SimpleTooltip>
             <div class="flex-between text-[10px]">
               <span class="truncate">{{ primarySender.sender || '匿名用户' }}</span>
@@ -637,7 +639,10 @@ function handleAction(status: VideoStatus) {
                   <Timer class="size-2.5" />
                   {{ formatVideoDuration(normalizeVideoStartTime(sender.startTime)!) }}
                 </Button>
-                <span v-if="sender.description">：“{{ sender.description }}”</span>
+                <span
+                  v-if="sender.description"
+                  class="whitespace-pre-wrap break-words"
+                >：“{{ sender.description }}”</span>
               </div>
               <Popconfirm
                 title="移除此推荐？"

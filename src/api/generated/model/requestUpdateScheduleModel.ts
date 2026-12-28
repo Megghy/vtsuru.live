@@ -7,24 +7,34 @@
  */
 import type { ResponseScheduleDayModel } from './responseScheduleDayModel'
 
+/**
+ * 更新周程表请求模型。
+ */
 export interface RequestUpdateScheduleModel {
   /**
+   * ISO 周年份。
    * @minimum 1
    * @maximum 9999
    */
   year: number
   /**
+   * ISO 周次（1 至 53）。
    * @minimum 1
    * @maximum 53
    */
   week: number
   /**
+   * 仅更新单日时的星期索引（0 至 6），为空表示更新整周。
    * @minimum 0
    * @maximum 6
    * @nullable
    */
   day?: number | null
-  /** @nullable */
+  /**
+   * 一周 7 天的行程列表数组（固定长度为 7）。
+   * @nullable
+   */
   days?: ResponseScheduleDayModel[][] | null
+  /** 乐观锁期望版本号。 */
   expectedVersion: string
 }

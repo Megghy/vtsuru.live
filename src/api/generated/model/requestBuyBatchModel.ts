@@ -7,9 +7,17 @@
  */
 import type { RequestBuyItemModel } from './requestBuyItemModel'
 
+/**
+ * 购物车批量兑换请求模型
+ */
 export interface RequestBuyBatchModel {
+  /** 主播用户 ID */
   vId: number
+  /** 待兑换商品列表（1-50 项） */
   items: RequestBuyItemModel[]
-  /** @nullable */
+  /**
+   * 共用的收货地址 ID
+   * @nullable
+   */
   addressId?: string | null
 }

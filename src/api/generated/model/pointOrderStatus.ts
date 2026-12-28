@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分订单状态。
+ *
+ * 可选值：0 = Pending（订单等待处理。）；1 = Shipped（订单已发货。）；2 = Completed（订单已完成。）；3 = InProgress（服务进行中。）；4 = Rejected（服务被拒绝并已退款。）；5 = Cancelled（服务已取消并已退款。）
+ */
 export enum PointOrderStatus {
   Pending = 0,
   Shipped = 1,

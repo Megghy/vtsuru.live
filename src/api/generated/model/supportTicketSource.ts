@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工单创建来源。
+ *
+ * 可选值：0 = User（用户直接提交。）；1 = Assistant（通过 AI 助手转交创建。）
+ */
 export enum SupportTicketSource {
   User = 0,
   Assistant = 1,

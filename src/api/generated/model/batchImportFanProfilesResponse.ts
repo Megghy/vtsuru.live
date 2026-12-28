@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量导入粉丝档案结果。
+ */
 export interface BatchImportFanProfilesResponse {
+  /** 新建档案数。 */
   createdCount: number
+  /** 更新档案数。 */
   updatedCount: number
+  /** 跳过条数。 */
   skippedCount: number
+  /** 单条失败错误列表。 */
   errors: string[]
 }

@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 方括号文本表情映射。
+ */
 export type LiveEmojiResponsePlain = { [key: string]: string }

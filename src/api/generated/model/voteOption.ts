@@ -7,10 +7,18 @@
  */
 import type { VoteVoterInfo } from './voteVoterInfo'
 
+/**
+ * 投票选项统计信息。
+ */
 export interface VoteOption {
+  /** 选项文本。 */
   text: string
+  /** 选项得票数。 */
   count: number
+  /** 选项累计贡献金额（元）。 */
   contribution: number
+  /** 投票者标识列表。 */
   voters: string[]
+  /** 投票者明细列表。 */
   voterDetails: VoteVoterInfo[]
 }

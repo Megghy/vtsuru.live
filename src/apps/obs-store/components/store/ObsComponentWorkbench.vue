@@ -16,6 +16,7 @@ import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwit
 import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
 import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel } from '@/apps/obs-store/sync'
+import ObsQuickPushButton from '@/shared/obs/ObsQuickPushButton.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { getRealtimeBus } from '@/shared/realtime'
 import { trackGrowthEvent } from '@/shared/services/analytics'
@@ -198,6 +199,22 @@ function dispatchTestFallback(id: string, kind: TestEvent): boolean {
     })
     return true
   }
+  if (id === 'mystery-box' && kind === 'danmaku') {
+    publishWidgetActionFallback(id, {
+      type: 'QUERY_USER_RESULT',
+      result: {
+        id: crypto.randomUUID(),
+        uname: '测试观众',
+        opens: 3,
+        totalCost: 45,
+        totalValue: 68,
+        netProfit: 23,
+        rank: 1,
+        totalUsers: 6,
+      },
+    })
+    return true
+  }
   return false
 }
 
@@ -358,6 +375,15 @@ async function handleCopy() {
             {{ props.component.defaultResolution.width }} × {{ props.component.defaultResolution.height }} px
           </span>
         </div>
+
+        <ObsQuickPushButton
+          v-if="props.component.obsPath && !props.component.managesOwnObsUrl && !needsLoginForObsUrl"
+          :url="absoluteObsUrl"
+          :default-source-name="`VTsuru - ${props.component.name}`"
+          :width="props.component.defaultResolution?.width ?? 800"
+          :height="props.component.defaultResolution?.height ?? 600"
+          :fit-canvas="(props.component.defaultResolution?.width ?? 0) >= 1920 && (props.component.defaultResolution?.height ?? 0) >= 1080"
+        />
 
         <SimpleTooltip
           v-if="props.component.obsPath && !props.component.managesOwnObsUrl"

@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重置连麦房间邀请令牌的请求参数。
+ */
 export interface RotateVoiceRoomInviteRequest {
+  /** 目标连麦房间码。 */
   code: string
 }

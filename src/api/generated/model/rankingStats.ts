@@ -7,9 +7,16 @@
  */
 import type { RankingItem } from './rankingItem'
 
+/**
+ * 公开排行榜数据。
+ */
 export interface RankingStats {
+  /** 是否开启了该类型排行榜。 */
   enabled: boolean
+  /** 排行榜类型（danmaku、medal、song_request）。 */
   type: string
+  /** 统计天数范围。 */
   days: number
+  /** 排行榜条目列表。 */
   items: RankingItem[]
 }

@@ -7,5 +7,8 @@
  */
 
 export type GetApiObsStorePngtuberAssetsUserIdAssetIdParams = {
+  /**
+   * 为 true 时返回单次播放版本的动图素材。
+   */
   once?: boolean
 }

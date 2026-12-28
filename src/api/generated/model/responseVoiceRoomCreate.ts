@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建连麦房间的返回结果。
+ */
 export interface ResponseVoiceRoomCreate {
+  /** 房间码。 */
   roomCode: string
+  /** 用于加入房间的邀请令牌。 */
   inviteToken: string
+  /** 房主用户 ID。 */
   hostUserId: number
+  /** 房间创建时间（Unix 毫秒时间戳）。 */
   createdAt: number
+  /** 房间是否处于锁定状态。 */
   isLocked: boolean
 }

@@ -6,13 +6,27 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 编辑粉丝记忆片段请求。
+ */
 export interface UpdateFanMemoryRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 记忆片段 ID。 */
   memoryId: string
+  /** 更新后的正文。 */
   content: string
-  /** @nullable */
+  /**
+   * 更新后的上下文说明。
+   * @nullable
+   */
   context?: string | null
 }

@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 服务商品定制表单字段类型。
+ *
+ * 可选值：0 = Text（单行文本。）；1 = Textarea（多行文本。）；2 = Select（单选下拉。）；3 = Url（链接地址。）；4 = MultiSelect（多选列表。）；5 = Date（日期。）；6 = Number（数字。）
+ */
 export enum ServiceFieldType {
   Text = 0,
   Textarea = 1,

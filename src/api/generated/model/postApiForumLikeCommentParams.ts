@@ -7,6 +7,12 @@
  */
 
 export type PostApiForumLikeCommentParams = {
+  /**
+   * 评论 ID。
+   */
   comment?: number
+  /**
+   * true 为点赞，false 为取消点赞。
+   */
   like?: boolean
 }

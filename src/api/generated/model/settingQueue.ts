@@ -9,52 +9,102 @@ import type { KeywordMatchType } from './keywordMatchType'
 import type { QueueGiftFilterType } from './queueGiftFilterType'
 import type { QueueSortType } from './queueSortType'
 
+/**
+ * 排队功能设置。
+ */
 export interface SettingQueue {
+  /** 排队触发关键词。 */
   keyword: string
   matchType: KeywordMatchType
   sortType: QueueSortType
+  /** 排队队列最大长度。 */
   queueMaxSize: number
+  /** 是否仅在开播时接受排队。 */
   enableOnStreaming: boolean
+  /** 是否允许所有弹幕排队。 */
   allowAllDanmaku: boolean
+  /** 是否允许从网页排队。 */
   allowFromWeb: boolean
+  /** 排队是否要求舰长资格。 */
   needJianzhang: boolean
+  /** 排队是否要求提督资格。 */
   needTidu: boolean
+  /** 排队是否要求总督资格。 */
   needZongdu: boolean
-  /** @nullable */
+  /**
+   * 粉丝勋章最低等级，为空表示不限制。
+   * @nullable
+   */
   fanMedalMinLevel?: number | null
+  /** 送礼物是否直接加入排队。 */
   sendGiftDirectJoin: boolean
+  /** 送礼物排队是否忽略其他资格与冷却限制。 */
   sendGiftIgnoreLimit: boolean
+  /** 是否允许通过送礼物排队。 */
   allowGift: boolean
-  /** @nullable */
+  /**
+   * 允许触发排队的礼物名称列表，为空表示不限礼物。
+   * @nullable
+   */
   giftNames?: string[] | null
-  /** @nullable */
+  /**
+   * 送礼排队的最低礼物价值（元），为空表示不限制。
+   * @nullable
+   */
   minGiftPrice?: number | null
   giftFilterType: QueueGiftFilterType
+  /** 是否允许通过送礼物增加排队的付费金额。 */
   allowIncreasePaymentBySendGift: boolean
+  /** 是否允许通过任意付费增加排队的付费金额。 */
   allowIncreaseByAnyPayment: boolean
+  /** 是否启用排队冷却。 */
   enableCooldown: boolean
+  /** 普通用户排队冷却秒数。 */
   cooldownSecond: number
+  /** 总督排队冷却秒数。 */
   zongduCooldownSecond: number
+  /** 提督排队冷却秒数。 */
   tiduCooldownSecond: number
+  /** 舰长排队冷却秒数。 */
   jianzhangCooldownSecond: number
+  /** OBS 展示中是否显示资格要求信息。 */
   showRequireInfo: boolean
+  /** OBS 展示中是否显示付费金额。 */
   showPayment: boolean
+  /** OBS 展示中是否显示粉丝勋章信息。 */
   showFanMadelInfo: boolean
+  /** OBS 列表是否倒序显示。 */
   isReverse: boolean
+  /** 是否启用积分排队。 */
   enablePointJoin: boolean
+  /** 积分排队消耗积分数。 */
   pointJoinCost: number
+  /** 消耗积分排队时是否忽略普通用户资格与冷却限制。 */
   pointIgnoreLimit: boolean
+  /** 是否允许观众使用积分插队。 */
   allowPointPriority: boolean
+  /** 弹幕积分插队触发关键词。 */
   pointPriorityKeyword: string
+  /** 积分插队消耗积分数。 */
   pointPriorityCost: number
+  /** 每队人数（1 为单人模式，大于 1 为组队模式）。 */
   teamSize: number
+  /** 观众弹幕主动退队关键词，留空表示关闭。 */
   leaveKeyword: string
+  /** 是否允许通过 SC（醒目留言）排队。 */
   allowSC: boolean
+  /** SC 排队最低金额（元）。 */
   minSCPrice: number
+  /** SC 排队是否忽略上限与资格限制。 */
   scIgnoreLimit?: boolean
+  /** 本场直播内已完成排队的观众是否禁止重复排队。 */
   preventSameLiveRepeat: boolean
+  /** 单场直播内每位观众最多可排队次数，0 表示不限。 */
   maxJoinPerLive: number
+  /** 每次开播时是否自动清空上次遗留的排队队列。 */
   autoClearOnLiveStart: boolean
+  /** OBS 队列为空时是否自动隐藏。 */
   hideWhenEmpty: boolean
+  /** OBS 展示中是否显示观众备注或游戏 ID。 */
   showContent: boolean
 }

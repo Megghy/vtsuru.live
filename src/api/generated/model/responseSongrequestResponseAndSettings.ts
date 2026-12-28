@@ -8,7 +8,11 @@
 import type { PublicSongRequestSetting } from './publicSongRequestSetting'
 import type { ResponseSongRequestModel } from './responseSongRequestModel'
 
+/**
+ * 点播列表及公开的点播设置。
+ */
 export interface ResponseSongrequestResponseAndSettings {
   setting: PublicSongRequestSetting
+  /** 点播记录列表。 */
   songs: ResponseSongRequestModel[]
 }

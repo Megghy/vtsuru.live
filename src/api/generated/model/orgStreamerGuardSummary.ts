@@ -7,17 +7,34 @@
  */
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 按主播聚合的大航海数据摘要。
+ */
 export interface OrgStreamerGuardSummary {
   streamer: ResponseUserBasicInfo
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
-  /** @nullable */
+  /**
+   * 所属分组名称。
+   * @nullable
+   */
   groupName?: string | null
+  /** 该主播在位大航海总人数。 */
   totalGuards: number
+  /** 总督人数。 */
   governorCount: number
+  /** 提督人数。 */
   admiralCount: number
+  /** 舰长人数。 */
   captainCount: number
+  /** 该主播本月大航海收益。 */
   monthGuardIncome: number
-  /** @nullable */
+  /**
+   * 最近同步时间（Unix 秒时间戳）。
+   * @nullable
+   */
   lastSyncAt?: number | null
 }

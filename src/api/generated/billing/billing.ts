@@ -12,6 +12,10 @@ export const getGetApiBillingGetPredictCostUrl = () => {
   return `/api/billing/get-predict-cost`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 预估当前账号各项计费功能的单次积分消耗。
+ */
 export const getApiBillingGetPredictCost = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfDictionaryOfStringInt32> => {

@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 投票多选与改票模式。
+ *
+ * 可选值：0 = Single（单人单票，不可改票）；1 = SingleReplace（单人单票，再次投票自动改票（覆盖旧票））；2 = MultiOncePerOption（允许投多个选项，每人每项限 1 票）；3 = MultiUnlimited（允许多次重复投票（不限次数））
+ */
 export enum VoteMultiMode {
   Single = 0,
   SingleReplace = 1,

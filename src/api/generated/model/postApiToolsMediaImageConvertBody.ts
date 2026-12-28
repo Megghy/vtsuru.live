@@ -7,10 +7,16 @@
  */
 
 export type PostApiToolsMediaImageConvertBody = {
+  /** 待转换图片文件，最大 30 MB。 */
   file?: Blob | File
+  /** 目标图片格式。 */
   format?: string
+  /** 输出图片最大宽度（像素）。 */
   maxWidth?: number
+  /** 输出图片最大高度（像素）。 */
   maxHeight?: number
+  /** 输出图片质量（1–100）。 */
   quality?: number
+  /** 是否启用无损编码。 */
   lossless?: boolean
 }

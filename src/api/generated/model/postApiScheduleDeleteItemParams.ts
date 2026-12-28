@@ -8,24 +8,27 @@
 
 export type PostApiScheduleDeleteItemParams = {
   /**
-   * 年份
+   * ISO 周年份。
    * @minimum 1
    * @maximum 9999
    */
   year?: number
   /**
-   * 第几周
+   * ISO 周次（1 至 53）。
    * @minimum 1
    * @maximum 53
    */
   week?: number
   /**
-   * 星期几(0-6)
+   * 星期索引（0 至 6）。
    */
   dayOfWeek?: number
   /**
-   * 行程ID
+   * 行程项 ID。
    */
   itemId?: string
+  /**
+   * 乐观锁期望版本号。
+   */
   expectedVersion: string
 }

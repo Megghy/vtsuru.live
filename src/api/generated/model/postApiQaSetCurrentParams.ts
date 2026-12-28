@@ -7,5 +7,8 @@
  */
 
 export type PostApiQaSetCurrentParams = {
+  /**
+   * 提问记录 ID，传 null 表示清空当前展示。
+   */
   id?: number
 }

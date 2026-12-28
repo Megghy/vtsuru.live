@@ -7,6 +7,12 @@
  */
 
 export type GetApiPublicStatsOverviewParams = {
+  /**
+   * 主播用户 ID 或用户名。
+   */
   id?: string
+  /**
+   * 统计天数（限制在 7 至 60 之间）。
+   */
   days?: number
 }

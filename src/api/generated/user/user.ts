@@ -28,6 +28,10 @@ export const getGetApiUserAutocompleteUrl = (params?: GetApiUserAutocompletePara
   return stringifiedParams.length > 0 ? `/api/user/autocomplete?${stringifiedParams}` : `/api/user/autocomplete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按关键字搜索用户候选项。
+ */
 export const getApiUserAutocomplete = async (
   params?: GetApiUserAutocompleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -42,6 +46,9 @@ export const getGetApiUserBasicValueUrl = (value: string) => {
   return `/api/user/basic/${value}`
 }
 
+/**
+ * @summary 获取指定用户的基础公开信息。
+ */
 export const getApiUserBasicValue = async (
   value: string,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -66,6 +73,9 @@ export const getGetApiUserInfoUrl = (params?: GetApiUserInfoParams) => {
   return stringifiedParams.length > 0 ? `/api/user/info?${stringifiedParams}` : `/api/user/info`
 }
 
+/**
+ * @summary 获取指定用户的公开详细信息。
+ */
 export const getApiUserInfo = async (
   params?: GetApiUserInfoParams,
   options?: Parameters<typeof vtsuruMutator>[1],

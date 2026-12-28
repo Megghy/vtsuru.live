@@ -7,10 +7,28 @@
  */
 
 export type GetApiPointGetUsersParams = {
+  /**
+   * 页码，从 1 开始
+   */
   page?: number
+  /**
+   * 每页条数，范围 1-200
+   */
   pageSize?: number
+  /**
+   * 按昵称、UID、OpenId 或 OUId 搜索
+   */
   keyword?: string
+  /**
+   * 是否仅查询已认证或未认证观众
+   */
   onlyAuthed?: boolean
+  /**
+   * 排序字段（point、updateat、ordercount）
+   */
   sortBy?: string
+  /**
+   * 是否降序排列
+   */
   sortDesc?: boolean
 }

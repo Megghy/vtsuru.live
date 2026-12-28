@@ -6,12 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 待补录的缺失大航海记录。
+ */
 export interface SyncItemInput {
+  /** 观众 B 站 UID。 */
   uid: number
+  /** 观众昵称。 */
   uname: string
+  /** 大航海等级文案（舰长、提督或总督）。 */
   msg: string
+  /** 上舰时间戳（Unix 毫秒）。 */
   time: number
+  /** 开通数量或月数。 */
   num: number
-  /** @nullable */
+  /**
+   * 金额（元），为空时按等级默认价格补齐。
+   * @nullable
+   */
   price?: number | null
 }

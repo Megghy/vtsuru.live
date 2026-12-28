@@ -8,7 +8,11 @@
 import type { ReponseVideoCollectVideo } from './reponseVideoCollectVideo'
 import type { ResponseVideoCollectModel } from './responseVideoCollectModel'
 
+/**
+ * 视频征集表详情及视频列表。
+ */
 export interface ResponseVideoCollectDetail {
   table: ResponseVideoCollectModel
+  /** 可见的投稿视频列表。 */
   videos: ReponseVideoCollectVideo[]
 }

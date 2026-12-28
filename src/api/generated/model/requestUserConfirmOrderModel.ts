@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众确认收货请求模型
+ */
 export interface RequestUserConfirmOrderModel {
+  /** 订单 ID */
   orderId: number
 }

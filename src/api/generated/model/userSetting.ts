@@ -17,6 +17,9 @@ import type { SettingQueue } from './settingQueue'
 import type { SettingSendEmail } from './settingSendEmail'
 import type { SettingSongRequest } from './settingSongRequest'
 
+/**
+ * 主播账号聚合功能设置。
+ */
 export interface UserSetting {
   sendEmail: SettingSendEmail
   questionBox: SettingQuestionBox
@@ -28,10 +31,18 @@ export interface UserSetting {
   index: SettingIndex
   fanProfile: SettingFanProfile
   publicStats: SettingPublicStats
+  /** 已启用的功能模块列表。 */
   enableFunctions: FunctionTypes[]
-  /** @nullable */
+  /**
+   * 歌单展示页模板标识。
+   * @nullable
+   */
   songListTemplate?: string | null
-  /** @nullable */
+  /**
+   * 直播日程展示模板标识。
+   * @nullable
+   */
   scheduleTemplate?: string | null
+  /** 是否将 B 站直播预约自动合并到日程表。 */
   syncBiliLiveReserveToSchedule: boolean
 }

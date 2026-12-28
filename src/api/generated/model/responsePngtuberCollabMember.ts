@@ -6,13 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * PNGTuber 联动房间中的单个成员实时状态。
+ */
 export interface ResponsePngtuberCollabMember {
+  /** 成员用户 ID。 */
   userId: number
+  /** 成员显示名称。 */
   name: string
+  /** 成员头像地址。 */
   avatar: string
+  /** 当前是否在说话。 */
   isSpeaking: boolean
+  /** 当前音量值。 */
   volume: number
+  /** 当前激活的表情 ID。 */
   expressionId: string
+  /** 是否已静音。 */
   muted: boolean
+  /** 是否处于暂离状态。 */
   away: boolean
 }

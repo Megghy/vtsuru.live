@@ -8,15 +8,24 @@
 import type { OrgPointUserItem } from './orgPointUserItem'
 
 /**
- * 分页响应信封：code / message / data / pn / ps / total / more
+ * 泛型分页响应信封。
  */
 export interface PaginationResponseOfListOfOrgPointUserItem {
+  /** 每页条数。 */
   ps: number
+  /** 当前页码（从 1 开始）。 */
   pn: number
+  /** 符合条件的总记录数。 */
   total: number
+  /** 是否还有下一页数据。 */
   more: boolean
+  /** 响应提示消息。 */
   message: string
+  /** 业务状态码（200 表示成功）。 */
   code: number
-  /** @nullable */
+  /**
+   * 响应业务数据。
+   * @nullable
+   */
   data: OrgPointUserItem[] | null
 }

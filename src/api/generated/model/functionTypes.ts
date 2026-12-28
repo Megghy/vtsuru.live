@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 平台功能模块枚举。
+ *
+ * 可选值：0 = SongList（歌单。）；1 = QuestionBox（棉花糖提问箱。）；2 = Schedule（直播日程表。）；3 = SongRequest（弹幕点歌。）；4 = Queue（排队。）；5 = Point（积分与商城。）；6 = VideoCollect（视频征集。）；7 = CheckInRanking（签到排行。）
+ */
 export enum FunctionTypes {
   SongList = 0,
   QuestionBox = 1,

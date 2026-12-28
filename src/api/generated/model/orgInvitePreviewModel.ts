@@ -7,23 +7,49 @@
  */
 import type { OrgMemberRoles } from './orgMemberRoles'
 
+/**
+ * 组织邀请预览信息。
+ */
 export interface OrgInvitePreviewModel {
+  /** 邀请类型：member 或 streamer。 */
   type: string
+  /** 所属组织 ID。 */
   orgId: number
+  /** 所属组织名称。 */
   orgName: string
-  /** @nullable */
+  /**
+   * 所属组织简介。
+   * @nullable
+   */
   orgDescription?: string | null
+  /** 过期时间（Unix 秒时间戳）。 */
   expiresAt: number
   role?: OrgMemberRoles
+  /** 邀请创建者用户 ID。 */
   createdByUserId: number
-  /** @nullable */
+  /**
+   * 邀请创建者显示名称。
+   * @nullable
+   */
   createdByUserName?: string | null
-  /** @nullable */
+  /**
+   * 定向成员邀请的目标用户 ID。
+   * @nullable
+   */
   targetUserId?: number | null
-  /** @nullable */
+  /**
+   * 定向主播邀请的目标主播用户 ID。
+   * @nullable
+   */
   targetStreamerUserId?: number | null
-  /** @nullable */
+  /**
+   * 主播邀请是否包含积分代管权限。
+   * @nullable
+   */
   allowPointManage?: boolean | null
-  /** @nullable */
+  /**
+   * 最大使用次数限制。
+   * @nullable
+   */
   maxUses?: number | null
 }

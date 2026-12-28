@@ -8,10 +8,28 @@
 import type { SongPlatform } from './songPlatform'
 
 export type GetApiMusicLyricParams = {
+  /**
+   * 来源音乐平台，可选。
+   */
   platform?: SongPlatform
+  /**
+   * 平台侧曲目字符串 ID，可选。
+   */
   sourceId?: string
+  /**
+   * 平台侧数值曲目 ID。
+   */
   id?: number
+  /**
+   * 曲名，可选。
+   */
   name?: string
+  /**
+   * 歌手名，可选。
+   */
   artist?: string
+  /**
+   * 期望时长（毫秒），可选。
+   */
   durationMs?: number
 }

@@ -19,6 +19,10 @@ export const getPostApiUserPagesClearDraftUrl = () => {
   return `/api/user-pages/clear-draft`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 清除当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。
+ */
 export const postApiUserPagesClearDraft = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -32,6 +36,10 @@ export const getGetApiUserPagesGetMyUrl = () => {
   return `/api/user-pages/get-my`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的草稿、已发布及可回滚版本配置与版本号。
+ */
 export const getApiUserPagesGetMy = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfMyUserPagesStateResponse> => {
@@ -55,6 +63,9 @@ export const getGetApiUserPagesGetUserUrl = (params?: GetApiUserPagesGetUserPara
   return stringifiedParams.length > 0 ? `/api/user-pages/get-user?${stringifiedParams}` : `/api/user-pages/get-user`
 }
 
+/**
+ * @summary 获取指定用户已发布的展示页配置 JSON（非本人访问会剔除内部块名称）。
+ */
 export const getApiUserPagesGetUser = async (
   params?: GetApiUserPagesGetUserParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -69,6 +80,10 @@ export const getPostApiUserPagesPublishUrl = () => {
   return `/api/user-pages/publish`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 发布当前用户的展示页配置并记录上一版本快照（需携带匹配的 If-Match 版本号）。
+ */
 export const postApiUserPagesPublish = async (
   updateUserPagesModel?: UpdateUserPagesModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -99,6 +114,10 @@ export const getPostApiUserPagesRollbackUrl = () => {
   return `/api/user-pages/rollback`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 将展示页回滚至上一已发布版本（需携带匹配的 If-Match 版本号）。
+ */
 export const postApiUserPagesRollback = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -112,6 +131,10 @@ export const getPostApiUserPagesSaveDraftUrl = () => {
   return `/api/user-pages/save-draft`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 保存当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。
+ */
 export const postApiUserPagesSaveDraft = async (
   updateUserPagesModel?: UpdateUserPagesModel,
   options?: Parameters<typeof vtsuruMutator>[1],

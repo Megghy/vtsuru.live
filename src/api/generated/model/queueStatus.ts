@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 排队记录状态。
+ *
+ * 可选值：0 = Waiting（等待中。）；1 = Progressing（进行中。）；2 = Finish（已完成。）；3 = Cancel（已取消。）
+ */
 export enum QueueStatus {
   Waiting = 0,
   Progressing = 1,

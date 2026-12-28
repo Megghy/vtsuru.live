@@ -6,22 +6,48 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 统一语音合成请求参数。
+ */
 export interface TtsSynthesizeRequest {
+  /** 语音合成提供商标识。 */
   provider: string
+  /** 待合成的文本内容。 */
   text: string
-  /** @nullable */
+  /**
+   * 音色标识。
+   * @nullable
+   */
   voice?: string | null
+  /** 语速倍率。 */
   rate: number
+  /** 音高倍率。 */
   pitch: number
-  /** @nullable */
+  /**
+   * 语言区域代码。
+   * @nullable
+   */
   language?: string | null
-  /** @nullable */
+  /**
+   * 指定合成模型名称。
+   * @nullable
+   */
   model?: string | null
-  /** @nullable */
+  /**
+   * 风格或情绪标签。
+   * @nullable
+   */
   styleTag?: string | null
-  /** @nullable */
+  /**
+   * 调用方自带的提供商 API Key。
+   * @nullable
+   */
   apiKey?: string | null
-  /** @nullable */
+  /**
+   * 语言提示列表。
+   * @nullable
+   */
   languageHints?: string[] | null
+  /** 是否启用流式模式（禁用缓存）。 */
   streaming: boolean
 }

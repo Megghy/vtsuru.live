@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站子分区项。
+ */
 export interface ResponseBiliPartitionItem {
+  /** 分区 ID。 */
   id: number
+  /** 分区名称。 */
   name: string
 }

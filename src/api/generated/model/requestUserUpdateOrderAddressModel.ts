@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众修改订单收货地址请求模型
+ */
 export interface RequestUserUpdateOrderAddressModel {
+  /** 订单 ID */
   orderId: number
+  /** 新的收货地址 ID */
   addressId: string
 }

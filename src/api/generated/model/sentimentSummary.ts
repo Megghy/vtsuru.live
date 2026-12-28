@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 弹幕情绪总体统计摘要。
+ */
 export interface SentimentSummary {
+  /** 正向弹幕数量。 */
   positive: number
+  /** 中性弹幕数量。 */
   neutral: number
+  /** 负向弹幕数量。 */
   negative: number
+  /** 正向弹幕占比（0 到 1）。 */
   positiveRatio: number
+  /** 中性弹幕占比（0 到 1）。 */
   neutralRatio: number
+  /** 负向弹幕占比（0 到 1）。 */
   negativeRatio: number
+  /** 平均情绪极性分。 */
   avgPolarity: number
 }

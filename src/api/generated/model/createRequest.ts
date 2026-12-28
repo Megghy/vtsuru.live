@@ -6,9 +6,37 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建 API 密钥请求。
+ */
 export interface CreateRequest {
+  /** 密钥名称（最多 64 字符）。 */
   name: string
+  /** 授予的权限范围列表。 */
   scopes: string[]
-  /** @nullable */
+  /**
+   * 有效天数，为空表示永不过期。
+   * @nullable
+   */
   expiresInDays?: number | null
+  /**
+   * 可选的来源 IP 或 CIDR 白名单列表，留空表示不限制。
+   * @nullable
+   */
+  allowedIps?: string[] | null
+  /**
+   * 可选的每分钟请求上限（1 至 6000，默认 60）。
+   * @nullable
+   */
+  rateLimitPerMinute?: number | null
+  /**
+   * 可选的单次积分调整绝对值上限（须大于 0），留空表示不限制。
+   * @nullable
+   */
+  maxPointAdjust?: number | null
+  /**
+   * 是否允许扣减观众积分（默认 true）。
+   * @nullable
+   */
+  allowPointDeduct?: boolean | null
 }

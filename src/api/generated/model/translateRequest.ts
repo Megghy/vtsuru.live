@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 文本翻译请求参数。
+ */
 export interface TranslateRequest {
+  /** 待翻译原文（最长 5000 字）。 */
   text: string
+  /** 目标语言名称或代码。 */
   targetLang: string
 }

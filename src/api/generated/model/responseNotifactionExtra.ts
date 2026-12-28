@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 附加键值对数据。
+ */
 export type ResponseNotifactionExtra = { [key: string]: string }

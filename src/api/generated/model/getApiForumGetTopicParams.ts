@@ -7,5 +7,8 @@
  */
 
 export type GetApiForumGetTopicParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
 }

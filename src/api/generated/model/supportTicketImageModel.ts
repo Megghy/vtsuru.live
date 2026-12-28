@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工单或消息中的图片附件信息。
+ */
 export interface SupportTicketImageModel {
+  /** 图片文件 ID。 */
   id: number
+  /** 图片访问路径。 */
   path: string
+  /** 原始文件名。 */
   name: string
+  /** 文件大小（字节）。 */
   size: number
 }

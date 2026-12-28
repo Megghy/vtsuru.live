@@ -6,6 +6,7 @@ import {
   Image as CompressIcon,
   Images as NineGridIcon,
   Languages as TranslateIcon,
+  LayoutTemplate as StudioIcon,
   Monitor as DesktopOutline,
   Palette as StickerIcon,
   PanelsTopLeft as StitchIcon,
@@ -95,6 +96,13 @@ const categories: ToolCategory[] = [
   {
     label: '设计制作',
     tools: [
+      {
+        name: 'MaterialStudio',
+        displayName: 'VUP 物料工坊',
+        description: '直连日程、歌单、航海礼遇与主播资料，配合本地立绘与自动取色导出高清海报。',
+        icon: StudioIcon,
+        mode: 'local',
+      },
       {
         name: 'CoverMaker',
         displayName: '直播封面生成器',

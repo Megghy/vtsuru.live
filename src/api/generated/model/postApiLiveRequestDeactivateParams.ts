@@ -7,5 +7,8 @@
  */
 
 export type PostApiLiveRequestDeactivateParams = {
+  /**
+   * 是否退还消耗的积分。
+   */
   refundPoint?: boolean
 }

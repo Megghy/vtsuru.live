@@ -12,6 +12,12 @@ export const getGetApiOpenLiveHeartbeatInternalUrl = () => {
   return `/api/open-live/heartbeat-internal`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持连接 B 站开放平台，请注册账号后使用
+ * @summary 刷新当前登录用户 B 站开放平台场次心跳。
+ */
 export const getApiOpenLiveHeartbeatInternal = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {
@@ -25,6 +31,9 @@ export const getPostApiOpenLiveHeartbeatUrl = () => {
   return `/api/open-live/heartbeat`
 }
 
+/**
+ * @summary 外部签名调用刷新 B 站开放平台场次心跳。
+ */
 export const postApiOpenLiveHeartbeat = async (
   requestStartOpenLiveModel?: RequestStartOpenLiveModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -55,6 +64,10 @@ export const getPostApiOpenLiveStartInternalUrl = () => {
   return `/api/open-live/start-internal`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 使用当前登录用户绑定的身份码开启 B 站开放平台场次。
+ */
 export const postApiOpenLiveStartInternal = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfAppStartData> => {
@@ -68,6 +81,10 @@ export const getGetApiOpenLiveStartUrl = () => {
   return `/api/open-live/start`
 }
 
+/**
+ * 演示模式不可调用：演示模式不支持连接 B 站开放平台，请注册账号后使用
+ * @summary 开启 B 站开放平台场次（支持外部签名调用或已登录账号内部调用）。
+ */
 export const getApiOpenLiveStart = async (
   requestStartOpenLiveModel?: RequestStartOpenLiveModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -98,6 +115,10 @@ export const getPostApiOpenLiveStartUrl = () => {
   return `/api/open-live/start`
 }
 
+/**
+ * 演示模式不可调用：演示模式不支持连接 B 站开放平台，请注册账号后使用
+ * @summary 开启 B 站开放平台场次（支持外部签名调用或已登录账号内部调用）。
+ */
 export const postApiOpenLiveStart = async (
   requestStartOpenLiveModel?: RequestStartOpenLiveModel,
   options?: Parameters<typeof vtsuruMutator>[1],

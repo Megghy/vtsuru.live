@@ -6,11 +6,21 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 按日聚合的直播统计项。
+ */
 export interface DailyStats {
+  /** 日期字符串（yyyy-MM-dd）。 */
   date: string
+  /** 当日直播场次数。 */
   sessions: number
+  /** 当日直播时长（分钟）。 */
   durationMinutes: number
+  /** 当日弹幕总数。 */
   danmakuCount: number
-  /** @nullable */
+  /**
+   * 当日收入金额，未开启收入统计时为 null。
+   * @nullable
+   */
   income?: number | null
 }

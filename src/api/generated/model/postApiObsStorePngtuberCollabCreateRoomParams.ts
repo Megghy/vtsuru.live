@@ -7,6 +7,12 @@
  */
 
 export type PostApiObsStorePngtuberCollabCreateRoomParams = {
+  /**
+   * 可选的查询参数形式房间码，请求体优先。
+   */
   code?: string
+  /**
+   * 可选的查询参数形式房间口令，请求体优先。
+   */
   passcode?: string
 }

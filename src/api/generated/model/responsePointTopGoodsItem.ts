@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 热门兑换商品统计项
+ */
 export interface ResponsePointTopGoodsItem {
+  /** 商品 ID */
   goodsId: number
+  /** 商品名称 */
   goodsName: string
+  /** 订单数量 */
   orderCount: number
+  /** 兑换总件数 */
   totalQuantity: number
+  /** 消耗总积分 */
   totalPoints: number
 }

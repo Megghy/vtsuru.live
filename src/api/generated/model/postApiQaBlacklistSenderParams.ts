@@ -7,6 +7,12 @@
  */
 
 export type PostApiQaBlacklistSenderParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 拉黑后是否同步删除该提问。
+   */
   deleteQuestion?: boolean
 }

@@ -119,6 +119,37 @@ export async function fetchObsSceneItems(obs: OBSWebSocket, sceneName: string): 
   return { sceneName, baseWidth, baseHeight, items }
 }
 
+async function applyBrowserSourceTransform(
+  obs: OBSWebSocket,
+  sceneName: string,
+  sceneItemId: number,
+  width: number,
+  height: number,
+  fitCanvas: boolean,
+): Promise<void> {
+  const { baseWidth, baseHeight } = await fetchObsVideoCanvasSize(obs)
+  await obs.call('SetSceneItemTransform', {
+    sceneName,
+    sceneItemId,
+    sceneItemTransform: fitCanvas
+      ? {
+          alignment: 5, // Top-Left
+          positionX: 0,
+          positionY: 0,
+          boundsType: 'OBS_BOUNDS_SCALE_INNER',
+          boundsAlignment: 5,
+          boundsWidth: baseWidth,
+          boundsHeight: baseHeight,
+        }
+      : {
+          alignment: 5, // Top-Left
+          positionX: Math.max(0, Math.round((baseWidth - width) / 2)),
+          positionY: Math.max(0, Math.round((baseHeight - height) / 2)),
+          boundsType: 'OBS_BOUNDS_NONE',
+        },
+  })
+}
+
 export async function upsertObsBrowserSource(
   obs: OBSWebSocket,
   params: RpcObsUpsertBrowserSourceParams,
@@ -158,6 +189,9 @@ export async function upsertObsBrowserSource(
         sceneItemId: existingInScene.sceneItemId,
         sceneItemEnabled: true,
       })
+      if (params.fitCanvas !== undefined) {
+        await applyBrowserSourceTransform(obs, sceneName, existingInScene.sceneItemId, width, height, params.fitCanvas)
+      }
       return {
         ok: true,
         created: false,
@@ -199,28 +233,15 @@ export async function upsertObsBrowserSource(
       created = true
     }
 
-    // 3. 对齐左上角 (0, 0) 并适配画布尺寸
-    const { baseWidth, baseHeight } = await fetchObsVideoCanvasSize(obs)
-    await obs.call('SetSceneItemTransform', {
-      sceneName,
-      sceneItemId,
-      sceneItemTransform: {
-        alignment: 5, // Top-Left
-        positionX: 0,
-        positionY: 0,
-        boundsType: 'OBS_BOUNDS_SCALE_INNER',
-        boundsAlignment: 5,
-        boundsWidth: baseWidth,
-        boundsHeight: baseHeight,
-      },
-    })
+    // 3. 按 fitCanvas 决定全屏适配或保持组件推荐尺寸居中放置
+    await applyBrowserSourceTransform(obs, sceneName, sceneItemId, width, height, params.fitCanvas !== false)
 
     return {
       ok: true,
       created,
       sceneItemId,
       message: created
-        ? `已在场景「${sceneName}」中创建全屏浏览器源「${sourceName}」`
+        ? `已在场景「${sceneName}」中创建浏览器源「${sourceName}」`
         : `已将浏览器源「${sourceName}」添加到场景「${sceneName}」`,
     }
   } catch (err) {

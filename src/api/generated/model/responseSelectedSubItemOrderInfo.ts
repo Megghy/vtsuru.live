@@ -7,11 +7,19 @@
  */
 import type { GoodsTypes } from './goodsTypes'
 
+/**
+ * 订单中已选子选项（款式）快照信息
+ */
 export interface ResponseSelectedSubItemOrderInfo {
+  /** 子选项 ID */
   subItemId: number
+  /** 下单时的子选项名称快照 */
   nameSnapshot: string
+  /** 下单时的子选项单价快照（积分） */
   priceSnapshot: number
+  /** 兑换数量 */
   quantity: number
   typeSnapshot: GoodsTypes
+  /** 该子选项分配的虚拟卡密列表 */
   assignedVirtualKeys: string[]
 }

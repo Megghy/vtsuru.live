@@ -9,12 +9,10 @@ import { vtsuruMutator } from '../../orval-mutator'
 import type {
   BiliUserApiResponse,
   GetApiVtsuruUserFaceIdParams,
-  ResponseResult,
   ResponseResultOfIEnumerableOfTempResponseEmoiconModel,
   ResponseResultOfLiveEmojiResponse,
   ResponseResultOfString,
   ResponseResultOfTempResponseIndexDataModel,
-  SendEmailRequest,
   TranslateRequest,
 } from '../model'
 
@@ -22,6 +20,9 @@ export const getGetApiVtsuruBiliUserInfoUIdUrl = (uId: number) => {
   return `/api/vtsuru/bili-user-info/${uId}`
 }
 
+/**
+ * @summary 查询指定 B 站 UID 的公开用户信息。
+ */
 export const getApiVtsuruBiliUserInfoUId = async (
   uId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -36,6 +37,9 @@ export const getGetApiVtsuruBlivechatEmoticonUrl = () => {
   return `/api/vtsuru/blivechat/emoticon`
 }
 
+/**
+ * @summary 获取 blivechat 格式的直播间表情映射列表。
+ */
 export const getApiVtsuruBlivechatEmoticon = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfIEnumerableOfTempResponseEmoiconModel> => {
@@ -49,6 +53,9 @@ export const getGetApiVtsuruClientLatestJsonUrl = () => {
   return `/api/vtsuru/client/latest.json`
 }
 
+/**
+ * @summary 获取桌面客户端更新清单 JSON。
+ */
 export const getApiVtsuruClientLatestJson = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
   return vtsuruMutator<void>(getGetApiVtsuruClientLatestJsonUrl(), {
     ...options,
@@ -60,6 +67,9 @@ export const getGetApiVtsuruClientLiveEmojiUrl = () => {
   return `/api/vtsuru/client/live-emoji`
 }
 
+/**
+ * @summary 获取客户端使用的内联与文本表情字典。
+ */
 export const getApiVtsuruClientLiveEmoji = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfLiveEmojiResponse> => {
@@ -73,6 +83,9 @@ export const getGetApiVtsuruEventFetcherVersionUrl = () => {
   return `/api/vtsuru/event-fetcher-version`
 }
 
+/**
+ * @summary 获取事件采集端对应的最新版本标识。
+ */
 export const getApiVtsuruEventFetcherVersion = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {
@@ -86,6 +99,9 @@ export const getGetApiVtsuruFaceIdUrl = (id: string) => {
   return `/api/vtsuru/face/${id}`
 }
 
+/**
+ * @summary 重定向至指定 B 站 UID 或 OpenId 的头像地址。
+ */
 export const getApiVtsuruFaceId = async (id: string, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
   return vtsuruMutator<void>(getGetApiVtsuruFaceIdUrl(id), {
     ...options,
@@ -97,6 +113,9 @@ export const getGetApiVtsuruGetIndexDataUrl = () => {
   return `/api/vtsuru/get-index-data`
 }
 
+/**
+ * @summary 获取首页用户总数及随机挑选的主播卡片数据。
+ */
 export const getApiVtsuruGetIndexData = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfTempResponseIndexDataModel> => {
@@ -106,40 +125,14 @@ export const getApiVtsuruGetIndexData = async (
   })
 }
 
-export const getPostApiVtsuruSendEmailUrl = () => {
-  return `/api/vtsuru/send-email`
-}
-
-export const postApiVtsuruSendEmail = async (
-  sendEmailRequest?: SendEmailRequest,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResult>(getPostApiVtsuruSendEmailUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(sendEmailRequest),
-  })
-}
-
 export const getPostApiVtsuruTranslateUrl = () => {
   return `/api/vtsuru/translate`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 调用 AI 翻译服务将文本翻译为目标语言。
+ */
 export const postApiVtsuruTranslate = async (
   translateRequest?: TranslateRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -182,6 +175,9 @@ export const getGetApiVtsuruUserFaceIdUrl = (id: string, params?: GetApiVtsuruUs
     : `/api/vtsuru/user-face/${id}`
 }
 
+/**
+ * @summary 获取站内用户头像（无绑定头像时回退生成默认 SVG 头像）。
+ */
 export const getApiVtsuruUserFaceId = async (
   id: string,
   params?: GetApiVtsuruUserFaceIdParams,
@@ -197,6 +193,9 @@ export const getGetApiVtsuruVersionUrl = () => {
   return `/api/vtsuru/version`
 }
 
+/**
+ * @summary 获取最新前端版本号。
+ */
 export const getApiVtsuruVersion = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfString> => {

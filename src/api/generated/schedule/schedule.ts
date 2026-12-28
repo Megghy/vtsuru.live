@@ -25,6 +25,10 @@ export const getPostApiScheduleAddBatchUrl = () => {
   return `/api/schedule/add-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 在连续多周的同一天批量添加重复行程。
+ */
 export const postApiScheduleAddBatch = async (
   requestAddBatchScheduleModel?: RequestAddBatchScheduleModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -65,6 +69,9 @@ export const getGetApiScheduleBiliReserveUrl = (params?: GetApiScheduleBiliReser
   return stringifiedParams.length > 0 ? `/api/schedule/bili-reserve?${stringifiedParams}` : `/api/schedule/bili-reserve`
 }
 
+/**
+ * @summary 获取指定主播的 B 站直播预约列表及同步配置。
+ */
 export const getApiScheduleBiliReserve = async (
   params?: GetApiScheduleBiliReserveParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -91,6 +98,10 @@ export const getPostApiScheduleBiliReserveAutoSyncUrl = (params?: PostApiSchedul
     : `/api/schedule/bili-reserve/auto-sync`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 开启或关闭将 B 站直播预约自动同步到周程与 ICS 订阅。
+ */
 export const postApiScheduleBiliReserveAutoSync = async (
   params?: PostApiScheduleBiliReserveAutoSyncParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -105,6 +116,10 @@ export const getPostApiScheduleBiliReserveRefreshUrl = () => {
   return `/api/schedule/bili-reserve/refresh`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 手动刷新当前登录主播的 B 站直播预约数据。
+ */
 export const postApiScheduleBiliReserveRefresh = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseBiliLiveReserveModel> => {
@@ -118,6 +133,10 @@ export const getPostApiScheduleCopyUrl = () => {
   return `/api/schedule/copy`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将源周程表复制（合并或覆盖）至目标周。
+ */
 export const postApiScheduleCopy = async (
   requestCopyScheduleModel?: RequestCopyScheduleModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -158,6 +177,10 @@ export const getPostApiScheduleDeleteItemUrl = (params: PostApiScheduleDeleteIte
   return stringifiedParams.length > 0 ? `/api/schedule/delete-item?${stringifiedParams}` : `/api/schedule/delete-item`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定周程中的单条行程项。
+ */
 export const postApiScheduleDeleteItem = async (
   params: PostApiScheduleDeleteItemParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -182,6 +205,10 @@ export const getPostApiScheduleDeleteUrl = (params: PostApiScheduleDeleteParams)
   return stringifiedParams.length > 0 ? `/api/schedule/delete?${stringifiedParams}` : `/api/schedule/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定周的整周日程表。
+ */
 export const postApiScheduleDelete = async (
   params: PostApiScheduleDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -206,6 +233,9 @@ export const getGetApiScheduleGetUrl = (params?: GetApiScheduleGetParams) => {
   return stringifiedParams.length > 0 ? `/api/schedule/get?${stringifiedParams}` : `/api/schedule/get`
 }
 
+/**
+ * @summary 获取指定主播的全部周程表列表。
+ */
 export const getApiScheduleGet = async (
   params?: GetApiScheduleGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -220,6 +250,10 @@ export const getPostApiScheduleUpdateUrl = () => {
   return `/api/schedule/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定周（或其中某一天）的日程表。
+ */
 export const postApiScheduleUpdate = async (
   requestUpdateScheduleModel?: RequestUpdateScheduleModel,
   options?: Parameters<typeof vtsuruMutator>[1],

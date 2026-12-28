@@ -6,8 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 延长投票时长请求参数。
+ */
 export interface RequestExtendVote {
   /**
+   * 延长的秒数（5 到 3600）。
    * @minimum 5
    * @maximum 3600
    */

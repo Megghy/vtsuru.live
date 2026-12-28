@@ -7,5 +7,8 @@
  */
 
 export type PostApiVoteDeleteParams = {
+  /**
+   * 投票会话 ID。
+   */
   id?: number
 }

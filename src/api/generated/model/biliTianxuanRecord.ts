@@ -7,16 +7,30 @@
  */
 import type { TianxuanWinnerItem } from './tianxuanWinnerItem'
 
+/**
+ * B 站天选时刻抽奖记录。
+ */
 export interface BiliTianxuanRecord {
+  /** 主键 ID。 */
   id: number
+  /** 所属主播用户 ID。 */
   userId: number
+  /** B 站天选抽奖 ID。 */
   lotteryId: number
+  /** 奖品名称。 */
   awardName: string
+  /** 参与抽奖的弹幕口令。 */
   danmu: string
+  /** 中奖用户列表。 */
   winners: TianxuanWinnerItem[]
+  /** 记录创建时间。 */
   createdAt: string
+  /** 记录创建时间。 */
   createTime: string
+  /** 记录最后更新时间。 */
   updateTime: string
+  /** 是否已逻辑删除。 */
   isDeleted: boolean
+  /** 排序权重。 */
   sort: number
 }

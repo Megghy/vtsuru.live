@@ -7,37 +7,80 @@
  */
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织月度考核报表中的单个主播明细行。
+ */
 export interface OrgMonthlyReportRow {
   streamer: ResponseUserBasicInfo
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
-  /** @nullable */
+  /**
+   * 所属分组名称。
+   * @nullable
+   */
   groupName?: string | null
-  /** @nullable */
+  /**
+   * 主播标签。
+   * @nullable
+   */
   tags?: string | null
+  /** 当前是否正在开播。 */
   isLiving: boolean
+  /** 期间直播场次数。 */
   liveCount: number
+  /** 期间有开播的天数。 */
   activeDays: number
+  /** 达到时长阈值的有效开播天数。 */
   effectiveDays: number
+  /** 期间开播时长（分钟）。 */
   liveMinutes: number
-  /** @nullable */
+  /**
+   * 月度目标有效天数。
+   * @nullable
+   */
   targetDays?: number | null
-  /** @nullable */
+  /**
+   * 月度目标开播分钟数。
+   * @nullable
+   */
   targetMinutes?: number | null
-  /** @nullable */
+  /**
+   * 有效天数目标是否达成；未设目标时为空。
+   * @nullable
+   */
   daysAchieved?: boolean | null
-  /** @nullable */
+  /**
+   * 开播时长目标是否达成；未设目标时为空。
+   * @nullable
+   */
   minutesAchieved?: boolean | null
+  /** 礼物与 SC 总收益。 */
   totalIncome: number
+  /** 含舰长总收益。 */
   totalIncomeWithGuard: number
+  /** 礼物总收益。 */
   totalGiftIncome: number
+  /** SC 总收益。 */
   totalSCIncome: number
+  /** 舰长总收益。 */
   totalGuardIncome: number
+  /** 去重付费人数。 */
   payingUsers: number
+  /** 弹幕总数。 */
   danmakuCount: number
+  /** 互动总数。 */
   interactionCount: number
-  /** @nullable */
+  /**
+   * 最近一次开播时间（Unix 秒时间戳）。
+   * @nullable
+   */
   lastLiveAt?: number | null
-  /** @nullable */
+  /**
+   * 距最近开播的未播天数；在播时为 0。
+   * @nullable
+   */
   idleDays?: number | null
 }

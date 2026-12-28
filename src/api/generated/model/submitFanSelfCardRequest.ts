@@ -6,23 +6,51 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众向指定主播提交自填名片请求。
+ */
 export interface SubmitFanSelfCardRequest {
+  /** 目标主播账号 ID。 */
   streamerId: number
-  /** @nullable */
+  /**
+   * 希望被称呼的昵称。
+   * @nullable
+   */
   preferredNickname?: string | null
-  /** @nullable */
+  /**
+   * 称呼读音提示。
+   * @nullable
+   */
   pronunciation?: string | null
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
+  /** 是否允许公开展示生日。 */
   showBirthdayPublicly: boolean
+  /** 是否允许公开展示名片。 */
   showCardPublicly: boolean
-  /** @nullable */
+  /**
+   * 喜好内容。
+   * @nullable
+   */
   likes?: string | null
-  /** @nullable */
+  /**
+   * 互动偏好说明。
+   * @nullable
+   */
   interactionPreference?: string | null
-  /** @nullable */
+  /**
+   * 自我介绍正文。
+   * @nullable
+   */
   bio?: string | null
+  /** 是否同步保存为全局名片模板。 */
   saveAsTemplate: boolean
 }

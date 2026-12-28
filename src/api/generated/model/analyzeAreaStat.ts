@@ -6,15 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播分区统计项。
+ */
 export interface AnalyzeAreaStat {
+  /** 父分区名称。 */
   parentArea: string
+  /** 子分区名称。 */
   area: string
+  /** 直播场次数量。 */
   sessionCount: number
+  /** 累计直播时长（分钟）。 */
   totalLiveMinutes: number
+  /** 累计收入（元）。 */
   totalIncome: number
+  /** 累计弹幕条数。 */
   totalDanmakuCount: number
+  /** 累计互动次数。 */
   totalInteractions: number
+  /** 场均收入（元）。 */
   avgIncome: number
+  /** 场均弹幕数。 */
   avgDanmaku: number
+  /** 场均直播时长（分钟）。 */
   avgMinutes: number
 }

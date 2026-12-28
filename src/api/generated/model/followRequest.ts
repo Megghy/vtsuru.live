@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 设置关注状态请求。
+ */
 export interface FollowRequest {
+  /** true 为关注，false 为取消关注。 */
   following: boolean
 }

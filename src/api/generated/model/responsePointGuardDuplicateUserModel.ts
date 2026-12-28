@@ -8,16 +8,28 @@
 import type { ResponseBiliAuthBasicModel } from './responseBiliAuthBasicModel'
 import type { ResponsePointGuardDuplicateLevelCounts } from './responsePointGuardDuplicateLevelCounts'
 
+/**
+ * 存在重复上舰记录的观众汇总模型
+ */
 export interface ResponsePointGuardDuplicateUserModel {
+  /** 观众上舰身份标识 OUId */
   guardOUId: string
   info: ResponseBiliAuthBasicModel
+  /** 重复分组数量 */
   duplicateGroups: number
+  /** 重复的事件记录数 */
   duplicateEventCount: number
+  /** 重复的直播场次记录数 */
   duplicateLiveCount: number
+  /** 重复总条数 */
   duplicateCount: number
+  /** 受影响的直播场次数 */
   affectedLiveCount: number
   levelCounts: ResponsePointGuardDuplicateLevelCounts
+  /** 预计多发放的积分总额 */
   estimatedPoints: number
+  /** 最早重复事件 Unix 时间戳（毫秒） */
   firstEventAt: number
+  /** 最晚重复事件 Unix 时间戳（毫秒） */
   lastEventAt: number
 }

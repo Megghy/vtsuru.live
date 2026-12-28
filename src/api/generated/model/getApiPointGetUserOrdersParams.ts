@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointGetUserOrdersParams = {
+  /**
+   * 观众认证账户 AuthId
+   */
   authId?: number
 }

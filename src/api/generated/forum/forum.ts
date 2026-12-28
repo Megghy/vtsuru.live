@@ -61,6 +61,10 @@ export const getPostApiForumApplyUrl = (params?: PostApiForumApplyParams) => {
   return stringifiedParams.length > 0 ? `/api/forum/apply?${stringifiedParams}` : `/api/forum/apply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 申请加入或直接加入指定讨论区。
+ */
 export const postApiForumApply = async (
   params?: PostApiForumApplyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -75,6 +79,10 @@ export const getPostApiForumCreateUrl = () => {
   return `/api/forum/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 为当前用户创建粉丝讨论区。
+ */
 export const postApiForumCreate = async (
   requestCreateForum?: RequestCreateForum,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -115,6 +123,9 @@ export const getGetApiForumGetCommentsUrl = (params?: GetApiForumGetCommentsPara
   return stringifiedParams.length > 0 ? `/api/forum/get-comments?${stringifiedParams}` : `/api/forum/get-comments`
 }
 
+/**
+ * @summary 分页获取指定话题的评论列表。
+ */
 export const getApiForumGetComments = async (
   params?: GetApiForumGetCommentsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -139,6 +150,9 @@ export const getGetApiForumGetForumUrl = (params?: GetApiForumGetForumParams) =>
   return stringifiedParams.length > 0 ? `/api/forum/get-forum?${stringifiedParams}` : `/api/forum/get-forum`
 }
 
+/**
+ * @summary 根据拥有者获取讨论区信息；管理员将额外收到成员与申请列表。
+ */
 export const getApiForumGetForum = async (
   params?: GetApiForumGetForumParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -153,6 +167,10 @@ export const getGetApiForumGetManagedForumsUrl = () => {
   return `/api/forum/get-managed-forums`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户拥有或管理的讨论区列表。
+ */
 export const getApiForumGetManagedForums = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseForumModel> => {
@@ -176,6 +194,9 @@ export const getGetApiForumGetTopicUrl = (params?: GetApiForumGetTopicParams) =>
   return stringifiedParams.length > 0 ? `/api/forum/get-topic?${stringifiedParams}` : `/api/forum/get-topic`
 }
 
+/**
+ * @summary 获取单个讨论区话题详情并累加浏览量。
+ */
 export const getApiForumGetTopic = async (
   params?: GetApiForumGetTopicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -200,6 +221,9 @@ export const getGetApiForumGetTopicsUrl = (params?: GetApiForumGetTopicsParams) 
   return stringifiedParams.length > 0 ? `/api/forum/get-topics?${stringifiedParams}` : `/api/forum/get-topics`
 }
 
+/**
+ * @summary 分页获取指定讨论区的话题列表。
+ */
 export const getApiForumGetTopics = async (
   params?: GetApiForumGetTopicsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -224,6 +248,10 @@ export const getPostApiForumLikeCommentUrl = (params?: PostApiForumLikeCommentPa
   return stringifiedParams.length > 0 ? `/api/forum/like-comment?${stringifiedParams}` : `/api/forum/like-comment`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 点赞或取消点赞评论。
+ */
 export const postApiForumLikeComment = async (
   params?: PostApiForumLikeCommentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -248,6 +276,10 @@ export const getPostApiForumLikeTopicUrl = (params?: PostApiForumLikeTopicParams
   return stringifiedParams.length > 0 ? `/api/forum/like-topic?${stringifiedParams}` : `/api/forum/like-topic`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 点赞或取消点赞话题。
+ */
 export const postApiForumLikeTopic = async (
   params?: PostApiForumLikeTopicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -274,6 +306,10 @@ export const getPostApiForumManageAddAdminUrl = (params?: PostApiForumManageAddA
     : `/api/forum/manage/add-admin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定用户设为讨论区管理员（仅拥有者可操作）。
+ */
 export const postApiForumManageAddAdmin = async (
   params?: PostApiForumManageAddAdminParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -298,6 +334,10 @@ export const getPostApiForumManageBanUrl = (params?: PostApiForumManageBanParams
   return stringifiedParams.length > 0 ? `/api/forum/manage/ban?${stringifiedParams}` : `/api/forum/manage/ban`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 在讨论区中封禁指定用户并移除其成员与管理员身份（仅拥有者可操作）。
+ */
 export const postApiForumManageBan = async (
   params?: PostApiForumManageBanParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -324,6 +364,10 @@ export const getPostApiForumManageConfirmApplyUrl = (params?: PostApiForumManage
     : `/api/forum/manage/confirm-apply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 通过用户的加入讨论区申请。
+ */
 export const postApiForumManageConfirmApply = async (
   params?: PostApiForumManageConfirmApplyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -350,6 +394,10 @@ export const getPostApiForumManageDeleteAdminUrl = (params?: PostApiForumManageD
     : `/api/forum/manage/delete-admin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 取消指定用户的讨论区管理员身份（仅拥有者可操作）。
+ */
 export const postApiForumManageDeleteAdmin = async (
   params?: PostApiForumManageDeleteAdminParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -376,6 +424,10 @@ export const getPostApiForumManageDeleteCommentUrl = (params?: PostApiForumManag
     : `/api/forum/manage/delete-comment`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除评论（管理员执行永久删除，作者执行软删除）。
+ */
 export const postApiForumManageDeleteComment = async (
   params?: PostApiForumManageDeleteCommentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -402,6 +454,10 @@ export const getPostApiForumManageDeleteMemberUrl = (params?: PostApiForumManage
     : `/api/forum/manage/delete-member`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将指定用户移出讨论区成员列表（仅拥有者可操作）。
+ */
 export const postApiForumManageDeleteMember = async (
   params?: PostApiForumManageDeleteMemberParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -428,6 +484,10 @@ export const getPostApiForumManageDeleteReplyUrl = (params?: PostApiForumManageD
     : `/api/forum/manage/delete-reply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除楼中楼回复（管理员或作者可操作）。
+ */
 export const postApiForumManageDeleteReply = async (
   params?: PostApiForumManageDeleteReplyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -454,6 +514,10 @@ export const getPostApiForumManageDeleteTopicUrl = (params?: PostApiForumManageD
     : `/api/forum/manage/delete-topic`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除话题（管理员执行永久删除，作者执行软删除）。
+ */
 export const postApiForumManageDeleteTopic = async (
   params?: PostApiForumManageDeleteTopicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -480,6 +544,10 @@ export const getPostApiForumManageRejectApplyUrl = (params?: PostApiForumManageR
     : `/api/forum/manage/reject-apply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 拒绝用户的加入讨论区申请。
+ */
 export const postApiForumManageRejectApply = async (
   params?: PostApiForumManageRejectApplyParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -506,6 +574,10 @@ export const getPostApiForumManageRestoreCommentUrl = (params?: PostApiForumMana
     : `/api/forum/manage/restore-comment`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 恢复已软删除的评论（仅管理员可操作）。
+ */
 export const postApiForumManageRestoreComment = async (
   params?: PostApiForumManageRestoreCommentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -532,6 +604,10 @@ export const getPostApiForumManageRestoreTopicUrl = (params?: PostApiForumManage
     : `/api/forum/manage/restore-topic`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 恢复已软删除的话题（仅管理员可操作）。
+ */
 export const postApiForumManageRestoreTopic = async (
   params?: PostApiForumManageRestoreTopicParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -558,6 +634,10 @@ export const getPostApiForumManageSetTopicTopUrl = (params?: PostApiForumManageS
     : `/api/forum/manage/set-topic-top`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 设置或取消话题置顶。
+ */
 export const postApiForumManageSetTopicTop = async (
   params?: PostApiForumManageSetTopicTopParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -582,6 +662,10 @@ export const getPostApiForumManageUnbanUrl = (params?: PostApiForumManageUnbanPa
   return stringifiedParams.length > 0 ? `/api/forum/manage/unban?${stringifiedParams}` : `/api/forum/manage/unban`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解除指定用户的讨论区封禁（仅拥有者可操作）。
+ */
 export const postApiForumManageUnban = async (
   params?: PostApiForumManageUnbanParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -608,6 +692,10 @@ export const getPostApiForumManageUpdateSettingUrl = (params?: PostApiForumManag
     : `/api/forum/manage/update-setting`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新讨论区配置。
+ */
 export const postApiForumManageUpdateSetting = async (
   forumSetting?: ForumSetting,
   params?: PostApiForumManageUpdateSettingParams,
@@ -649,6 +737,10 @@ export const getGetApiForumMyActivityUrl = (params?: GetApiForumMyActivityParams
   return stringifiedParams.length > 0 ? `/api/forum/my-activity?${stringifiedParams}` : `/api/forum/my-activity`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页获取当前用户发布的讨论区话题或评论回复记录。
+ */
 export const getApiForumMyActivity = async (
   params?: GetApiForumMyActivityParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -663,6 +755,12 @@ export const getPostApiForumPostCommentUrl = () => {
   return `/api/forum/post-comment`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 在指定话题下发布评论。
+ */
 export const postApiForumPostComment = async (
   requestPostComment?: RequestPostComment,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -693,6 +791,12 @@ export const getPostApiForumPostReplyUrl = () => {
   return `/api/forum/post-reply`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 在指定评论下发布楼中楼回复。
+ */
 export const postApiForumPostReply = async (
   requestPostReply?: RequestPostReply,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -723,6 +827,12 @@ export const getPostApiForumPostTopicUrl = () => {
   return `/api/forum/post-topic`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 人机验证：需通过 Header 或 Query 参数 `Turnstile` 提交验证凭据。
+ * @summary 在指定讨论区发布新话题。
+ */
 export const postApiForumPostTopic = async (
   requestPostTopic?: RequestPostTopic,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -763,6 +873,10 @@ export const getPostApiForumUpdateUrl = (params?: PostApiForumUpdateParams) => {
   return stringifiedParams.length > 0 ? `/api/forum/update?${stringifiedParams}` : `/api/forum/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新讨论区名称与简介。
+ */
 export const postApiForumUpdate = async (
   requestCreateForum?: RequestCreateForum,
   params?: PostApiForumUpdateParams,

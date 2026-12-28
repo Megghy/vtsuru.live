@@ -10,8 +10,12 @@
  * 会话列表项
  */
 export interface AssistantConversationDto {
+  /** 会话 ID。 */
   id: number
+  /** 会话标题。 */
   title: string
+  /** 创建时间戳（Unix 毫秒）。 */
   createTime: number
+  /** 最近更新时间戳（Unix 毫秒）。 */
   updateTime: number
 }

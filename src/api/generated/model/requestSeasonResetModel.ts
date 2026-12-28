@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分赛季重置请求模型
+ */
 export interface RequestSeasonResetModel {
+  /** 积分结转比例，范围 0-1 */
   carryOverRate: number
-  /** @nullable */
+  /**
+   * 新赛季名称
+   * @nullable
+   */
   seasonName?: string | null
+  /** 是否同步更新赛季配置 */
   updateSeasonSetting: boolean
 }

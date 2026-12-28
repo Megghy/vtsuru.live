@@ -9,8 +9,13 @@ import type { OrgGuardMemberItem } from './orgGuardMemberItem'
 import type { OrgGuardsSummary } from './orgGuardsSummary'
 import type { OrgStreamerGuardSummary } from './orgStreamerGuardSummary'
 
+/**
+ * 组织大航海总览响应数据。
+ */
 export interface ResponseOrgGuardsOverviewModel {
   summary: OrgGuardsSummary
+  /** 按主播聚合的摘要列表。 */
   byStreamer: OrgStreamerGuardSummary[]
+  /** 在位大航海成员明细列表（最多 500 条）。 */
   members: OrgGuardMemberItem[]
 }

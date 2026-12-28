@@ -21,6 +21,10 @@ export const getPostApiHistoryClientSyncUrl = () => {
   return `/api/history/client-sync`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 接收客户端上报的创作中心与账号快照同步数据。
+ */
 export const postApiHistoryClientSync = async (
   clientHistorySyncRequest?: ClientHistorySyncRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -51,6 +55,10 @@ export const getGetApiHistoryFansUrl = () => {
   return `/api/history/fans`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前账号的粉丝数历史记录。
+ */
 export const getApiHistoryFans = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseHistoryModel> => {
@@ -64,6 +72,10 @@ export const getGetApiHistoryGetAllUrl = () => {
   return `/api/history/get-all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前已认证账号的全部历史数据、每日快照、直播场次及预约趋势。
+ */
 export const getApiHistoryGetAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseAllHistoryModel> => {
@@ -88,6 +100,7 @@ export const getGetApiHistoryGuardsListUrl = (params?: GetApiHistoryGuardsListPa
 }
 
 /**
+ * 认证要求：需要账号登录。
  * @summary 获取舰长列表
  */
 export const getApiHistoryGuardsList = async (
@@ -104,6 +117,10 @@ export const getGetApiHistoryGuardsUrl = () => {
   return `/api/history/guards`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前账号的大航海人数历史记录。
+ */
 export const getApiHistoryGuards = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseHistoryModel> => {
@@ -118,6 +135,7 @@ export const getGetApiHistoryGuardsStatsUrl = () => {
 }
 
 /**
+ * 认证要求：需要账号登录。
  * @summary 获取舰长统计信息
  */
 export const getApiHistoryGuardsStats = async (
@@ -133,6 +151,10 @@ export const getGetApiHistoryUpstatUrl = () => {
   return `/api/history/upstat`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前账号的播放与阅读统计历史记录。
+ */
 export const getApiHistoryUpstat = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseUpstatModel> => {

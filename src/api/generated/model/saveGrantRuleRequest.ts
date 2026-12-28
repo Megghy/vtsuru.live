@@ -10,31 +10,48 @@ import type { GuardLevel } from './guardLevel'
 import type { GuardLevelMatchMode } from './guardLevelMatchMode'
 import type { GuardQuantityMode } from './guardQuantityMode'
 
+/**
+ * 新增或编辑自动发放规则请求模型
+ */
 export interface SaveGrantRuleRequest {
-  /** @nullable */
+  /**
+   * 规则 ID，新增时为空
+   * @nullable
+   */
   id?: number | null
   /**
+   * 规则名称，为空时自动生成
    * @minLength 0
    * @maxLength 120
    * @nullable
    */
   name?: string | null
+  /** 是否启用 */
   enabled: boolean
   guardLevel: GuardLevel
   guardMatchMode: GuardLevelMatchMode
+  /** 关联发放的积分商品 ID */
   goodsId: number
-  /** @nullable */
+  /**
+   * 关联发放的商品款式 ID（多款式商品必填）
+   * @nullable
+   */
   subItemId?: number | null
   quantityMode: GuardQuantityMode
   /**
+   * 单次发放份数（1-99）
    * @minimum 1
    * @maximum 99
    */
   quantity: number
   limitMode: GrantLimitMode
-  /** @nullable */
+  /**
+   * 领取有效天数，为空或小于等于 0 表示长期有效，最大 3650 天
+   * @nullable
+   */
   expireDays?: number | null
   /**
+   * 发放备注
    * @minLength 0
    * @maxLength 300
    * @nullable

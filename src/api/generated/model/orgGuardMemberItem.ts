@@ -6,11 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条在位大航海成员记录。
+ */
 export interface OrgGuardMemberItem {
+  /** 所属主播用户 ID。 */
   streamerId: number
+  /** 所属主播显示名称。 */
   streamerName: string
+  /** 大航海成员昵称。 */
   username: string
+  /** 等级（1 总督，2 提督，3 舰长）。 */
   guardLevel: number
+  /** 陪伴天数。 */
   accompanyDays: number
+  /** 最近更新时间（Unix 秒时间戳）。 */
   lastUpdateTime: number
 }

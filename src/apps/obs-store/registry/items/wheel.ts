@@ -4,13 +4,14 @@ import type { ObsComponentDefinition } from '../types'
 
 export const wheelComponent: ObsComponentDefinition = {
   id: 'wheel',
-  name: '直播大转盘',
-  shortDescription: '物理阻尼大转盘，支持权重配置、预设切换与跨端同步开奖动效',
+  liveEvents: ['gift', 'sc', 'guard'],
+  name: '分档抽奖与跑马灯转盘',
+  shortDescription: '支持圆形大转盘与逐灯跑马灯双形态、T1–T10 金额分档入队、限量库存与积分奖励一键直发',
   description:
-    '用于直播惩罚、歌回盲抽与福利抽奖的大转盘组件。控制端先抽取结果再广播目标角度，将开奖结果与减速动画实时同步至 OBS 源链接。',
+    '用于直播互动惩罚、歌回盲抽与分层福利抽奖的 OBS 组件。支持圆形转盘与九宫格跑马灯逐灯两种视觉形态，最多 10 个触发档位（单次或累计满额自动入队）、限量库存自动扣减与余量加权概率，并支持将中奖记录一键直发至 VTsuru 积分商城待领奖励或导出核销表。',
   category: 'interactive',
   status: 'ready',
-  tags: ['大转盘', '互动惩罚', '盲抽', '概率权重', '实时同步'],
+  tags: ['大转盘', '跑马灯抽奖', '分档抽奖', '积分核销', '库存概率', '实时同步'],
   icon: Sparkle24Regular,
   obsPath: '/obs-store/wheel',
   requiresAccount: true,
@@ -19,14 +20,14 @@ export const wheelComponent: ObsComponentDefinition = {
   supportedResolutions: [
     { width: 480, height: 540, label: '标准尺寸 (480×540 px)' },
     { width: 600, height: 660, label: '高清大图 (600×660 px)' },
-    { width: 360, height: 420, label: '紧凑悬浮 (360×420 px)' },
+    { width: 420, height: 420, label: '跑马灯方阵 (420×420 px)' },
   ],
   features: [
-    '高清绘制转盘，支持按权重比例或等分绘制扇区',
-    '内置平滑减速缓动、过界指针震颤与合成拨片音效',
-    '控制台先抽取结果再广播目标角度，确保控制台与 OBS 画面停在同一选项',
-    '内置整活惩罚转盘、歌回随机盲抽、福利抽奖转盘 3 种预设，支持自由增删选项与配色',
+    '支持圆形物理阻尼转盘与九宫格跑马灯逐灯两种开奖形态，跨端同步落点与音效',
+    '支持最多 10 个档位规则，按礼物/SC/上舰单次或累计满额及粉丝牌等级自动入队',
+    '支持奖品限量库存自动扣减、按余量分配概率及惊喜大奖/优先核销分级标签',
+    '内置中奖核销待办、CSV 导出与一键直发至 VTsuru 积分商城待领奖励',
   ],
-  version: '1.0.0',
+  version: '2.0.0',
   manageComponent: async () => import('@/apps/obs-store/components/wheel/WheelViewer.vue'),
 }

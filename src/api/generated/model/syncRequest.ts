@@ -7,8 +7,14 @@
  */
 import type { SyncItemInput } from './syncItemInput'
 
+/**
+ * 大航海缺失记录补录请求。
+ */
 export interface SyncRequest {
+  /** 待补录条目列表。 */
   items: SyncItemInput[]
+  /** 是否同步补发对应积分。 */
   grantPoints: boolean
+  /** 是否同步补发舰长权益。 */
   grantRewards: boolean
 }

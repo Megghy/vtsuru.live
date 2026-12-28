@@ -8,7 +8,7 @@
 
 export type GetApiSongListGetNeteaseListParams = {
   /**
-   * 歌单Id
+   * 网易云歌单 ID。
    * @minimum 1
    * @maximum 9223372036854776000
    */

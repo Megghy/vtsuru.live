@@ -7,5 +7,8 @@
  */
 
 export type PostApiQueueNextBatchParams = {
+  /**
+   * 本次最多拉取人数，缺省时填满当前空位。
+   */
   count?: number
 }

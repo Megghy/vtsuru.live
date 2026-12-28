@@ -6,11 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 非直播时段（线下）事件记录。
+ */
 export interface AnalyzeOfflineEvent {
+  /** 事件 ID。 */
   id: number
+  /** 触发用户昵称。 */
   name: string
+  /** 事件文本内容。 */
   message: string
+  /** 事件金额（元）。 */
   price: number
+  /** 事件类型编码。 */
   type: number
+  /** 事件发生时间戳。 */
   time: number
 }

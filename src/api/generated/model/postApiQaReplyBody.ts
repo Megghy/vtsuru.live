@@ -7,14 +7,20 @@
  */
 
 export type PostApiQaReplyBody = {
+  /** 提问记录 ID。 */
   id?: number
   /**
+   * 回复文本内容（最多 10000 字）。
    * @minLength 0
    * @maxLength 10000
    */
   message?: string
+  /** 可选的回复图片文件列表（最多 9 张）。 */
   files?: (Blob | File)[]
+  /** 可选的回复语音音频文件。 */
   voice?: Blob | File
+  /** 回复语音时长（秒）。 */
   voiceDurationSeconds?: number
+  /** 是否移除已有回复语音。 */
   removeVoice?: boolean
 }

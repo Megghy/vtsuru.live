@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条签到历史记录。
+ */
 export interface ResponseCheckInHistoryModel {
+  /** 签到日期的 Unix 时间戳（秒）。 */
   checkInTime: number
 }

@@ -7,7 +7,11 @@
  */
 import type { UpstatTuple } from './upstatTuple'
 
+/**
+ * 单条 UP 主播放与阅读统计历史记录。
+ */
 export interface ResponseUpstatModel {
+  /** 记录时间（Unix 毫秒时间戳）。 */
   time: number
   stats: UpstatTuple
 }

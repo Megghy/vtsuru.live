@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 点播统计排行条目。
+ */
 export interface RequestRankItem {
+  /** 名称（曲名或观众昵称）。 */
   name: string
+  /** 出现次数。 */
   count: number
 }

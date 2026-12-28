@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问点赞切换结果。
+ */
 export interface ResponseQALikeResult {
+  /** 切换后当前用户是否处于已点赞状态。 */
   liked: boolean
+  /** 最新点赞总数。 */
   likeCount: number
 }

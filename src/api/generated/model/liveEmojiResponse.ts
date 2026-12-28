@@ -8,7 +8,12 @@
 import type { LiveEmojiResponseInline } from './liveEmojiResponseInline'
 import type { LiveEmojiResponsePlain } from './liveEmojiResponsePlain'
 
+/**
+ * 直播表情字典响应。
+ */
 export interface LiveEmojiResponse {
+  /** 内联表情映射。 */
   inline: LiveEmojiResponseInline
+  /** 方括号文本表情映射。 */
   plain: LiveEmojiResponsePlain
 }

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 
 import { VideoFrom, VideoStatus } from '@/api/generated/model'
 import VideoCollectResultCard from '@/apps/web/pages/video-collect/VideoCollectResultCard.vue'
@@ -136,5 +137,85 @@ describe('VideoCollectResultCard.vue', () => {
 
     expect(wrapper.text()).toContain('原视频简介内容')
     expect(wrapper.classes()).toContain('is-featured')
+  })
+
+  it('焦点单卡滚动态与落定态正确切换 is-rolling 样式类且落定态无截断入口', async () => {
+    const longText = '这是一段很长的推荐留言，'.repeat(15)
+    const wrapper = mount(VideoCollectResultCard, {
+      props: {
+        item: {
+          ...mockItem,
+          info: {
+            ...mockItem.info,
+            senders: [{ ...mockItem.info.senders[0], description: longText }],
+          },
+        },
+        index: 0,
+        featured: true,
+        rolling: true,
+      },
+    })
+
+    expect(wrapper.classes()).toContain('is-featured')
+    expect(wrapper.classes()).toContain('is-rolling')
+
+    await wrapper.setProps({ rolling: false })
+    await nextTick()
+    expect(wrapper.classes()).not.toContain('is-rolling')
+    expect(wrapper.find('.sender-popover-trigger').exists()).toBe(false)
+    expect(wrapper.text()).toContain(longText)
+  })
+
+  it('网格态推荐留言发生截断时显示「查看全文」、点击留言打开浮层不误触跳转，且切换视频后关闭浮层', async () => {
+    const longText = '非常长的推荐理由内容，用于验证在多列网格下超出行数时展示全文入口。'.repeat(6)
+    const wrapper = mount(VideoCollectResultCard, {
+      attachTo: document.body,
+      props: {
+        item: {
+          ...mockItem,
+          info: {
+            ...mockItem.info,
+            senders: [{ ...mockItem.info.senders[0], description: longText }],
+          },
+        },
+        index: 0,
+        featured: false,
+      },
+    })
+
+    try {
+      const quoteEl = wrapper.find('.recommend-quote').element as HTMLElement
+      Object.defineProperty(quoteEl, 'scrollHeight', { value: 120, configurable: true })
+      Object.defineProperty(quoteEl, 'clientHeight', { value: 52, configurable: true })
+
+      await wrapper.setProps({ revealed: false })
+      await wrapper.setProps({ revealed: true })
+      await nextTick()
+
+      const trigger = wrapper.find('.sender-popover-trigger')
+      expect(trigger.exists()).toBe(true)
+      expect(trigger.text()).toBe('查看全文')
+
+      await wrapper.find('.recommend-quote').trigger('click')
+      await nextTick()
+      expect(wrapper.emitted('select')).toBeFalsy()
+      expect(document.body.textContent).toContain('推荐留言')
+      expect(document.body.textContent).toContain(longText)
+
+      await wrapper.setProps({
+        item: {
+          ...mockItem,
+          info: {
+            ...mockItem.info,
+            bvid: 'BV1yy411c7mE',
+            senders: [{ ...mockItem.info.senders[0], description: '短留言' }],
+          },
+        },
+      })
+      await nextTick()
+      expect(document.body.querySelector('[data-state="open"]')).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

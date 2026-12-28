@@ -6,30 +6,69 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织公开页中的主播卡片信息。
+ */
 export interface ResponseOrgPublicStreamerItem {
+  /** 主播用户 ID。 */
   id: number
+  /** 主播显示名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
-  /** @nullable */
+  /**
+   * 主播 B 站 UID。
+   * @nullable
+   */
   biliUid?: number | null
-  /** @nullable */
+  /**
+   * 主播 B 站直播间号。
+   * @nullable
+   */
   biliRoomId?: number | null
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
-  /** @nullable */
+  /**
+   * 所属分组名称。
+   * @nullable
+   */
   groupName?: string | null
-  /** @nullable */
+  /**
+   * 所属分组标签颜色。
+   * @nullable
+   */
   groupColor?: string | null
-  /** @nullable */
+  /**
+   * 主播标签。
+   * @nullable
+   */
   tags?: string | null
+  /** 当前是否正在开播（受 ShowPublicLiveStatus 控制）。 */
   isLiving: boolean
-  /** @nullable */
+  /**
+   * 当前直播标题。
+   * @nullable
+   */
   liveTitle?: string | null
-  /** @nullable */
+  /**
+   * 当前直播封面 URL。
+   * @nullable
+   */
   liveCoverUrl?: string | null
-  /** @nullable */
+  /**
+   * 当前直播分区名。
+   * @nullable
+   */
   liveArea?: string | null
-  /** @nullable */
+  /**
+   * 当前直播开始时间（Unix 秒时间戳）。
+   * @nullable
+   */
   liveStartAt?: number | null
 }

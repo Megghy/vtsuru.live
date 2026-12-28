@@ -88,18 +88,42 @@ const emoticonsTrie = computed(() => {
   return res
 })
 
-// 屏蔽关键词词典树计算
+// 屏蔽关键词列表与词典树计算
+const blockKeywordList = computed(() =>
+  (effectiveConfig.value.blockKeywords || '')
+    .split('\n')
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .toSorted((a, b) => b.length - a.length),
+)
+
 const blockKeywordsTrie = computed(() => {
-  const blockKeywords = (effectiveConfig.value.blockKeywords || '').split('\n')
   const res = new trie.Trie<boolean>()
-  for (const keyword of blockKeywords) {
-    const trimmed = keyword.trim()
-    if (trimmed !== '') {
-      res.set(trimmed, true)
-    }
+  for (const keyword of blockKeywordList.value) {
+    res.set(keyword, true)
   }
   return res
 })
+
+function sanitizeBlockedContent(content: string): string | null {
+  if (!blockKeywordList.value.length) return content
+  if (effectiveConfig.value.maskBlockedKeywords) {
+    let masked = content
+    for (const kw of blockKeywordList.value) {
+      if (!kw) continue
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      masked = masked.replace(new RegExp(escaped, 'gi'), '*'.repeat(Math.min(6, Math.max(1, kw.length))))
+    }
+    return masked
+  }
+  for (let i = 0; i < content.length; i++) {
+    const remainContent = content.substring(i)
+    if (blockKeywordsTrie.value.lazyMatch(remainContent) !== null) {
+      return null
+    }
+  }
+  return content
+}
 
 // 屏蔽用户名单计算
 const blockUsersSet = computed(() => {
@@ -133,9 +157,13 @@ async function onAddText(event: EventModel, _command: unknown) {
     return
   }
 
-  const richContent = await getRichContent(event, emoticonsTrie.value)
+  const sanitizedMsg = sanitizeBlockedContent(event.msg)
+  if (sanitizedMsg === null) return
+  const effectiveEvent = sanitizedMsg === event.msg ? event : { ...event, msg: sanitizedMsg }
+
+  const richContent = await getRichContent(effectiveEvent, emoticonsTrie.value)
   // 合并要放在异步调用后面，因为异步调用后可能有新的消息，会漏合并
-  if (mergeSimilarText(event.msg)) {
+  if (mergeSimilarText(effectiveEvent.msg)) {
     return
   }
 
@@ -146,7 +174,7 @@ async function onAddText(event: EventModel, _command: unknown) {
     time: new Date(),
     authorName: event.uname,
     authorType: getAuthorType(event.open_id, event.guard_level),
-    content: event.msg,
+    content: effectiveEvent.msg,
     richContent,
     contentParts: richContent,
     privilegeType: event.guard_level,
@@ -225,6 +253,9 @@ function onAddSuperChat(event: EventModel, _command: unknown) {
     return
   }
 
+  const sanitized = sanitizeBlockedContent(event.msg.trim())
+  if (sanitized === null) return
+
   const message = {
     id: event.id === undefined ? nextMessageId(String(event.type), event.uid) : String(event.id),
     type: constants.MESSAGE_TYPE_SUPER_CHAT,
@@ -233,7 +264,7 @@ function onAddSuperChat(event: EventModel, _command: unknown) {
     authorNamePronunciation: getPronunciation(event.uname),
     price: event.price,
     time: new Date(),
-    content: event.msg.trim(),
+    content: sanitized,
     translation: '',
   }
   messageRender.value?.addMessage(message)
@@ -281,7 +312,7 @@ function getPronunciation(text: string): string {
  * 过滤SC消息
  */
 function filterSuperChatMessage(data: EventModel): boolean {
-  return filterByContent(data.msg) && filterByAuthor(data)
+  return filterByAuthor(data)
 }
 
 /**
@@ -289,19 +320,6 @@ function filterSuperChatMessage(data: EventModel): boolean {
  */
 function filterNewMemberMessage(data: EventModel): boolean {
   return filterByAuthor(data)
-}
-
-/**
- * 根据内容过滤消息
- */
-function filterByContent(content: string): boolean {
-  for (let i = 0; i < content.length; i++) {
-    const remainContent = content.substring(i)
-    if (blockKeywordsTrie.value.lazyMatch(remainContent) !== null) {
-      return false
-    }
-  }
-  return true
 }
 
 /** 本地屏蔽名单按用户名/UID；B 站黑名单按 OUId（缺 ouid 时由 uid/open_id 派生） */
@@ -324,7 +342,7 @@ function filterTextMessage(data: EventModel): boolean {
   else if (effectiveConfig.value.blockMedalLevel > 0 && data.fans_medal_level < effectiveConfig.value.blockMedalLevel) {
     return false
   }
-  return filterByContent(data.msg) && filterByAuthor(data)
+  return filterByAuthor(data)
 }
 
 /**

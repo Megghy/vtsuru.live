@@ -7,5 +7,8 @@
  */
 
 export type PostApiQueueFinishAndNextBatchParams = {
+  /**
+   * 下一批最多拉取人数，缺省时按车队人数上限拉取。
+   */
   count?: number
 }

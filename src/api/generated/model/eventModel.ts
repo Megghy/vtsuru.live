@@ -8,36 +8,64 @@
 import type { EventDataTypes } from './eventDataTypes'
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 直播间弹幕与互动事件数据模型。
+ */
 export interface EventModel {
+  /** 事件记录 ID。 */
   id: number
   type: EventDataTypes
   /**
+   * 发送者昵称。
    * @minLength 0
    * @maxLength 20
    */
   uname: string
-  /** @nullable */
+  /**
+   * 发送者 B 站 UID（旧版事件可能为空）。
+   * @nullable
+   */
   uid?: number | null
+  /** 发送者头像 URL。 */
   uface: string
-  /** @nullable */
+  /**
+   * 发送者 B 站开放平台 OpenId。
+   * @nullable
+   */
   open_id?: string | null
   /**
+   * 事件文本内容、礼物名或大航海等级名。
    * @minLength 0
    * @maxLength 50
    */
   msg: string
+  /** 事件发生时间的 Unix 时间戳（秒）。 */
   time: number
+  /** 礼物数量或开通月数。 */
   num: number
+  /** 事件总金额（元）。 */
   price: number
-  /** @nullable */
+  /**
+   * 盲盒名称（若为盲盒礼物）。
+   * @nullable
+   */
   mystery_box_name?: string | null
-  /** @nullable */
+  /**
+   * 盲盒单价（元，若为盲盒礼物）。
+   * @nullable
+   */
   mystery_box_price?: number | null
   guard_level: GuardLevel
+  /** 发送者粉丝牌等级。 */
   fans_medal_level: number
+  /** 发送者粉丝牌名称。 */
   fans_medal_name: string
+  /** 发送者当前是否佩戴主播粉丝牌。 */
   fans_medal_wearing_status: boolean
-  /** @nullable */
+  /**
+   * 弹幕表情图片 URL（若有）。
+   * @nullable
+   */
   emoji?: string | null
   /** 通过GuidHelper判断是UserId还是OpenId */
   readonly ouId?: string

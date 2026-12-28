@@ -7,6 +7,12 @@
  */
 
 export type PostApiQaPinParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 是否置顶。
+   */
   pin?: boolean
 }

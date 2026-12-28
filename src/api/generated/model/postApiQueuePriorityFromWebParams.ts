@@ -7,6 +7,12 @@
  */
 
 export type PostApiQueuePriorityFromWebParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   target?: number
+  /**
+   * 待插队的排队记录 ID。
+   */
   id?: number
 }

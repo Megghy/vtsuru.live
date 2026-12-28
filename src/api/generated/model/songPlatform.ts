@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 歌曲来源平台。
+ *
+ * 可选值：0 = Custom（自定义来源。）；1 = Netease（网易云音乐。）；2 = FiveSing（5SING。）；3 = Kugou（酷狗音乐。）；4 = Bilibili（哔哩哔哩。）；5 = Kuwo（酷我音乐。）；6 = Migu（咪咕音乐。）；7 = Local（本地文件。）
+ */
 export enum SongPlatform {
   Custom = 0,
   Netease = 1,

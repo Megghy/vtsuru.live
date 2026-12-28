@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 展示页公开统计隐私开关设置。
+ */
 export interface SettingPublicStats {
+  /** 是否公开直播概览统计。 */
   enableLiveSummary: boolean
+  /** 是否公开收益统计。 */
   enableIncomeStats: boolean
+  /** 是否公开大航海名单。 */
   enableGuardList: boolean
+  /** 是否公开弹幕互动排行榜。 */
   enableDanmakuRanking: boolean
+  /** 是否公开粉丝勋章排行榜。 */
   enableMedalRanking: boolean
+  /** 是否公开点歌排行榜。 */
   enableSongRequestRanking: boolean
+  /** 是否公开礼物图鉴。 */
   enableGiftCatalog: boolean
 }

@@ -10,9 +10,14 @@
  * 本轮助手回复的 token 用量。
  */
 export interface AssistantTokenUsageDto {
+  /** 输入 token 数。 */
   inputTokens: number
+  /** 输出 token 数。 */
   outputTokens: number
+  /** 总 token 数。 */
   totalTokens: number
+  /** 命中缓存的输入 token 数。 */
   cachedInputTokens: number
+  /** 推理思考消耗的 token 数。 */
   reasoningTokens: number
 }

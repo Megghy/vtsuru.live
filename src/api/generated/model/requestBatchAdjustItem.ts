@@ -6,16 +6,35 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条批量调整积分项
+ */
 export interface RequestBatchAdjustItem {
-  /** @nullable */
+  /**
+   * 已认证观众 AuthId
+   * @nullable
+   */
   authId?: number | null
-  /** @nullable */
+  /**
+   * 观众 OpenId
+   * @nullable
+   */
   oId?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 观众昵称，未传时自动补全
+   * @nullable
+   */
   name?: string | null
+  /** 积分增减值，不可为 0 */
   delta: number
-  /** @nullable */
+  /**
+   * 调整原因，为空时使用默认原因
+   * @nullable
+   */
   reason?: string | null
 }

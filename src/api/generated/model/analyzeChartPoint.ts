@@ -6,21 +6,40 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播数据分析图表时间点数据。
+ */
 export interface AnalyzeChartPoint {
+  /** 场内收入（元，含礼物与 SC）。 */
   income: number
+  /** 礼物收入（元）。 */
   giftIncome: number
+  /** 醒目留言（SC）收入（元）。 */
   scIncome: number
+  /** 场内大航海收入（元）。 */
   guardIncome: number
+  /** 线下收入（元）。 */
   offlineIncome: number
+  /** 线下大航海收入（元）。 */
   offlineGuardIncome: number
+  /** 线下醒目留言（SC）收入（元）。 */
   offlineScIncome: number
+  /** 线上与线下合计总收入（元）。 */
   grandTotalIncome: number
+  /** 包含大航海在内的直播收入（元）。 */
   totalIncomeWithGuard: number
+  /** 互动次数。 */
   interactionCount: number
+  /** 弹幕条数。 */
   danmakuCount: number
+  /** 付费去重用户数。 */
   payingUsers: number
+  /** 互动去重用户数。 */
   interactionUsers: number
+  /** 开播时长（分钟）。 */
   liveMinutes: number
+  /** 点赞次数。 */
   likeCount: number
+  /** 直播场次数量。 */
   sessionCount: number
 }

@@ -1,6 +1,7 @@
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 
 export type MysteryBoxViewMode = 'full' | 'compact'
+export type MysteryBoxPeriod = 'session' | 'day' | 'week' | 'month' | 'year'
 
 export interface MysteryBoxGiftStat {
   name: string
@@ -31,9 +32,22 @@ export interface MysteryBoxLastPull {
   timestamp: number
 }
 
+export interface MysteryBoxQueryResult {
+  id: string
+  uname: string
+  uface?: string
+  opens: number
+  totalCost: number
+  totalValue: number
+  netProfit: number
+  rank: number
+  totalUsers: number
+}
+
 export interface MysteryBoxState {
   title: string
   theme: ObsWidgetTheme
+  lightBackdrop?: boolean
   accentColor: string
   fontFamily: string
   viewMode: MysteryBoxViewMode
@@ -41,6 +55,14 @@ export interface MysteryBoxState {
   boxKeywords: string
   /** 当礼物未携带 mystery_box_price 时的单盒成本回退值（元） */
   fallbackBoxPrice: number
+  /** 弹幕自助查询关键词（逗号分隔） */
+  queryKeywords?: string
+  /** 高价大爆庆祝阈值（开出价值 >= 此值且盈利时高亮） */
+  highValueThresholdYuan?: number
+  /** 定时轮播播报欧皇/非酋间隔（秒，0 表示关闭） */
+  autoRotateRankSec?: number
+  /** 当前统计周期标识 */
+  activePeriod?: MysteryBoxPeriod
   showRankings: boolean
   showGiftStats: boolean
   totalOpens: number
@@ -51,16 +73,25 @@ export interface MysteryBoxState {
   lastPull: MysteryBoxLastPull | null
 }
 
-export type MysteryBoxAction = { type: 'PULL_FLASH'; pull: MysteryBoxLastPull } | { type: 'RESET' }
+export type MysteryBoxAction =
+  | { type: 'PULL_FLASH'; pull: MysteryBoxLastPull }
+  | { type: 'QUERY_USER_RESULT'; result: MysteryBoxQueryResult }
+  | { type: 'BROADCAST_RANK'; title: string; subtitle: string }
+  | { type: 'RESET' }
 
 export const DEFAULT_MYSTERY_BOX_STATE: MysteryBoxState = {
   title: '盲盒盈亏统计',
   theme: 'card',
+  lightBackdrop: false,
   accentColor: '#f59e0b',
   fontFamily: '',
   viewMode: 'full',
   boxKeywords: '',
   fallbackBoxPrice: 15,
+  queryKeywords: '查盲盒,欧非,我的盲盒',
+  highValueThresholdYuan: 50,
+  autoRotateRankSec: 0,
+  activePeriod: 'session',
   showRankings: true,
   showGiftStats: true,
   totalOpens: 0,
@@ -85,6 +116,96 @@ export function formatYuan(value: number, signed = false): string {
     return '¥0'
   }
   return rounded < 0 ? `-¥${text}` : `¥${text}`
+}
+
+export const MAX_MYSTERY_BOX_USER_STATS = 200
+export const MAX_MYSTERY_BOX_GIFT_STATS = 24
+export const MAX_MYSTERY_BOX_STATS_BYTES = 40 * 1024
+const KEEP_AVATAR_TOP_COUNT = 12
+const textEncoder = new TextEncoder()
+
+function getSerializedBytes(value: unknown): number {
+  return textEncoder.encode(JSON.stringify(value)).length
+}
+
+function stripUserAvatar(user: MysteryBoxUserStat): MysteryBoxUserStat {
+  const { uface: _uface, ...rest } = user
+  return rest
+}
+
+export function trimMysteryBoxStats(
+  giftStats: MysteryBoxGiftStat[],
+  userStats: MysteryBoxUserStat[],
+  maxBytes = MAX_MYSTERY_BOX_STATS_BYTES,
+): { giftStats: MysteryBoxGiftStat[]; userStats: MysteryBoxUserStat[] } {
+  const sortedGifts = giftStats
+    .toSorted((a, b) => b.totalValue - a.totalValue || b.count - a.count)
+    .slice(0, MAX_MYSTERY_BOX_GIFT_STATS)
+    .map((g) => ({ ...g }))
+
+  const clonedUsers = userStats.map((u) => ({ ...u }))
+  const byLucky = clonedUsers.toSorted((a, b) => b.netProfit - a.netProfit || b.totalValue - a.totalValue)
+  const byUnlucky = clonedUsers.toSorted((a, b) => a.netProfit - b.netProfit || b.totalCost - a.totalCost)
+
+  // 优先保留欧皇/非酋前排（先各 6 名共最多 12 名作为头像优先组），再保留其余极值与活跃投入玩家
+  const keep = new Map<string, MysteryBoxUserStat>()
+  for (const u of byLucky.slice(0, 6)) keep.set(u.key, u)
+  for (const u of byUnlucky.slice(0, 6)) keep.set(u.key, u)
+  for (const u of byLucky.slice(6, 30)) keep.set(u.key, u)
+  for (const u of byUnlucky.slice(6, 30)) keep.set(u.key, u)
+
+  const remaining = clonedUsers.filter((u) => !keep.has(u.key))
+  if (remaining.length > 0) {
+    const byCost = remaining.toSorted((a, b) => b.totalCost - a.totalCost)
+    const byRecent = remaining.toSorted((a, b) => (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0))
+    const costRank = new Map<string, number>()
+    const recentRank = new Map<string, number>()
+    byCost.forEach((u, idx) => costRank.set(u.key, idx))
+    byRecent.forEach((u, idx) => recentRank.set(u.key, idx))
+
+    remaining.sort(
+      (a, b) =>
+        (costRank.get(a.key) ?? 0) +
+          (recentRank.get(a.key) ?? 0) -
+          ((costRank.get(b.key) ?? 0) + (recentRank.get(b.key) ?? 0)) ||
+        b.totalCost - a.totalCost ||
+        (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0),
+    )
+
+    const room = Math.max(0, MAX_MYSTERY_BOX_USER_STATS - keep.size)
+    for (const u of remaining.slice(0, room)) {
+      keep.set(u.key, u)
+    }
+  }
+
+  let result: { giftStats: MysteryBoxGiftStat[]; userStats: MysteryBoxUserStat[] } = {
+    giftStats: sortedGifts,
+    userStats: [...keep.values()].slice(0, MAX_MYSTERY_BOX_USER_STATS),
+  }
+
+  if (getSerializedBytes(result) > maxBytes) {
+    result = {
+      giftStats: result.giftStats,
+      userStats: result.userStats.map((u, idx) => (idx < KEEP_AVATAR_TOP_COUNT ? u : stripUserAvatar(u))),
+    }
+  }
+
+  if (getSerializedBytes(result) > maxBytes) {
+    result = {
+      giftStats: result.giftStats,
+      userStats: result.userStats.map(stripUserAvatar),
+    }
+  }
+
+  while (result.userStats.length > 0 && getSerializedBytes(result) > maxBytes) {
+    result.userStats.pop()
+  }
+
+  while (result.giftStats.length > 0 && getSerializedBytes(result) > maxBytes) {
+    result.giftStats.pop()
+  }
+
+  return result
 }
 
 export function applyMysteryBoxPull(
@@ -131,8 +252,6 @@ export function applyMysteryBoxPull(
       totalValue: value,
     })
   }
-  nextGiftStats.sort((a, b) => b.totalValue - a.totalValue || b.count - a.count)
-
   const nextUserStats = prev.userStats.map((u) => ({ ...u }))
   const userKey = input.userKey || pull.uname
   const existingUser = nextUserStats.find((u) => u.key === userKey)
@@ -157,37 +276,7 @@ export function applyMysteryBoxPull(
     })
   }
 
-  // 控制列表上限（200 人）：保留欧皇/非酋极值，其余按总投入与最近活跃综合裁剪
-  const MAX_USER_STATS = 200
-  let trimmedUsers = nextUserStats
-  if (nextUserStats.length > MAX_USER_STATS) {
-    const byProfitDesc = nextUserStats.toSorted((a, b) => b.netProfit - a.netProfit)
-    const keep = new Map<string, MysteryBoxUserStat>()
-    for (const u of byProfitDesc.slice(0, 30)) keep.set(u.key, u)
-    for (const u of byProfitDesc.slice(-30)) keep.set(u.key, u)
-
-    const remaining = nextUserStats.filter((u) => !keep.has(u.key))
-    const byCost = remaining.toSorted((a, b) => b.totalCost - a.totalCost)
-    const byRecent = remaining.toSorted((a, b) => (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0))
-    const costRank = new Map<string, number>()
-    const recentRank = new Map<string, number>()
-    byCost.forEach((u, idx) => costRank.set(u.key, idx))
-    byRecent.forEach((u, idx) => recentRank.set(u.key, idx))
-
-    remaining.sort(
-      (a, b) =>
-        (costRank.get(a.key) ?? 0) +
-          (recentRank.get(a.key) ?? 0) -
-          ((costRank.get(b.key) ?? 0) + (recentRank.get(b.key) ?? 0)) ||
-        b.totalCost - a.totalCost ||
-        (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0),
-    )
-
-    for (const u of remaining.slice(0, MAX_USER_STATS - keep.size)) {
-      keep.set(u.key, u)
-    }
-    trimmedUsers = [...keep.values()]
-  }
+  const trimmed = trimMysteryBoxStats(nextGiftStats, nextUserStats)
 
   return {
     pull,
@@ -195,8 +284,8 @@ export function applyMysteryBoxPull(
       totalOpens: prev.totalOpens + num,
       totalCost: roundYuan(prev.totalCost + cost),
       totalValue: roundYuan(prev.totalValue + value),
-      giftStats: nextGiftStats.slice(0, 24),
-      userStats: trimmedUsers,
+      giftStats: trimmed.giftStats,
+      userStats: trimmed.userStats,
       lastPull: pull,
     },
   }

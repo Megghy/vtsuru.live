@@ -7,15 +7,31 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 模拟积分发放测试请求模型
+ */
 export interface RequestTestPointModel {
   type: EventDataTypes
-  /** @nullable */
+  /**
+   * 礼物名称（Gift 类型必填）
+   * @nullable
+   */
   giftName?: string | null
-  /** @nullable */
+  /**
+   * 礼物或 SC 金额（Gift、SC 类型必填）
+   * @nullable
+   */
   giftPrice?: number | null
-  /** @nullable */
+  /**
+   * 礼物或上舰数量
+   * @nullable
+   */
   giftCount?: number | null
-  /** @nullable */
+  /**
+   * 大航海等级名称（舰长、提督或总督，Guard 类型必填）
+   * @nullable
+   */
   guardLevel?: string | null
+  /** 为 Message 类型时是否模拟签到弹幕 */
   simulateCheckIn: boolean
 }

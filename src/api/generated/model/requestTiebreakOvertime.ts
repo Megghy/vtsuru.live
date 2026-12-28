@@ -6,8 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 开启平票加时投票请求参数。
+ */
 export interface RequestTiebreakOvertime {
   /**
+   * 加时时长（秒，10 到 3600）。
    * @minimum 10
    * @maximum 3600
    */

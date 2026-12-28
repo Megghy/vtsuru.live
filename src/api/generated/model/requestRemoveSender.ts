@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 移除指定视频单条推荐记录的请求参数。
+ */
 export interface RequestRemoveSender {
+  /** 征集表 ID 或短 ID。 */
   id: string
+  /** 视频 BV 号。 */
   bvid: string
+  /** 推荐记录在 Senders 中的索引。 */
   senderIndex: number
 }

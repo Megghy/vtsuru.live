@@ -6,12 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝近期点歌记录项。
+ */
 export interface FanSongRequestItem {
+  /** 点歌记录 ID。 */
   id: number
+  /** 歌曲名称。 */
   songName: string
+  /** 点歌来源标识。 */
   from: string
+  /** 点歌处理状态。 */
   status: string
-  /** @nullable */
+  /**
+   * 关联付费金额（若有）。
+   * @nullable
+   */
   price?: number | null
+  /** 点歌创建时间。 */
   createdAt: string
 }

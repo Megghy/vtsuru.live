@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 移除组织成员的请求参数。
+ */
 export interface RemoveOrgMemberModel {
+  /** 待移除成员的用户 ID。 */
   targetUserId: number
 }

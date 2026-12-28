@@ -6,15 +6,32 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 向征集表推荐视频的请求参数。
+ */
 export interface RequestAddVideo {
+  /** 征集表 ID 或短 ID。 */
   id: string
+  /** B 站视频链接或 BV 号。 */
   video: string
-  /** @nullable */
+  /**
+   * 推荐人昵称（未登录 B 站时使用）。
+   * @nullable
+   */
   name?: string | null
-  /** @nullable */
+  /**
+   * 推荐人 B 站 UID（已废弃，以登录态为准）。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 推荐理由。
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 指定空降起始秒数（传 0 表示清空链接自带起始时间）。
+   * @nullable
+   */
   startTime?: number | null
 }

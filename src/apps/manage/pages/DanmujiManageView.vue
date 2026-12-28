@@ -16,6 +16,10 @@ const MonacoEditorComponent = defineAsyncComponent(() => import('@/apps/manage/c
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { CURRENT_HOST } from '@/shared/config'
 import { normalizeDanmujiConfig } from '@/shared/danmujiConfig'
+import { extractRemoteCssUrl } from '@/shared/danmujiStyle'
+import ObsPreviewBackdropControl from '@/shared/obs/ObsPreviewBackdropControl.vue'
+import ObsPreviewBackdropLayer from '@/shared/obs/ObsPreviewBackdropLayer.vue'
+import ObsQuickPushButton from '@/shared/obs/ObsQuickPushButton.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { usePersistedStorage } from '@/shared/storage/persist'
@@ -167,6 +171,24 @@ function resetCss() {
   config.value.style.customCss = ''
 }
 
+const remoteCssDraft = ref('')
+function applyRemoteCssUrl() {
+  const raw = remoteCssDraft.value.trim()
+  if (!raw) {
+    config.value.style.remoteCssUrl = ''
+    message.success('已清除外部样式链接')
+    return
+  }
+  const url = extractRemoteCssUrl(raw)
+  if (!url) {
+    message.error('请输入有效的 http(s) CSS 链接或 @import url(...) 代码')
+    return
+  }
+  config.value.style.remoteCssUrl = url
+  remoteCssDraft.value = url
+  message.success('已载入外部 BLC / 弹幕样式 CSS，记得点击「保存设置」同步到 OBS')
+}
+
 function insertModeTemplate() {
   const mode = config.value.style.renderMode
   if (mode === 'laplace') {
@@ -266,6 +288,13 @@ onActivated(() => {
     >
       <template #action>
         <div class="flex items-center gap-2">
+          <ObsQuickPushButton
+            :url="obsUrl"
+            default-source-name="VTsuru - 弹幕姬"
+            :width="sourceWidth"
+            :height="sourceHeight"
+            :fit-canvas="false"
+          />
           <Button
             variant="outline"
             :disabled="!obsUrl"
@@ -360,6 +389,37 @@ onActivated(() => {
                 </div>
               </Alert>
 
+              <!-- 外部 BLC / 弹幕样式 CSS 链接快捷载入 -->
+              <div class="rounded-lg border border-border bg-muted/25 p-3 space-y-2">
+                <FormField
+                  label="外部 BLC / 弹幕样式 CSS 链接"
+                  description="支持直接粘贴 https://...css 链接或第三方弹幕样式站提供的 @import url(...) 代码，自动解析加载。"
+                >
+                  <div class="flex items-center gap-2">
+                    <Input
+                      :model-value="remoteCssDraft || config.style.remoteCssUrl"
+                      placeholder="https://example.com/style.css 或 @import url(...);"
+                      @update:model-value="(v) => (remoteCssDraft = String(v ?? ''))"
+                    />
+                    <Button variant="secondary" @click="applyRemoteCssUrl">
+                      应用链接
+                    </Button>
+                    <Button
+                      v-if="config.style.remoteCssUrl"
+                      variant="ghost"
+                      @click="
+                        () => {
+                          remoteCssDraft = ''
+                          config.style.remoteCssUrl = ''
+                        }
+                      "
+                    >
+                      清除
+                    </Button>
+                  </div>
+                </FormField>
+              </div>
+
               <!-- 自定义覆盖 CSS 编辑器 -->
               <div class="space-y-2 pt-2">
                 <div class="flex-between">
@@ -453,25 +513,28 @@ onActivated(() => {
       <!-- 右侧：实时预览面板 (5 列) -->
       <Card v-reveal="'fade'" class="lg:col-span-5 min-w-0 lg:sticky lg:top-4">
         <CardContent class="p-4 space-y-3.5">
-          <div class="flex-between gap-2">
+          <div class="flex-between gap-2 flex-wrap">
             <span class="text-xs font-semibold text-foreground"
               >实时预览 <span class="text-muted-foreground font-normal ml-1">示例消息</span></span
             >
-            <div class="flex items-center gap-1 bg-muted p-0.5 rounded-md">
-              <Button
-                v-for="bg in [
-                  { key: 'checker', label: '网格' },
-                  { key: 'dark', label: '深色' },
-                  { key: 'light', label: '浅色' },
-                  { key: 'game', label: '游戏' },
-                ]"
-                :key="bg.key"
-                size="xs"
-                :variant="previewBg === bg.key ? 'default' : 'ghost'"
-                @click="previewBg = bg.key"
-              >
-                {{ bg.label }}
-              </Button>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <ObsPreviewBackdropControl />
+              <div class="flex items-center gap-1 bg-muted p-0.5 rounded-md">
+                <Button
+                  v-for="bg in [
+                    { key: 'checker', label: '网格' },
+                    { key: 'dark', label: '深色' },
+                    { key: 'light', label: '浅色' },
+                    { key: 'game', label: '游戏' },
+                  ]"
+                  :key="bg.key"
+                  size="xs"
+                  :variant="previewBg === bg.key ? 'default' : 'ghost'"
+                  @click="previewBg = bg.key"
+                >
+                  {{ bg.label }}
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -517,9 +580,10 @@ onActivated(() => {
                 previewBg === 'checker',
             }"
           >
+            <ObsPreviewBackdropLayer />
             <div
               ref="viewport"
-              class="w-full h-full flex-center"
+              class="relative z-10 w-full h-full flex-center"
             >
               <div
                 class="relative shrink-0 outline-1 outline-dashed outline-slate-500/40"

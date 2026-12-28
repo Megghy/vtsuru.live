@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumManageDeleteReplyParams = {
+  /**
+   * 回复 ID。
+   */
   reply?: number
 }

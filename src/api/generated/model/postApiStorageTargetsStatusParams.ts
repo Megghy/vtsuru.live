@@ -8,9 +8,12 @@
 import type { StorageTargetStatus } from './storageTargetStatus'
 
 export type PostApiStorageTargetsStatusParams = {
+  /**
+   * 存储目标 ID。
+   */
   id?: number
   /**
-   * 目标是否接收用户上传。Disabled 后不再写入新对象，读取仍然可用。
+   * 目标状态。
    */
   status?: StorageTargetStatus
 }

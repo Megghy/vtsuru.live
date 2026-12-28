@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建组织的请求参数。
+ */
 export interface CreateOrgModel {
+  /** 组织名称，最长 100 个字符。 */
   name: string
-  /** @nullable */
+  /**
+   * 组织简介，最长 500 个字符。
+   * @nullable
+   */
   description?: string | null
 }

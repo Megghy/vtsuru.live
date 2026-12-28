@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 模拟积分发放测试结果
+ */
 export interface ResponseTestPointModel {
+  /** 是否触发了积分发放规则 */
   success: boolean
+  /** 结果说明 */
   message: string
-  /** @nullable */
+  /**
+   * 本次测试实际获得的积分数
+   * @nullable
+   */
   pointsAwarded?: number | null
 }

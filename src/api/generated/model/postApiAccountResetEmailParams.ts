@@ -7,6 +7,12 @@
  */
 
 export type PostApiAccountResetEmailParams = {
+  /**
+   * 目标新邮箱地址。
+   */
   email?: string
+  /**
+   * 收到的 6 位验证码。
+   */
   code?: string
 }

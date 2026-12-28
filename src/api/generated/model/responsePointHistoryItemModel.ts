@@ -8,18 +8,35 @@
 import type { EventDataTypes } from './eventDataTypes'
 import type { PointFrom } from './pointFrom'
 
+/**
+ * 全局积分流水条目
+ */
 export interface ResponsePointHistoryItemModel {
+  /** 流水记录 ID */
   id: number
+  /** 积分变动值（正为获得，负为消耗） */
   point: number
+  /** 观众身份标识 */
   ouId?: string
+  /** 观众昵称 */
   userName: string
   type?: EventDataTypes
   from: PointFrom
+  /** 记录创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 事件或数量字段
+   * @nullable
+   */
   count?: number | null
-  /** @nullable */
+  /**
+   * 变动原因或附加说明
+   * @nullable
+   */
   reason?: string | null
-  /** @nullable */
+  /**
+   * 兑换商品名称（仅消耗来源有值）
+   * @nullable
+   */
   goodsName?: string | null
 }

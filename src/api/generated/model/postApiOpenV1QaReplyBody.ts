@@ -7,11 +7,14 @@
  */
 
 export type PostApiOpenV1QaReplyBody = {
+  /** 目标问题 ID。 */
   id?: number
   /**
+   * 回复正文，长度 1 到 10000 字符。
    * @minLength 1
    * @maxLength 10000
    */
   message: string
+  /** 可选的附件图片列表。 */
   files?: (Blob | File)[]
 }

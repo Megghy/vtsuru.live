@@ -8,12 +8,20 @@
 import type { ClaimGrantRequestAnswers } from './claimGrantRequestAnswers'
 import type { ShippingAddressInfo } from './shippingAddressInfo'
 
+/**
+ * 观众领取定向发放奖励请求模型
+ */
 export interface ClaimGrantRequest {
+  /** 发放记录 ID */
   grantId: number
   address?: ShippingAddressInfo
-  /** @nullable */
+  /**
+   * 服务类商品表单回答
+   * @nullable
+   */
   answers?: ClaimGrantRequestAnswers
   /**
+   * 领取备注
    * @minLength 0
    * @maxLength 300
    * @nullable

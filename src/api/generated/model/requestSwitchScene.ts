@@ -6,8 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换当前激活子场景的请求参数。
+ */
 export interface RequestSwitchScene {
   /**
+   * 目标子场景 ID，最长 64 个字符。
    * @maxLength 64
    * @nullable
    */

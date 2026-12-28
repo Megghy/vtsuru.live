@@ -7,6 +7,12 @@
  */
 
 export type PostApiQaApproveParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 是否通过审查。
+   */
   approve?: boolean
 }

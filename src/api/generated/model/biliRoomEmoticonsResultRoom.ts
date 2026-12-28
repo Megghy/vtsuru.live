@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 房间专属与大航海表情文本到图片地址的映射。
+ */
 export type BiliRoomEmoticonsResultRoom = { [key: string]: string }

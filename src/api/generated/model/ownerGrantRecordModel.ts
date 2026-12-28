@@ -9,36 +9,77 @@ import type { GoodsTypes } from './goodsTypes'
 import type { RewardGrantSource } from './rewardGrantSource'
 import type { RewardGrantStatus } from './rewardGrantStatus'
 
+/**
+ * 管理端定向发放记录模型
+ */
 export interface OwnerGrantRecordModel {
+  /** 发放记录 ID */
   id: number
-  /** @nullable */
+  /**
+   * 来源自动规则 ID，手动发放时为空
+   * @nullable
+   */
   ruleId?: number | null
   source: RewardGrantSource
+  /** 接收观众身份标识 OUId */
   ouId?: string
-  /** @nullable */
+  /**
+   * 接收观众 B 站 UID
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 绑定的认证账户 ID
+   * @nullable
+   */
   authId?: number | null
+  /** 接收观众是否已完成 B 站认证 */
   isAuthed: boolean
+  /** 接收观众昵称 */
   receiverName: string
+  /** 商品 ID */
   goodsId: number
-  /** @nullable */
+  /**
+   * 款式 ID
+   * @nullable
+   */
   subItemId?: number | null
+  /** 商品名称 */
   goodsName: string
-  /** @nullable */
+  /**
+   * 款式名称
+   * @nullable
+   */
   subItemName?: string | null
   goodsType: GoodsTypes
+  /** 发放份数 */
   quantity: number
   status: RewardGrantStatus
-  /** @nullable */
+  /**
+   * 发放失败原因
+   * @nullable
+   */
   failReason?: string | null
-  /** @nullable */
+  /**
+   * 发放备注
+   * @nullable
+   */
   remark?: string | null
+  /** 发放创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 领取截止 Unix 时间戳（毫秒）
+   * @nullable
+   */
   expireAt?: number | null
-  /** @nullable */
+  /**
+   * 领取完成 Unix 时间戳（毫秒）
+   * @nullable
+   */
   claimedAt?: number | null
-  /** @nullable */
+  /**
+   * 领取生成的订单 ID
+   * @nullable
+   */
   orderId?: number | null
 }

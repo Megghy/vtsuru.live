@@ -7,5 +7,8 @@
  */
 
 export type GetApiObsStorePngtuberCollabRoomInfoParams = {
+  /**
+   * 联动房间码。
+   */
   code?: string
 }

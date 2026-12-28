@@ -7,8 +7,12 @@
  */
 
 export type GetApiLiveRankingParams = {
+  /**
+   * 直播场次 ID。
+   */
   liveId?: string
   /**
+   * 返回人数上限（范围 1 至 100）。
    * @minimum 1
    * @maximum 100
    */

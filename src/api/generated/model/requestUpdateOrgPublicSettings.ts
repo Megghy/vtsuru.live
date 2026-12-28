@@ -6,18 +6,39 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新组织公开展示页配置的请求参数。
+ */
 export interface RequestUpdateOrgPublicSettings {
-  /** @nullable */
+  /**
+   * 公开页短链标识，3 到 48 位小写字母、数字或连字符。
+   * @nullable
+   */
   slug?: string | null
+  /** 是否开启对外公开展示页。 */
   isPublic: boolean
-  /** @nullable */
+  /**
+   * 组织头像 URL，最长 512 字符。
+   * @nullable
+   */
   avatarUrl?: string | null
-  /** @nullable */
+  /**
+   * 组织公开页头图 URL，最长 512 字符。
+   * @nullable
+   */
   bannerUrl?: string | null
-  /** @nullable */
+  /**
+   * 公开页标语，最长 120 字符。
+   * @nullable
+   */
   publicTagline?: string | null
-  /** @nullable */
+  /**
+   * 公开页公告，最长 1000 字符。
+   * @nullable
+   */
   publicNotice?: string | null
+  /** 是否展示本周日程，默认为 true。 */
   showPublicSchedule: boolean
+  /** 是否展示实时开播状态，默认为 true。 */
   showPublicLiveStatus: boolean
 }

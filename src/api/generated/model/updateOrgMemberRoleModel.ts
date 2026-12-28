@@ -7,7 +7,11 @@
  */
 import type { OrgMemberRoles } from './orgMemberRoles'
 
+/**
+ * 调整组织成员角色的请求参数。
+ */
 export interface UpdateOrgMemberRoleModel {
+  /** 目标成员的用户 ID。 */
   targetUserId: number
   role: OrgMemberRoles
 }

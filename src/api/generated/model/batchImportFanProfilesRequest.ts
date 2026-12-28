@@ -7,7 +7,12 @@
  */
 import type { BatchImportFanEntry } from './batchImportFanEntry'
 
+/**
+ * 批量导入粉丝档案请求。
+ */
 export interface BatchImportFanProfilesRequest {
+  /** 待导入的档案条目列表。 */
   entries: BatchImportFanEntry[]
+  /** 冲突处理策略（如 merge、skip 或 overwrite）。 */
   conflictMode: string
 }

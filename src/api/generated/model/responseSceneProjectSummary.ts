@@ -6,16 +6,32 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * OBS 场景项目摘要信息。
+ */
 export interface ResponseSceneProjectSummary {
+  /** 场景项目 ID。 */
   id: number
+  /** 场景项目名称。 */
   name: string
+  /** 用于公开浏览与实时订阅的分享密钥。 */
   shareKey: string
+  /** 当前已发布版本号，未发布时为 0。 */
   publishedVersion: number
-  /** @nullable */
+  /**
+   * 当前激活的子场景 ID。
+   * @nullable
+   */
   activeSceneId?: string | null
+  /** 是否存在已发布版本。 */
   hasPublished: boolean
+  /** 创建时间（Unix 毫秒时间戳）。 */
   createTime: number
+  /** 最近更新时间（Unix 毫秒时间戳）。 */
   updateTime: number
-  /** @nullable */
+  /**
+   * 最近发布时间（Unix 毫秒时间戳），未发布时为空。
+   * @nullable
+   */
   publishTime?: number | null
 }

@@ -7,8 +7,20 @@
  */
 
 export type GetApiOrgOrgIdPointsUsersParams = {
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
+  /**
+   * 按昵称或 UID 搜索的关键词。
+   */
   keyword?: string
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页条数，范围 1 到 200，默认 50。
+   */
   pageSize?: number
 }

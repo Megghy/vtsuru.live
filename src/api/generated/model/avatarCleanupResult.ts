@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 清理未使用立绘素材的统计结果。
+ */
 export interface AvatarCleanupResult {
+  /** 已删除的素材数量。 */
   deletedCount: number
+  /** 释放的存储字节数。 */
   freedBytes: number
 }

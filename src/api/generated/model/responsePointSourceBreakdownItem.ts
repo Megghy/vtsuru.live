@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分发放来源分布项
+ */
 export interface ResponsePointSourceBreakdownItem {
+  /** 来源标识 */
   source: string
+  /** 来源展示名称 */
   label: string
+  /** 该来源发放的积分总量 */
   points: number
+  /** 该来源流水条数 */
   count: number
 }

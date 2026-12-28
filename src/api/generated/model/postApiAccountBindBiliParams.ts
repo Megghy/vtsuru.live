@@ -7,5 +7,8 @@
  */
 
 export type PostApiAccountBindBiliParams = {
+  /**
+   * B 站开放平台身份码。
+   */
   code?: string
 }

@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新 QQ 群通知设置请求参数。
+ */
 export interface QqBotNotifyRequest {
+  /** 目标 QQ 群 OpenID。 */
   groupOpenId: string
+  /** 是否开启开播通知。 */
   liveStart: boolean
-  /** @nullable */
+  /**
+   * 是否开启 B 站动态通知，为 null 时保持不变。
+   * @nullable
+   */
   biliDynamic?: boolean | null
-  /** @nullable */
+  /**
+   * 是否开启 B 站视频投稿通知，为 null 时保持不变。
+   * @nullable
+   */
   biliVideo?: boolean | null
 }

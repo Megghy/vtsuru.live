@@ -7,6 +7,12 @@
  */
 
 export type PostApiAccountVerifyResetPasswordParams = {
+  /**
+   * 密码重置令牌。
+   */
   key?: string
+  /**
+   * 新密码。
+   */
   password?: string
 }

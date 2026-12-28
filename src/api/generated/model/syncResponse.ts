@@ -7,11 +7,20 @@
  */
 import type { EventModel } from './eventModel'
 
+/**
+ * 大航海缺失记录补录结果。
+ */
 export interface SyncResponse {
+  /** 新增事件条数。 */
   insertedCount: number
+  /** 校验未通过或重复跳过的条数。 */
   skippedCount: number
+  /** 刷新的当前在舰成员条数。 */
   guardMembersRefreshedCount: number
+  /** 补发积分成功的条数。 */
   pointsGrantedCount: number
+  /** 补发权益的累计数量。 */
   rewardsGrantedCount: number
+  /** 实际新增的事件模型列表。 */
   insertedEvents: EventModel[]
 }

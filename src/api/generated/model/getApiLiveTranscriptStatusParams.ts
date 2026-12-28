@@ -7,5 +7,8 @@
  */
 
 export type GetApiLiveTranscriptStatusParams = {
+  /**
+   * 直播场次 ID。
+   */
   liveId?: string
 }

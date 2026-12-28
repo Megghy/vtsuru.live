@@ -6,28 +6,40 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条行程项模型。
+ */
 export interface ResponseScheduleDayModel {
   /**
+   * 行程标题。
    * @minLength 1
    * @maxLength 50
    * @nullable
    */
   title?: string | null
   /**
+   * 行程标签。
    * @minLength 1
    * @maxLength 10
    * @nullable
    */
   tag?: string | null
   /**
+   * 行程时间（HH:mm）。
    * @minLength 0
    * @maxLength 5
    * @nullable
    * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
    */
   time?: string | null
-  /** @nullable */
+  /**
+   * 标签颜色。
+   * @nullable
+   */
   tagColor?: string | null
-  /** @nullable */
+  /**
+   * 行程项 ID。
+   * @nullable
+   */
   id?: string | null
 }

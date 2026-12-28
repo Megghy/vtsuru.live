@@ -7,5 +7,8 @@
  */
 
 export type PostApiQaMarkAsNormalParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
 }

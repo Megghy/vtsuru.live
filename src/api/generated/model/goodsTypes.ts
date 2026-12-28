@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分商品类型。
+ *
+ * 可选值：0 = Physical（实物商品。）；1 = Virtual（虚拟商品或卡密。）；2 = Service（服务类商品。）
+ */
 export enum GoodsTypes {
   Physical = 0,
   Virtual = 1,

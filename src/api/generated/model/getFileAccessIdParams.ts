@@ -7,5 +7,8 @@
  */
 
 export type GetFileAccessIdParams = {
+  /**
+   * 可选图片处理参数字符串。
+   */
   spec?: string
 }

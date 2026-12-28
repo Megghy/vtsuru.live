@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointServiceOrderUserParams = {
+  /**
+   * 订单 ID
+   */
   id?: number
 }

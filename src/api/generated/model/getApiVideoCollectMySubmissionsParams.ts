@@ -7,5 +7,8 @@
  */
 
 export type GetApiVideoCollectMySubmissionsParams = {
+  /**
+   * 征集表 ID 或短 ID。
+   */
   id?: string
 }

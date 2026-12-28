@@ -7,6 +7,12 @@
  */
 
 export type GetApiPublicStatsChannelProfileParams = {
+  /**
+   * 主播用户 ID 或用户名。
+   */
   id?: string
+  /**
+   * 返回的近期直播条数上限（限制在 1 至 12 之间）。
+   */
   recentLivesLimit?: number
 }

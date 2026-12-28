@@ -8,7 +8,7 @@
 
 export type GetApiMusicRequestSearchNeteaseParams = {
   /**
-   * 搜索关键词
+   * 搜索关键词。
    */
   keyword?: string
 }

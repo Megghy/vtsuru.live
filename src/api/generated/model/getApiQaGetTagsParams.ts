@@ -7,5 +7,8 @@
  */
 
 export type GetApiQaGetTagsParams = {
+  /**
+   * 目标主播用户 ID 或用户名，缺省时查询当前登录用户。
+   */
   id?: string
 }

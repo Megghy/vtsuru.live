@@ -8,17 +8,37 @@
 import type { ServiceAnswer } from './serviceAnswer'
 import type { ServiceTimelineEntry } from './serviceTimelineEntry'
 
+/**
+ * 服务类订单扩展数据。
+ */
 export interface ServiceOrderData {
+  /** 用户提交的服务表单答案列表。 */
   answers: ServiceAnswer[]
-  /** @nullable */
+  /**
+   * 预约服务时间。
+   * @nullable
+   */
   appointmentAt?: string | null
-  /** @nullable */
+  /**
+   * 交付链接。
+   * @nullable
+   */
   deliveryUrl?: string | null
-  /** @nullable */
+  /**
+   * 取消或拒绝原因。
+   * @nullable
+   */
   cancelReason?: string | null
-  /** @nullable */
+  /**
+   * 退款完成时间。
+   * @nullable
+   */
   refundedAt?: string | null
-  /** @nullable */
+  /**
+   * 退款对应的积分流水 ID。
+   * @nullable
+   */
   refundHistoryId?: number | null
+  /** 服务订单进度时间线。 */
   timeline: ServiceTimelineEntry[]
 }

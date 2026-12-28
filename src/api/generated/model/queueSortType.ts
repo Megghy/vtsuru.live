@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 队列排序方式。
+ *
+ * 可选值：0 = GuardFirst（舰长等大航海身份优先。）；1 = PaymentFist（付费金额优先。）；2 = TimeFirst（加入时间优先。）；3 = FansMedalFirst（粉丝勋章等级优先。）
+ */
 export enum QueueSortType {
   GuardFirst = 0,
   PaymentFist = 1,

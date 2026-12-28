@@ -7,22 +7,45 @@
  */
 import type { SongPlatform } from './songPlatform'
 
+/**
+ * 播放进度与歌词同步状态。
+ */
 export interface PlaybackSyncState {
+  /** 同步状态来源标识（如 karaoke）。 */
   source: string
-  /** @nullable */
+  /**
+   * 当前点播请求 ID。
+   * @nullable
+   */
   requestId?: number | null
-  /** @nullable */
+  /**
+   * 当前歌曲标识。
+   * @nullable
+   */
   songId?: string | null
+  /** 歌曲标题。 */
   title: string
-  /** @nullable */
+  /**
+   * 歌手名称。
+   * @nullable
+   */
   artist?: string | null
-  /** @nullable */
+  /**
+   * 封面图片地址。
+   * @nullable
+   */
   cover?: string | null
   platform?: SongPlatform
+  /** 当前播放进度（毫秒）。 */
   positionMs: number
+  /** 歌曲总时长（毫秒）。 */
   durationMs: number
+  /** 是否处于播放中。 */
   isPlaying: boolean
+  /** 歌词时间偏移量（毫秒）。 */
   lyricOffsetMs: number
+  /** 升降调半音数。 */
   keyShiftSemitones: number
+  /** 状态同步时间戳（Unix 毫秒）。 */
   syncedAtUnixMs: number
 }

@@ -16,6 +16,8 @@ export interface DanmujiConfig {
 
   blockLevel: number
   blockKeywords: string
+  /** 命中屏蔽词时用 * 打码替换而非整条隐藏 */
+  maskBlockedKeywords: boolean
   blockUsers: string
   blockMedalLevel: number
 
@@ -40,6 +42,7 @@ export const defaultDanmujiConfig: DanmujiConfig = {
 
   blockLevel: 0,
   blockKeywords: '',
+  maskBlockedKeywords: false,
   blockUsers: '',
   blockMedalLevel: 0,
 

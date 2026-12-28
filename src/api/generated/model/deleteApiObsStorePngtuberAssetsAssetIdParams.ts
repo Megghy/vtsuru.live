@@ -7,5 +7,8 @@
  */
 
 export type DeleteApiObsStorePngtuberAssetsAssetIdParams = {
+  /**
+   * 为 true 时忽略配置引用检查并强制删除。
+   */
   force?: boolean
 }

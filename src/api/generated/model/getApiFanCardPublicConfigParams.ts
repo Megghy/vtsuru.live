@@ -7,5 +7,8 @@
  */
 
 export type GetApiFanCardPublicConfigParams = {
+  /**
+   * 主播用户名或站内 ID。
+   */
   target?: string
 }

@@ -6,12 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 创建主播授权邀请的请求参数。
+ */
 export interface CreateOrgStreamerInviteModel {
-  /** @nullable */
+  /**
+   * 有效天数，范围 1 到 365，默认 7 天。
+   * @nullable
+   */
   expireDays?: number | null
-  /** @nullable */
+  /**
+   * 可选的定向邀请目标主播用户 ID。
+   * @nullable
+   */
   targetStreamerUserId?: number | null
-  /** @nullable */
+  /**
+   * 可选的最大使用次数（1 到 10000）；定向邀请固定为 1。
+   * @nullable
+   */
   maxUses?: number | null
+  /** 是否同时申请积分与订单代管权限，默认为 true。 */
   allowPointManage: boolean
 }

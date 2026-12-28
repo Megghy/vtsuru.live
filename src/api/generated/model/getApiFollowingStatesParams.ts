@@ -7,5 +7,8 @@
  */
 
 export type GetApiFollowingStatesParams = {
+  /**
+   * 目标用户 ID 列表，单次最多 500 个。
+   */
   ids?: number[]
 }

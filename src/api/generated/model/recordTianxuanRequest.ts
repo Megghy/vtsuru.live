@@ -7,9 +7,16 @@
  */
 import type { TianxuanWinnerItem } from './tianxuanWinnerItem'
 
+/**
+ * 保存天选时刻中奖记录请求。
+ */
 export interface RecordTianxuanRequest {
+  /** 天选抽奖 ID。 */
   lotteryId: number
+  /** 奖品名称。 */
   awardName: string
+  /** 参与抽奖的口令弹幕。 */
   danmu: string
+  /** 中奖观众列表。 */
   winners: TianxuanWinnerItem[]
 }

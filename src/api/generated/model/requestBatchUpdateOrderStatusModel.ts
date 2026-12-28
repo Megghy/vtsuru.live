@@ -7,9 +7,16 @@
  */
 import type { PointOrderStatus } from './pointOrderStatus'
 
+/**
+ * 批量更新订单状态请求模型
+ */
 export interface RequestBatchUpdateOrderStatusModel {
+  /** 待更新的订单 ID 列表 */
   orderIds: number[]
   status: PointOrderStatus
-  /** @nullable */
+  /**
+   * 取消或退款原因
+   * @nullable
+   */
   reason?: string | null
 }

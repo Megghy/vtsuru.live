@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 服务订单时间线操作者角色。
+ *
+ * 可选值：0 = Buyer（买家。）；1 = Owner（主播或商家。）；2 = System（系统。）
+ */
 export enum ServiceTimelineActor {
   Buyer = 0,
   Owner = 1,

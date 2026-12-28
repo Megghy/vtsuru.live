@@ -6,25 +6,57 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 手动创建粉丝档案请求。
+ */
 export interface CreateManualFanRequest {
+  /** 粉丝 B 站 UID。 */
   uId: number
-  /** @nullable */
+  /**
+   * 初始展示昵称。
+   * @nullable
+   */
   displayName?: string | null
-  /** @nullable */
+  /**
+   * 主播备注称呼。
+   * @nullable
+   */
   nickname?: string | null
+  /** 是否设为星标。 */
   isStarred: boolean
-  /** @nullable */
+  /**
+   * 关系阶段标签。
+   * @nullable
+   */
   relationStage?: string | null
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 档案标签列表。
+   * @nullable
+   */
   tags?: string[] | null
-  /** @nullable */
+  /**
+   * 偏好与喜好备注。
+   * @nullable
+   */
   likes?: string | null
-  /** @nullable */
+  /**
+   * 忌讳与雷区备注。
+   * @nullable
+   */
   taboos?: string | null
-  /** @nullable */
+  /**
+   * 主播手写备注正文。
+   * @nullable
+   */
   note?: string | null
 }

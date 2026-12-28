@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 奖励发放领取状态。
+ *
+ * 可选值：0 = Unclaimed（待领取。）；1 = Claimed（已领取。）；2 = Expired（已过期。）；3 = Revoked（已撤回。）；4 = Failed（发放失败。）
+ */
 export enum RewardGrantStatus {
   Unclaimed = 0,
   Claimed = 1,

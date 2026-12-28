@@ -7,6 +7,8 @@
  */
 
 export type PostApiFilesUploadBody = {
+  /** 待上传文件列表（单次最多 20 个，不计配额存储区最多 10 个）。 */
   files: (Blob | File)[]
+  /** 目标存储区名称。 */
   store?: string
 }

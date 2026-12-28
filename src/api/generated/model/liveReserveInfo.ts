@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播预约摘要信息。
+ */
 export interface LiveReserveInfo {
+  /** 预约 ID。 */
   sid: number
+  /** 预约标题。 */
   title: string
+  /** 计划开播时间（Unix 时间戳）。 */
   planStart: number
+  /** 预约人数。 */
   total: number
 }

@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 主播自助调整组织代管授权范围的请求参数。
+ */
 export interface UpdateStreamerSelfPermissionModel {
+  /** 是否允许组织代管积分与订单。 */
   allowPointManage: boolean
-  /** @nullable */
+  /**
+   * 可选，是否允许组织代编辑日程。
+   * @nullable
+   */
   allowScheduleManage?: boolean | null
 }

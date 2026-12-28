@@ -12,6 +12,10 @@ export const getGetApiAnalyzeAllUrl = () => {
   return `/api/analyze/all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播近 60 天的直播摘要、日度图表、场次明细、分区统计、榜单与离线付费事件。
+ */
 export const getApiAnalyzeAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfAnalyzeAllResponse> => {

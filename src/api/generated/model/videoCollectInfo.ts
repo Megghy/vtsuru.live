@@ -8,8 +8,13 @@
 import type { VideoSender } from './videoSender'
 import type { VideoStatus } from './videoStatus'
 
+/**
+ * 征集视频条目信息。
+ */
 export interface VideoCollectInfo {
+  /** 视频 BV 号。 */
   bvid?: string
+  /** 推荐者记录列表。 */
   senders: VideoSender[]
   status: VideoStatus
   /**

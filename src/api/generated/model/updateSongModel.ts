@@ -7,7 +7,11 @@
  */
 import type { AddSongModel } from './addSongModel'
 
+/**
+ * 更新歌曲请求模型。
+ */
 export interface UpdateSongModel {
+  /** 待更新歌曲的唯一键值。 */
   key: string
   song: AddSongModel
 }

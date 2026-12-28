@@ -8,19 +8,40 @@
 import type { APIFileModel } from './aPIFileModel'
 import type { GoodsPreviewKind } from './goodsPreviewKind'
 
+/**
+ * 商品试听/试看预览响应模型
+ */
 export interface ResponseGoodsPreviewModel {
   kind: GoodsPreviewKind
-  /** @nullable */
+  /**
+   * 预览标题
+   * @nullable
+   */
   title?: string | null
   file?: APIFileModel
-  /** @nullable */
+  /**
+   * 音视频文件 MIME 类型
+   * @nullable
+   */
   contentType?: string | null
-  /** @nullable */
+  /**
+   * B 站视频 BV 号
+   * @nullable
+   */
   bvid?: string | null
-  /** @nullable */
+  /**
+   * B 站视频分 P 序号
+   * @nullable
+   */
   page?: number | null
-  /** @nullable */
+  /**
+   * B 站视频起始播放秒数
+   * @nullable
+   */
   startTime?: number | null
-  /** @nullable */
+  /**
+   * 预览时长（秒）
+   * @nullable
+   */
   durationSec?: number | null
 }

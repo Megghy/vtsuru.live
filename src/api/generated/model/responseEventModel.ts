@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * V2 事件上报响应。
+ */
 export interface ResponseEventModel {
+  /** 主播当前 B 站身份码。 */
   code: string
+  /** 最新 EventFetcher 客户端版本。 */
   version: string
 }

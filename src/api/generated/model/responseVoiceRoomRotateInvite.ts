@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重置连麦房间邀请令牌的返回结果。
+ */
 export interface ResponseVoiceRoomRotateInvite {
+  /** 房间码。 */
   roomCode: string
+  /** 新生成的邀请令牌。 */
   inviteToken: string
 }

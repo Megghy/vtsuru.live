@@ -6,13 +6,27 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 扣减观众积分请求模型
+ */
 export interface RequestConsumeUserPointModel {
-  /** @nullable */
+  /**
+   * 观众 OpenId，与 UId 至少填写一项
+   * @nullable
+   */
   oId?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID，与 OId 至少填写一项
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 观众昵称，未传时自动补全
+   * @nullable
+   */
   userName?: string | null
+  /** 本次扣减积分数额 */
   cost: number
+  /** 扣减原因说明 */
   reason: string
 }

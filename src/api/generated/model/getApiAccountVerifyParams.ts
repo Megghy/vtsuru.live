@@ -7,5 +7,8 @@
  */
 
 export type GetApiAccountVerifyParams = {
+  /**
+   * 邮件验证令牌。
+   */
   target?: string
 }

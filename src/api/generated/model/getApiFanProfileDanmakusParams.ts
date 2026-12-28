@@ -8,10 +8,28 @@
 import type { EventDataTypes } from './eventDataTypes'
 
 export type GetApiFanProfileDanmakusParams = {
+  /**
+   * 粉丝 OUID（与 uid 二选一）。
+   */
   ouid?: string
+  /**
+   * 粉丝 B 站 UID（与 ouid 二选一）。
+   */
   uid?: number
+  /**
+   * 可选事件类型筛选。
+   */
   type?: EventDataTypes
+  /**
+   * 可选直播场次 ID 筛选。
+   */
   liveId?: string
+  /**
+   * 返回条数上限。
+   */
   limit?: number
+  /**
+   * 分页偏移量。
+   */
   offset?: number
 }

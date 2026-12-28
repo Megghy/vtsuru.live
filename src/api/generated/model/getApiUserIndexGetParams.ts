@@ -8,7 +8,7 @@
 
 export type GetApiUserIndexGetParams = {
   /**
-   * 用户Id
+   * 用户 ID、用户名或展示页别名。
    */
   id?: string
 }

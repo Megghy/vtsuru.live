@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站开放平台弹幕 WebSocket 连接信息。
+ */
 export interface AppStartWebsocketInfo {
+  /** 长连接鉴权数据包（JSON 字符串）。 */
   auth_body?: string
+  /** 可用的 WebSocket 服务器地址列表。 */
   wss_link?: string[]
 }

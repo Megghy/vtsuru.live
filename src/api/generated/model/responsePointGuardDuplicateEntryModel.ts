@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 重复上舰单条事件记录模型
+ */
 export interface ResponsePointGuardDuplicateEntryModel {
+  /** 事件 ID */
   eventId: number
+  /** 事件发生 Unix 时间戳（毫秒） */
   time: number
+  /** 事件消息内容 */
   message: string
+  /** 舰长等级数值 */
   guardLevel: number
+  /** 上舰数量 */
   num: number
+  /** 事件金额 */
   price: number
+  /** 是否被判定为重复记录 */
   isDuplicate: boolean
 }

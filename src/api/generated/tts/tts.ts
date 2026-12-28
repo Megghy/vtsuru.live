@@ -21,6 +21,10 @@ export const getGetApiTtsHealthUrl = () => {
   return `/api/tts/health`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 检查 TTS 服务健康状态及可用提供商列表。
+ */
 export const getApiTtsHealth = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseTtsHealth> => {
   return vtsuruMutator<ResponseTtsHealth>(getGetApiTtsHealthUrl(), {
     ...options,
@@ -32,6 +36,10 @@ export const getGetApiTtsMimoVoicesCustomUrl = () => {
   return `/api/tts/mimo/voices/custom`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户的 MiMo 自定义音色列表。
+ */
 export const getApiTtsMimoVoicesCustom = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseMimoCustomVoice> => {
@@ -45,6 +53,10 @@ export const getPostApiTtsMimoVoicesCustomUrl = () => {
   return `/api/tts/mimo/voices/custom`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建 MiMo 自定义音色（支持克隆参考音频或描述设计）。
+ */
 export const postApiTtsMimoVoicesCustom = async (
   postApiTtsMimoVoicesCustomBody?: PostApiTtsMimoVoicesCustomBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -77,6 +89,10 @@ export const getDeleteApiTtsMimoVoicesCustomIdUrl = (id: number) => {
   return `/api/tts/mimo/voices/custom/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定的 MiMo 自定义音色。
+ */
 export const deleteApiTtsMimoVoicesCustomId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -91,6 +107,10 @@ export const getPutApiTtsMimoVoicesCustomIdUrl = (id: number) => {
   return `/api/tts/mimo/voices/custom/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定的 MiMo 自定义音色配置或参考音频。
+ */
 export const putApiTtsMimoVoicesCustomId = async (
   id: number,
   putApiTtsMimoVoicesCustomIdBody?: PutApiTtsMimoVoicesCustomIdBody,
@@ -128,6 +148,10 @@ export const getGetApiTtsVoicesUrl = (params?: GetApiTtsVoicesParams) => {
   return stringifiedParams.length > 0 ? `/api/tts/voices?${stringifiedParams}` : `/api/tts/voices`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定提供商支持的音色列表。
+ */
 export const getApiTtsVoices = async (
   params?: GetApiTtsVoicesParams,
   options?: Parameters<typeof vtsuruMutator>[1],

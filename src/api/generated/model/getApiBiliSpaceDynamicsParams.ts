@@ -7,6 +7,12 @@
  */
 
 export type GetApiBiliSpaceDynamicsParams = {
+  /**
+   * 目标 B 站用户 UID。
+   */
   uid?: number
+  /**
+   * 返回条数上限。
+   */
   limit?: number
 }

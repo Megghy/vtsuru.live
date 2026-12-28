@@ -8,16 +8,30 @@
 import type { GuardLevel } from './guardLevel'
 import type { TempGuardFreeDate } from './tempGuardFreeDate'
 
+/**
+ * 商品大航海权限与发放设置
+ */
 export interface TempRequestGoodsSetting {
   guardFree?: TempGuardFreeDate
-  /** @nullable */
+  /**
+   * 允许免费兑换的大航海月份列表
+   * @nullable
+   */
   guardFreeMonths?: TempGuardFreeDate[] | null
   allowGuardFreeMinLevel?: GuardLevel
-  /** @nullable */
+  /**
+   * 限定可兑换等级的大航海月份列表
+   * @nullable
+   */
   guardLevelMonths?: TempGuardFreeDate[] | null
   allowGuardLevel?: GuardLevel
-  /** @nullable */
+  /**
+   * 虚拟商品私有附件文件 ID 列表
+   * @nullable
+   */
   privateFileIds?: number[] | null
+  /** 是否仅限定向发放（不可积分兑换） */
   grantOnly: boolean
+  /** 仅限定向发放的商品是否在商店列表中展示 */
   showGrantOnlyInShop: boolean
 }

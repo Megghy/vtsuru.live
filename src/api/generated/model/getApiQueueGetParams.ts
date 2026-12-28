@@ -10,16 +10,27 @@ import type { QueueStatus } from './queueStatus'
 
 export type GetApiQueueGetParams = {
   /**
+   * 每页条数（1 至 100）。
    * @minimum 1
    * @maximum 100
    */
   pageSize?: number
   /**
+   * 页码（从 0 开始）。
    * @minimum 0
    * @maximum 2147483647
    */
   pageNum?: number
+  /**
+   * 按观众昵称或留言内容过滤的关键词。
+   */
   keyword?: string
+  /**
+   * 按排队状态筛选。
+   */
   status?: QueueStatus
+  /**
+   * 按排队来源筛选。
+   */
   from?: QueueFrom
 }

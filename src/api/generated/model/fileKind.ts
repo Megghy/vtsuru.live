@@ -8,6 +8,8 @@
 
 /**
  * 允许上传的内容大类，与具体扩展名解耦。
+ *
+ * 可选值：0 = Image（图片文件。）；1 = Audio（音频文件。）；2 = Video（视频文件。）；3 = Document（文档文件。）；4 = Archive（压缩归档文件。）；5 = Other（其他类型文件。）
  */
 export enum FileKind {
   Image = 0,

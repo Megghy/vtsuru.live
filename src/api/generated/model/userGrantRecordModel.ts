@@ -12,35 +12,70 @@ import type { RewardGrantSource } from './rewardGrantSource'
 import type { RewardGrantStatus } from './rewardGrantStatus'
 import type { ServiceConfigData } from './serviceConfigData'
 
+/**
+ * 观众端定向发放记录模型
+ */
 export interface UserGrantRecordModel {
+  /** 发放记录 ID */
   id: number
   owner?: ResponseUserBasicInfo
   source: RewardGrantSource
+  /** 商品 ID */
   goodsId: number
-  /** @nullable */
+  /**
+   * 款式 ID
+   * @nullable
+   */
   subItemId?: number | null
+  /** 商品名称 */
   goodsName: string
-  /** @nullable */
+  /**
+   * 款式名称
+   * @nullable
+   */
   subItemName?: string | null
-  /** @nullable */
+  /**
+   * 商品描述
+   * @nullable
+   */
   goodsDescription?: string | null
   goodsType: GoodsTypes
   cover?: APIFileModel
+  /** 发放份数 */
   quantity: number
+  /** 领取时是否需要填写收货地址 */
   needAddress: boolean
-  /** @nullable */
+  /**
+   * 站外信息收集链接
+   * @nullable
+   */
   collectUrl?: string | null
+  /** 是否内嵌展示信息收集页面 */
   embedCollectUrl: boolean
   serviceConfig?: ServiceConfigData
+  /** 是否包含私有附件 */
   hasPrivateAttachments: boolean
   status: RewardGrantStatus
-  /** @nullable */
+  /**
+   * 发放备注
+   * @nullable
+   */
   remark?: string | null
+  /** 发放创建 Unix 时间戳（毫秒） */
   createAt: number
-  /** @nullable */
+  /**
+   * 领取截止 Unix 时间戳（毫秒）
+   * @nullable
+   */
   expireAt?: number | null
-  /** @nullable */
+  /**
+   * 领取完成 Unix 时间戳（毫秒）
+   * @nullable
+   */
   claimedAt?: number | null
-  /** @nullable */
+  /**
+   * 领取生成的订单 ID
+   * @nullable
+   */
   orderId?: number | null
 }

@@ -9,8 +9,12 @@ import type { ResponsePointGuardDuplicateGroupModel } from './responsePointGuard
 import type { ResponsePointGuardDuplicatePointValues } from './responsePointGuardDuplicatePointValues'
 import type { ResponsePointGuardDuplicateUserModel } from './responsePointGuardDuplicateUserModel'
 
+/**
+ * 指定观众的重复上舰详情响应模型
+ */
 export interface ResponsePointGuardDuplicateDetailModel {
   user: ResponsePointGuardDuplicateUserModel
   currentPointValues: ResponsePointGuardDuplicatePointValues
+  /** 重复事件分组明细 */
   groups: ResponsePointGuardDuplicateGroupModel[]
 }

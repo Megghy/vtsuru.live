@@ -7,6 +7,7 @@
  */
 
 /**
+ * 直连所需的请求头键值。
  * @nullable
  */
 export type MusicStreamResolveResultHeaders = { [key: string]: string } | null

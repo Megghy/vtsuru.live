@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 解除 QQ 群绑定请求参数。
+ */
 export interface QqBotUnbindRequest {
+  /** 待解绑的 QQ 群 OpenID。 */
   groupOpenId: string
 }

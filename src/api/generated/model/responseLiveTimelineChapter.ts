@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 录播空降时间轴节点。
+ */
 export interface ResponseLiveTimelineChapter {
+  /** 相对录播开始的偏移秒数。 */
   offsetSeconds: number
+  /** 格式化时间文本（MM:SS 或 HH:MM:SS）。 */
   timeText: string
+  /** 节点摘要文案。 */
   label: string
+  /** 节点来源（danmaku_peak 或 marker）。 */
   source: string
 }

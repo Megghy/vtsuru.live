@@ -7,5 +7,8 @@
  */
 
 export type GetApiHistoryGuardsListParams = {
+  /**
+   * 是否仅返回当前在任的大航海成员，默认 true。
+   */
   activeOnly?: boolean
 }

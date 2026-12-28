@@ -7,15 +7,24 @@
  */
 import type { VoteMultiMode } from './voteMultiMode'
 
+/**
+ * 创建弹幕投票会话请求参数。
+ */
 export interface RequestCreateBulletVote {
   /**
+   * 投票标题。
    * @minLength 1
    * @maxLength 100
    */
   title: string
+  /** 投票选项文本列表（至少 2 个不重复项）。 */
   options: string[]
+  /** 是否允许多选。 */
   allowMultipleVotes: boolean
   multiVoteMode?: VoteMultiMode
-  /** @nullable */
+  /**
+   * 持续时长（秒，留空或小于等于 0 表示不限时）。
+   * @nullable
+   */
   durationSeconds?: number | null
 }

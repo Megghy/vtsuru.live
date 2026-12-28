@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 保存用户自定义配置请求。
+ */
 export interface UpdateConfigModel {
+  /** 配置键名。 */
   name: string
+  /** 配置 JSON 字符串内容。 */
   json: string
+  /** 是否允许公开读取。 */
   public: boolean
 }

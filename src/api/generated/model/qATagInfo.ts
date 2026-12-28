@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问箱标签信息。
+ */
 export interface QATagInfo {
+  /** 标签名称。 */
   name: string
+  /** 是否在公开提问页可见。 */
   visiable: boolean
+  /** 标签创建时间。 */
   createAt: number
 }

@@ -8,8 +8,20 @@
 import type { ForumCommentSortTypes } from './forumCommentSortTypes'
 
 export type GetApiForumGetCommentsParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
+  /**
+   * 评论排序方式。
+   */
   sort?: ForumCommentSortTypes
+  /**
+   * 每页条数（范围 1 至 50）。
+   */
   pageSize?: number
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
 }

@@ -7,5 +7,8 @@
  */
 
 export type GetApiObsScenePublicShareKeyParams = {
+  /**
+   * 客户端缓存的哈希值；若与当前版本一致则不返回正文。
+   */
   hash?: string
 }

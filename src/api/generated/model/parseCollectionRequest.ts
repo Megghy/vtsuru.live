@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 解析收藏夹或合集链接请求。
+ */
 export interface ParseCollectionRequest {
+  /** 收藏夹、合集链接或 BV 号。 */
   input: string
 }

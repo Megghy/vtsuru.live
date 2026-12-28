@@ -6,21 +6,46 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 媒体文件探测结果。
+ */
 export interface MediaProbeResult {
-  /** @nullable */
+  /**
+   * 容器格式名称。
+   * @nullable
+   */
   formatName?: string | null
+  /** 媒体时长（秒）。 */
   durationSec?: number
+  /** 文件大小（字节）。 */
   sizeBytes?: number
+  /** 是否包含视频轨。 */
   hasVideo?: boolean
+  /** 是否包含音频轨。 */
   hasAudio?: boolean
-  /** @nullable */
+  /**
+   * 视频宽度（像素）。
+   * @nullable
+   */
   width?: number | null
-  /** @nullable */
+  /**
+   * 视频高度（像素）。
+   * @nullable
+   */
   height?: number | null
-  /** @nullable */
+  /**
+   * 视频帧率。
+   * @nullable
+   */
   fps?: number | null
-  /** @nullable */
+  /**
+   * 视频编码名称。
+   * @nullable
+   */
   videoCodec?: string | null
-  /** @nullable */
+  /**
+   * 音频编码名称。
+   * @nullable
+   */
   audioCodec?: string | null
 }

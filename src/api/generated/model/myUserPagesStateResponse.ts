@@ -6,13 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 当前用户的页面配置版本状态。
+ */
 export interface MyUserPagesStateResponse {
-  /** @nullable */
+  /**
+   * 草稿 JSON 内容。
+   * @nullable
+   */
   draftJson?: string | null
-  /** @nullable */
+  /**
+   * 当前已发布 JSON 内容。
+   * @nullable
+   */
   publishedJson?: string | null
-  /** @nullable */
+  /**
+   * 可用于回滚的上一已发布版本 JSON 内容。
+   * @nullable
+   */
   rollbackJson?: string | null
-  /** @minLength 1 */
+  /**
+   * 当前版本号，用于并发冲突校验（If-Match）。
+   * @minLength 1
+   */
   revision: string
 }

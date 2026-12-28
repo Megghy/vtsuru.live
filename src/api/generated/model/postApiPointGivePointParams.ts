@@ -7,11 +7,24 @@
  */
 
 export type PostApiPointGivePointParams = {
+  /**
+   * 已认证观众 AuthId
+   */
   authId?: number
+  /**
+   * 观众 OpenId
+   */
   oId?: string
+  /**
+   * 观众 B 站 UID
+   */
   uId?: number
+  /**
+   * 积分增减数量
+   */
   count?: number
   /**
+   * 调整原因说明
    * @minLength 0
    * @maxLength 100
    */

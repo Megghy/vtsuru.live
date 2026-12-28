@@ -7,9 +7,16 @@
  */
 import type { ExtractedFanFactPreview } from './extractedFanFactPreview'
 
+/**
+ * 从直播场次提取粉丝候选情报的响应。
+ */
 export interface ExtractLiveFactsResponse {
+  /** 目标直播场次 ID。 */
   liveId: string
+  /** 本次扫描的消息条数。 */
   scannedMessages: number
+  /** 新提取的候选情报条数。 */
   newFactsCount: number
+  /** 提取结果预览列表。 */
   items: ExtractedFanFactPreview[]
 }

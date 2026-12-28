@@ -7,6 +7,12 @@
  */
 
 export type GetApiOrgOrgIdStreamersParams = {
+  /**
+   * 为 true 时包含非 Active 状态的主播记录（需主播管理权限）。
+   */
   includeAll?: boolean
+  /**
+   * 可选的分组 ID 筛选；传 0 表示仅筛选未分组主播。
+   */
   groupId?: number
 }

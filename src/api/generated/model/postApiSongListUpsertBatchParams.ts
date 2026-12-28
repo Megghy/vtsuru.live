@@ -7,5 +7,8 @@
  */
 
 export type PostApiSongListUpsertBatchParams = {
+  /**
+   * 匹配到已有曲目时是否覆盖更新。
+   */
   updateExisting?: boolean
 }

@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 移除组织主播绑定的请求参数。
+ */
 export interface RemoveOrgStreamerModel {
+  /** 目标主播的用户 ID。 */
   targetStreamerUserId: number
 }

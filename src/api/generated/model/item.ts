@@ -6,12 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 答谢汇总中的单项礼赠统计。
+ */
 export interface Item {
+  /** 礼物、舰长等级或 SC 名称。 */
   name: string
+  /** 条目类别（gift、guard 或 sc）。 */
   kind: string
+  /** 累计数量。 */
   count: number
+  /** 累计金额（元）。 */
   totalPrice: number
+  /** 是否为免费条目。 */
   isFree: boolean
-  /** @nullable */
+  /**
+   * 礼物图标地址（若有）。
+   * @nullable
+   */
   iconUrl?: string | null
 }

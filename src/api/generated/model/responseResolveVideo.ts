@@ -7,14 +7,27 @@
  */
 import type { VideoData } from './videoData'
 
+/**
+ * 视频解析与规则校验结果。
+ */
 export interface ResponseResolveVideo {
   video: VideoData
+  /** 解析出的分 P 序号。 */
   page: number
+  /** 视频总分 P 数。 */
   pageCount: number
+  /** 是否符合征集表规则。 */
   eligible: boolean
-  /** @nullable */
+  /**
+   * 不符合规则时的提示信息。
+   * @nullable
+   */
   ruleError?: string | null
+  /** 征集表中是否已存在未拒绝的相同视频。 */
   alreadyExists: boolean
-  /** @nullable */
+  /**
+   * 从链接解析出的起始秒数。
+   * @nullable
+   */
   startTime?: number | null
 }

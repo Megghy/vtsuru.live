@@ -7,7 +7,16 @@
  */
 
 export type GetApiOrgOrgIdAuditParams = {
+  /**
+   * 返回条数，范围 1 到 200，默认 50。
+   */
   take?: number
+  /**
+   * 跳过条数，默认 0。
+   */
   skip?: number
+  /**
+   * 可选的操作标识前缀筛选。
+   */
   actionPrefix?: string
 }

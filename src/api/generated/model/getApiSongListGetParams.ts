@@ -8,7 +8,7 @@
 
 export type GetApiSongListGetParams = {
   /**
-   * 用户Id
+   * 目标主播用户 ID 或用户名。
    */
   id?: string
 }

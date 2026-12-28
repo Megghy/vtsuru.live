@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 阴影强度档位。
+ *
+ * 可选值：0 = None（无阴影。）；1 = Soft（柔和阴影。）；2 = Strong（较强阴影。）
+ */
 export enum QuestionDisplayShadow {
   None = 0,
   Soft = 1,

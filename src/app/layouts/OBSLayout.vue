@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
+import '@/apps/obs-store/components/shared/obsThemes.css'
 import { useAccount } from '@/api/account'
 import { firstQueryValue } from '@/shared/obs/obsUrl'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'

@@ -7,5 +7,6 @@
  */
 
 export type PostApiObsSceneAssetsUploadBody = {
+  /** 上传的图片文件，支持 PNG、JPEG、GIF、WebP。 */
   file?: Blob | File
 }

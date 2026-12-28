@@ -6,18 +6,37 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众端自填名片全局模板 DTO。
+ */
 export interface ViewerFanCardTemplateDto {
+  /** 希望被称呼的昵称。 */
   preferredNickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
+  /** 喜好内容。 */
   likes: string
+  /** 互动偏好说明。 */
   interactionPreference: string
+  /** 自我介绍正文。 */
   bio: string
+  /** 默认是否公开展示生日。 */
   defaultShowBirthdayPublicly: boolean
+  /** 默认是否公开展示名片。 */
   defaultShowCardPublicly: boolean
-  /** @nullable */
+  /**
+   * 模板最近更新时间。
+   * @nullable
+   */
   updatedAt?: string | null
 }

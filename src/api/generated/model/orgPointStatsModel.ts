@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织积分与订单统计汇总模型。
+ */
 export interface OrgPointStatsModel {
+  /** 累计发放积分总量。 */
   totalPointsIssued: number
+  /** 累计消耗积分总量。 */
   totalPointsUsed: number
+  /** 活跃积分用户数。 */
   activeUsers: number
+  /** 订单总数。 */
   totalOrders: number
+  /** 待处理订单数。 */
   pendingOrders: number
+  /** 已发货订单数。 */
   shippedOrders: number
+  /** 已完成订单数。 */
   completedOrders: number
 }

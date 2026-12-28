@@ -7,8 +7,15 @@
  */
 import type { RequestBatchAdjustItem } from './requestBatchAdjustItem'
 
+/**
+ * 批量调整观众积分请求模型
+ */
 export interface RequestBatchAdjustPointsModel {
+  /** 待调整记录列表（1-500 条） */
   items: RequestBatchAdjustItem[]
-  /** @nullable */
+  /**
+   * 默认调整原因
+   * @nullable
+   */
   defaultReason?: string | null
 }

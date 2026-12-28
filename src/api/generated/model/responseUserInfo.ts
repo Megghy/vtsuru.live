@@ -9,29 +9,60 @@ import type { LiveReserveInfo } from './liveReserveInfo'
 import type { ResponseUserInfoExtra } from './responseUserInfoExtra'
 import type { StreamerBaseModel } from './streamerBaseModel'
 
+/**
+ * 用户完整公开信息及功能扩展配置。
+ */
 export interface ResponseUserInfo {
-  /** @nullable */
+  /**
+   * 展示页自定义别名。
+   * @nullable
+   */
   pageAlias?: string | null
+  /** 账号创建时间（Unix 时间戳）。 */
   createAt: number
+  /** 是否完成 B 站账号认证。 */
   isBiliVerified: boolean
-  /** @nullable */
+  /**
+   * B 站粉丝数。
+   * @nullable
+   */
   fansCount?: number | null
-  /** @nullable */
+  /**
+   * B 站获赞数。
+   * @nullable
+   */
   likeCount?: number | null
-  /** @nullable */
+  /**
+   * 当前大航海人数。
+   * @nullable
+   */
   guardsCount?: number | null
-  /** @nullable */
+  /**
+   * B 站 UID。
+   * @nullable
+   */
   biliId?: number | null
-  /** @nullable */
+  /**
+   * B 站直播间房间号。
+   * @nullable
+   */
   biliRoomId?: number | null
+  /** 当前是否支持在线点歌。 */
   canRequestSong: boolean
+  /** 是否已开通粉丝讨论区。 */
   hasForum: boolean
   streamerInfo: StreamerBaseModel
   liveReserve?: LiveReserveInfo
   extra?: ResponseUserInfoExtra
+  /** 站内用户名。 */
   name: string
+  /** 站内用户 ID。 */
   id: number
+  /** 是否已绑定 B 站账号。 */
   isBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
 }

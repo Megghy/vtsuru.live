@@ -6,22 +6,46 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * OBS 场景项目详情信息，包含草稿与已发布内容。
+ */
 export interface ResponseSceneProjectDetail {
+  /** 项目所属用户 ID。 */
   ownerUserId: number
+  /** 当前保存的草稿 JSON 内容。 */
   draftJson: string
-  /** @nullable */
+  /**
+   * 当前已发布的场景 JSON 内容。
+   * @nullable
+   */
   publishedJson?: string | null
-  /** @nullable */
+  /**
+   * 已发布场景 JSON 的 SHA-256 哈希值。
+   * @nullable
+   */
   publishedHash?: string | null
+  /** 场景项目 ID。 */
   id: number
+  /** 场景项目名称。 */
   name: string
+  /** 用于公开浏览与实时订阅的分享密钥。 */
   shareKey: string
+  /** 当前已发布版本号，未发布时为 0。 */
   publishedVersion: number
-  /** @nullable */
+  /**
+   * 当前激活的子场景 ID。
+   * @nullable
+   */
   activeSceneId?: string | null
+  /** 是否存在已发布版本。 */
   hasPublished: boolean
+  /** 创建时间（Unix 毫秒时间戳）。 */
   createTime: number
+  /** 最近更新时间（Unix 毫秒时间戳）。 */
   updateTime: number
-  /** @nullable */
+  /**
+   * 最近发布时间（Unix 毫秒时间戳），未发布时为空。
+   * @nullable
+   */
   publishTime?: number | null
 }

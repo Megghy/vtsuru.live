@@ -95,6 +95,10 @@ export const getGetApiOrgOrgIdUrl = (orgId: number) => {
   return `/api/org/${orgId}`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织的详细信息与当前成员权限。
+ */
 export const getApiOrgOrgId = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -119,6 +123,10 @@ export const getGetApiOrgOrgIdAnalyzeUrl = (orgId: number, params?: GetApiOrgOrg
   return stringifiedParams.length > 0 ? `/api/org/${orgId}/analyze?${stringifiedParams}` : `/api/org/${orgId}/analyze`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织的综合直播数据分析、趋势图表与主播排行。
+ */
 export const getApiOrgOrgIdAnalyze = async (
   orgId: number,
   params?: GetApiOrgOrgIdAnalyzeParams,
@@ -144,6 +152,10 @@ export const getGetApiOrgOrgIdAuditUrl = (orgId: number, params?: GetApiOrgOrgId
   return stringifiedParams.length > 0 ? `/api/org/${orgId}/audit?${stringifiedParams}` : `/api/org/${orgId}/audit`
 }
 
+/**
+ * 认证要求：需要组织权限 `ViewAudit`（不支持静态 Token）。
+ * @summary 分页查询指定组织的审计日志。
+ */
 export const getApiOrgOrgIdAudit = async (
   orgId: number,
   params?: GetApiOrgOrgIdAuditParams,
@@ -159,6 +171,10 @@ export const getPostApiOrgOrgIdDissolveUrl = (orgId: number) => {
   return `/api/org/${orgId}/dissolve`
 }
 
+/**
+ * 认证要求：需要组织管理员权限（不支持静态 Token）。
+ * @summary 解散指定组织并清理关联的成员、主播授权、分组与邀请记录（仅 Owner 可操作）。
+ */
 export const postApiOrgOrgIdDissolve = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -173,6 +189,10 @@ export const getGetApiOrgOrgIdGroupsUrl = (orgId: number) => {
   return `/api/org/${orgId}/groups`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取当前成员可访问的组织主播分组列表。
+ */
 export const getApiOrgOrgIdGroups = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -187,6 +207,10 @@ export const getPostApiOrgOrgIdGroupsUrl = (orgId: number) => {
   return `/api/org/${orgId}/groups`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 在指定组织内创建新的主播分组。
+ */
 export const postApiOrgOrgIdGroups = async (
   orgId: number,
   upsertOrgGroupModel?: UpsertOrgGroupModel,
@@ -218,6 +242,10 @@ export const getPostApiOrgOrgIdGroupsGroupIdDeleteUrl = (orgId: number, groupId:
   return `/api/org/${orgId}/groups/${groupId}/delete`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 删除指定组织主播分组，并清空相关主播的分组归属。
+ */
 export const postApiOrgOrgIdGroupsGroupIdDelete = async (
   orgId: number,
   groupId: number,
@@ -233,6 +261,10 @@ export const getPostApiOrgOrgIdGroupsGroupIdUpdateUrl = (orgId: number, groupId:
   return `/api/org/${orgId}/groups/${groupId}/update`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 更新指定组织主播分组的信息。
+ */
 export const postApiOrgOrgIdGroupsGroupIdUpdate = async (
   orgId: number,
   groupId: number,
@@ -275,6 +307,10 @@ export const getGetApiOrgOrgIdGuardsUrl = (orgId: number, params?: GetApiOrgOrgI
   return stringifiedParams.length > 0 ? `/api/org/${orgId}/guards?${stringifiedParams}` : `/api/org/${orgId}/guards`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织下授权主播的大航海成员汇总与明细。
+ */
 export const getApiOrgOrgIdGuards = async (
   orgId: number,
   params?: GetApiOrgOrgIdGuardsParams,
@@ -290,6 +326,10 @@ export const getGetApiOrgOrgIdInvitesMemberUrl = (orgId: number) => {
   return `/api/org/${orgId}/invites/member`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageMembers`（不支持静态 Token）。
+ * @summary 获取指定组织的成员邀请列表。
+ */
 export const getApiOrgOrgIdInvitesMember = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -304,6 +344,10 @@ export const getPostApiOrgOrgIdInvitesMemberUrl = (orgId: number) => {
   return `/api/org/${orgId}/invites/member`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageMembers`（不支持静态 Token）。
+ * @summary 创建组织成员邀请链接或定向邀请。
+ */
 export const postApiOrgOrgIdInvitesMember = async (
   orgId: number,
   createOrgInviteModel?: CreateOrgInviteModel,
@@ -347,6 +391,10 @@ export const getPostApiOrgOrgIdInvitesRevokeUrl = (orgId: number, params?: PostA
     : `/api/org/${orgId}/invites/revoke`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 撤销指定组织的成员邀请或主播授权邀请。
+ */
 export const postApiOrgOrgIdInvitesRevoke = async (
   orgId: number,
   params?: PostApiOrgOrgIdInvitesRevokeParams,
@@ -362,6 +410,10 @@ export const getGetApiOrgOrgIdInvitesStreamerUrl = (orgId: number) => {
   return `/api/org/${orgId}/invites/streamer`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 获取指定组织的主播授权邀请列表。
+ */
 export const getApiOrgOrgIdInvitesStreamer = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -376,6 +428,10 @@ export const getPostApiOrgOrgIdInvitesStreamerUrl = (orgId: number) => {
   return `/api/org/${orgId}/invites/streamer`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 创建主播授权邀请链接或定向邀请。
+ */
 export const postApiOrgOrgIdInvitesStreamer = async (
   orgId: number,
   createOrgStreamerInviteModel?: CreateOrgStreamerInviteModel,
@@ -407,6 +463,10 @@ export const getPostApiOrgOrgIdLeaveUrl = (orgId: number) => {
   return `/api/org/${orgId}/leave`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 当前成员退出指定组织，同时解除自身在该组织的主播授权。
+ */
 export const postApiOrgOrgIdLeave = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -431,6 +491,10 @@ export const getGetApiOrgOrgIdLivesUrl = (orgId: number, params?: GetApiOrgOrgId
   return stringifiedParams.length > 0 ? `/api/org/${orgId}/lives?${stringifiedParams}` : `/api/org/${orgId}/lives`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织下授权主播的直播场次列表。
+ */
 export const getApiOrgOrgIdLives = async (
   orgId: number,
   params?: GetApiOrgOrgIdLivesParams,
@@ -462,6 +526,10 @@ export const getGetApiOrgOrgIdLivesLiveIdDetailUrl = (
     : `/api/org/${orgId}/lives/${liveId}/detail`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织下某个直播场次的详情与代表性事件。
+ */
 export const getApiOrgOrgIdLivesLiveIdDetail = async (
   orgId: number,
   liveId: string,
@@ -481,6 +549,10 @@ export const getPostApiOrgOrgIdMemberPermissionUrl = (orgId: number) => {
   return `/api/org/${orgId}/member/permission`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageMembers`（不支持静态 Token）。
+ * @summary 更新指定组织成员的细粒度权限、预设及可访问分组范围。
+ */
 export const postApiOrgOrgIdMemberPermission = async (
   orgId: number,
   updateOrgMemberPermissionModel?: UpdateOrgMemberPermissionModel,
@@ -512,6 +584,10 @@ export const getPostApiOrgOrgIdMemberRemoveUrl = (orgId: number) => {
   return `/api/org/${orgId}/member/remove`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageMembers`（不支持静态 Token）。
+ * @summary 从指定组织中移除成员，并同步解除其主播授权。
+ */
 export const postApiOrgOrgIdMemberRemove = async (
   orgId: number,
   removeOrgMemberModel?: RemoveOrgMemberModel,
@@ -543,6 +619,10 @@ export const getPostApiOrgOrgIdMemberRoleUrl = (orgId: number) => {
   return `/api/org/${orgId}/member/role`
 }
 
+/**
+ * 认证要求：需要组织管理员权限（不支持静态 Token）。
+ * @summary 调整指定组织成员的角色（仅 Owner 可操作）。
+ */
 export const postApiOrgOrgIdMemberRole = async (
   orgId: number,
   updateOrgMemberRoleModel?: UpdateOrgMemberRoleModel,
@@ -574,6 +654,10 @@ export const getGetApiOrgOrgIdMembersUrl = (orgId: number) => {
   return `/api/org/${orgId}/members`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织的成员列表及其权限配置。
+ */
 export const getApiOrgOrgIdMembers = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -600,6 +684,10 @@ export const getGetApiOrgOrgIdPointsGoodsUrl = (orgId: number, params?: GetApiOr
     : `/api/org/${orgId}/points/goods`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 分页查询组织代管主播的积分商品列表。
+ */
 export const getApiOrgOrgIdPointsGoods = async (
   orgId: number,
   params?: GetApiOrgOrgIdPointsGoodsParams,
@@ -615,6 +703,10 @@ export const getPostApiOrgOrgIdPointsGoodsStatusUrl = (orgId: number) => {
   return `/api/org/${orgId}/points/goods/status`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 批量更新组织代管积分商品的上架状态。
+ */
 export const postApiOrgOrgIdPointsGoodsStatus = async (
   orgId: number,
   updateOrgPointGoodsStatusModel?: UpdateOrgPointGoodsStatusModel,
@@ -646,6 +738,10 @@ export const getPostApiOrgOrgIdPointsGoodsUpsertUrl = (orgId: number) => {
   return `/api/org/${orgId}/points/goods/upsert`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 新增或更新组织代管主播的积分商品。
+ */
 export const postApiOrgOrgIdPointsGoodsUpsert = async (
   orgId: number,
   upsertOrgPointGoodsModel?: UpsertOrgPointGoodsModel,
@@ -689,6 +785,10 @@ export const getGetApiOrgOrgIdPointsOrdersUrl = (orgId: number, params?: GetApiO
     : `/api/org/${orgId}/points/orders`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrders`（不支持静态 Token）。
+ * @summary 分页查询组织代管主播的积分兑换订单列表。
+ */
 export const getApiOrgOrgIdPointsOrders = async (
   orgId: number,
   params?: GetApiOrgOrgIdPointsOrdersParams,
@@ -707,6 +807,10 @@ export const getPostApiOrgOrgIdPointsOrdersBatchExpressUrl = (orgId: number) => 
   return `/api/org/${orgId}/points/orders/batch-express`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrders`（不支持静态 Token）。
+ * @summary 批量回填组织代管实物订单的快递公司与单号。
+ */
 export const postApiOrgOrgIdPointsOrdersBatchExpress = async (
   orgId: number,
   requestBatchUpdateExpressModel?: RequestBatchUpdateExpressModel,
@@ -741,6 +845,10 @@ export const getPostApiOrgOrgIdPointsOrdersExpressUrl = (orgId: number) => {
   return `/api/org/${orgId}/points/orders/express`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrders`（不支持静态 Token）。
+ * @summary 更新单个组织代管实物订单的快递信息。
+ */
 export const postApiOrgOrgIdPointsOrdersExpress = async (
   orgId: number,
   updateOrgOrderExpressModel?: UpdateOrgOrderExpressModel,
@@ -772,6 +880,10 @@ export const getPostApiOrgOrgIdPointsOrdersServiceUpdateUrl = (orgId: number) =>
   return `/api/org/${orgId}/points/orders/service-update`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrders`（不支持静态 Token）。
+ * @summary 更新组织代管服务类订单的状态、预约时间或交付信息。
+ */
 export const postApiOrgOrgIdPointsOrdersServiceUpdate = async (
   orgId: number,
   updateOrgServiceOrderModel?: UpdateOrgServiceOrderModel,
@@ -806,6 +918,10 @@ export const getPostApiOrgOrgIdPointsOrdersStatusUrl = (orgId: number) => {
   return `/api/org/${orgId}/points/orders/status`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrders`（不支持静态 Token）。
+ * @summary 批量更新组织代管普通订单状态。
+ */
 export const postApiOrgOrgIdPointsOrdersStatus = async (
   orgId: number,
   updateOrgOrdersStatusModel?: UpdateOrgOrdersStatusModel,
@@ -852,6 +968,10 @@ export const getGetApiOrgOrgIdPointsSettingsDetailUrl = (
     : `/api/org/${orgId}/points/settings/detail`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 获取指定授权主播的积分系统配置详情。
+ */
 export const getApiOrgOrgIdPointsSettingsDetail = async (
   orgId: number,
   params?: GetApiOrgOrgIdPointsSettingsDetailParams,
@@ -882,6 +1002,10 @@ export const getPostApiOrgOrgIdPointsSettingsUpdateUrl = (
     : `/api/org/${orgId}/points/settings/update`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 更新指定授权主播的积分系统配置。
+ */
 export const postApiOrgOrgIdPointsSettingsUpdate = async (
   orgId: number,
   settingPoint?: SettingPoint,
@@ -926,6 +1050,10 @@ export const getGetApiOrgOrgIdPointsStatsUrl = (orgId: number, params?: GetApiOr
     : `/api/org/${orgId}/points/stats`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 获取指定组织代管范围内的积分与订单统计数据。
+ */
 export const getApiOrgOrgIdPointsStats = async (
   orgId: number,
   params?: GetApiOrgOrgIdPointsStatsParams,
@@ -953,6 +1081,10 @@ export const getGetApiOrgOrgIdPointsUsersUrl = (orgId: number, params?: GetApiOr
     : `/api/org/${orgId}/points/users`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 分页查询组织代管主播下的观众积分账户列表。
+ */
 export const getApiOrgOrgIdPointsUsers = async (
   orgId: number,
   params?: GetApiOrgOrgIdPointsUsersParams,
@@ -968,6 +1100,10 @@ export const getPostApiOrgOrgIdPointsUsersAdjustUrl = (orgId: number) => {
   return `/api/org/${orgId}/points/users/adjust`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManagePoints`（不支持静态 Token）。
+ * @summary 组织代管手动调整指定主播下某观众的积分余额。
+ */
 export const postApiOrgOrgIdPointsUsersAdjust = async (
   orgId: number,
   adjustOrgUserPointModel?: AdjustOrgUserPointModel,
@@ -1011,6 +1147,10 @@ export const getGetApiOrgOrgIdReportMonthlyUrl = (orgId: number, params?: GetApi
     : `/api/org/${orgId}/report/monthly`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织的月度考核与直播数据报表。
+ */
 export const getApiOrgOrgIdReportMonthly = async (
   orgId: number,
   params?: GetApiOrgOrgIdReportMonthlyParams,
@@ -1041,6 +1181,12 @@ export const getGetApiOrgOrgIdSchedulesUrl = (orgId: number, params?: GetApiOrgO
     : `/api/org/${orgId}/schedules`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织在某 ISO 周内各授权主播的直播日程。
+ */
 export const getApiOrgOrgIdSchedules = async (
   orgId: number,
   params?: GetApiOrgOrgIdSchedulesParams,
@@ -1056,6 +1202,12 @@ export const getPostApiOrgOrgIdSchedulesUpdateUrl = (orgId: number) => {
   return `/api/org/${orgId}/schedules/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageSchedule`（不支持静态 Token）。
+ * @summary 代编辑指定授权主播在某 ISO 周的直播日程。
+ */
 export const postApiOrgOrgIdSchedulesUpdate = async (
   orgId: number,
   requestOrgUpdateScheduleModel?: RequestOrgUpdateScheduleModel,
@@ -1087,6 +1239,12 @@ export const getGetApiOrgOrgIdSettingsUrl = (orgId: number) => {
   return `/api/org/${orgId}/settings`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 获取指定组织的公开页与 Webhook 配置。
+ */
 export const getApiOrgOrgIdSettings = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1101,6 +1259,12 @@ export const getPostApiOrgOrgIdSettingsPublicUrl = (orgId: number) => {
   return `/api/org/${orgId}/settings/public`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 更新指定组织的公开展示页配置。
+ */
 export const postApiOrgOrgIdSettingsPublic = async (
   orgId: number,
   requestUpdateOrgPublicSettings?: RequestUpdateOrgPublicSettings,
@@ -1132,6 +1296,10 @@ export const getPostApiOrgOrgIdStreamerRemoveUrl = (orgId: number) => {
   return `/api/org/${orgId}/streamer/remove`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 移除指定组织内的主播授权绑定。
+ */
 export const postApiOrgOrgIdStreamerRemove = async (
   orgId: number,
   removeOrgStreamerModel?: RemoveOrgStreamerModel,
@@ -1163,6 +1331,10 @@ export const getPostApiOrgOrgIdStreamerRevokeSelfUrl = (orgId: number) => {
   return `/api/org/${orgId}/streamer/revoke-self`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 主播主动撤销对指定组织的全部授权。
+ */
 export const postApiOrgOrgIdStreamerRevokeSelf = async (
   orgId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1177,6 +1349,10 @@ export const getPostApiOrgOrgIdStreamerSelfPermissionUrl = (orgId: number) => {
   return `/api/org/${orgId}/streamer/self-permission`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 主播自助更新指定组织的积分代管与日程代编辑授权。
+ */
 export const postApiOrgOrgIdStreamerSelfPermission = async (
   orgId: number,
   updateStreamerSelfPermissionModel?: UpdateStreamerSelfPermissionModel,
@@ -1208,6 +1384,10 @@ export const getPostApiOrgOrgIdStreamerUpdateUrl = (orgId: number) => {
   return `/api/org/${orgId}/streamer/update`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageStreamers`（不支持静态 Token）。
+ * @summary 更新指定组织内主播的备注、分组、标签、月度目标或解除授权状态。
+ */
 export const postApiOrgOrgIdStreamerUpdate = async (
   orgId: number,
   updateOrgStreamerModel?: UpdateOrgStreamerModel,
@@ -1251,6 +1431,10 @@ export const getGetApiOrgOrgIdStreamersUrl = (orgId: number, params?: GetApiOrgO
     : `/api/org/${orgId}/streamers`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织内的主播列表。
+ */
 export const getApiOrgOrgIdStreamers = async (
   orgId: number,
   params?: GetApiOrgOrgIdStreamersParams,
@@ -1282,6 +1466,10 @@ export const getGetApiOrgOrgIdStreamersStreamerUserIdDetailUrl = (
     : `/api/org/${orgId}/streamers/${streamerUserId}/detail`
 }
 
+/**
+ * 认证要求：需要组织成员身份（不支持静态 Token）。
+ * @summary 获取指定组织内单个主播的统计汇总、开播热力图与场次分页列表。
+ */
 export const getApiOrgOrgIdStreamersStreamerUserIdDetail = async (
   orgId: number,
   streamerUserId: number,
@@ -1301,6 +1489,10 @@ export const getPostApiOrgOrgIdTransferOwnerUrl = (orgId: number) => {
   return `/api/org/${orgId}/transfer-owner`
 }
 
+/**
+ * 认证要求：需要组织管理员权限（不支持静态 Token）。
+ * @summary 将指定组织的所有权移交给其他成员（仅 Owner 可操作）。
+ */
 export const postApiOrgOrgIdTransferOwner = async (
   orgId: number,
   transferOrgOwnerModel?: TransferOrgOwnerModel,
@@ -1332,6 +1524,10 @@ export const getPostApiOrgOrgIdUpdateUrl = (orgId: number) => {
   return `/api/org/${orgId}/update`
 }
 
+/**
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 更新指定组织的名称与简介。
+ */
 export const postApiOrgOrgIdUpdate = async (
   orgId: number,
   updateOrgModel?: UpdateOrgModel,
@@ -1363,6 +1559,12 @@ export const getPostApiOrgOrgIdWebhookUrl = (orgId: number) => {
   return `/api/org/${orgId}/webhook`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 更新指定组织的 Webhook 推送配置。
+ */
 export const postApiOrgOrgIdWebhook = async (
   orgId: number,
   requestUpdateOrgWebhook?: RequestUpdateOrgWebhook,
@@ -1409,6 +1611,12 @@ export const getPostApiOrgOrgIdWebhookSendSummaryUrl = (
     : `/api/org/${orgId}/webhook/send-summary`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 手动触发发送指定日期的公会开播简报到已保存的 Webhook。
+ */
 export const postApiOrgOrgIdWebhookSendSummary = async (
   orgId: number,
   params?: PostApiOrgOrgIdWebhookSendSummaryParams,
@@ -1427,6 +1635,12 @@ export const getPostApiOrgOrgIdWebhookTestUrl = (orgId: number) => {
   return `/api/org/${orgId}/webhook/test`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 认证要求：需要组织权限 `ManageOrg`（不支持静态 Token）。
+ * @summary 向目标 Webhook 地址发送一条测试通知。
+ */
 export const postApiOrgOrgIdWebhookTest = async (
   orgId: number,
   requestTestOrgWebhook?: RequestTestOrgWebhook,
@@ -1458,6 +1672,10 @@ export const getPostApiOrgCreateUrl = () => {
   return `/api/org/create`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 创建新的组织并将当前用户设为 Owner。
+ */
 export const postApiOrgCreate = async (
   createOrgModel?: CreateOrgModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1500,6 +1718,10 @@ export const getPostApiOrgInviteMemberAcceptUrl = (params?: PostApiOrgInviteMemb
     : `/api/org/invite/member/accept`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 接受组织成员邀请并加入组织。
+ */
 export const postApiOrgInviteMemberAccept = async (
   params?: PostApiOrgInviteMemberAcceptParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1526,6 +1748,10 @@ export const getPostApiOrgInviteMemberRejectUrl = (params?: PostApiOrgInviteMemb
     : `/api/org/invite/member/reject`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 拒绝定向组织成员邀请。
+ */
 export const postApiOrgInviteMemberReject = async (
   params?: PostApiOrgInviteMemberRejectParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1550,6 +1776,9 @@ export const getGetApiOrgInvitePreviewUrl = (params?: GetApiOrgInvitePreviewPara
   return stringifiedParams.length > 0 ? `/api/org/invite/preview?${stringifiedParams}` : `/api/org/invite/preview`
 }
 
+/**
+ * @summary 预览指定组织邀请的详细信息。
+ */
 export const getApiOrgInvitePreview = async (
   params?: GetApiOrgInvitePreviewParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1576,6 +1805,10 @@ export const getPostApiOrgInviteStreamerAcceptUrl = (params?: PostApiOrgInviteSt
     : `/api/org/invite/streamer/accept`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 接受主播授权邀请并授权组织访问直播数据。
+ */
 export const postApiOrgInviteStreamerAccept = async (
   params?: PostApiOrgInviteStreamerAcceptParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1602,6 +1835,10 @@ export const getPostApiOrgInviteStreamerRejectUrl = (params?: PostApiOrgInviteSt
     : `/api/org/invite/streamer/reject`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 拒绝定向主播授权邀请。
+ */
 export const postApiOrgInviteStreamerReject = async (
   params?: PostApiOrgInviteStreamerRejectParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1616,6 +1853,10 @@ export const getGetApiOrgMyAuthorizedUrl = () => {
   return `/api/org/my-authorized`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前用户作为主播已授权的所有组织列表。
+ */
 export const getApiOrgMyAuthorized = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseMyAuthorizedOrgModel> => {
@@ -1629,6 +1870,10 @@ export const getGetApiOrgMyUrl = () => {
   return `/api/org/my`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前登录用户加入的组织列表。
+ */
 export const getApiOrgMy = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfOrgInfoModel> => {
@@ -1642,6 +1887,9 @@ export const getGetApiOrgPublicSlugOrIdUrl = (slugOrId: string) => {
   return `/api/org/public/${slugOrId}`
 }
 
+/**
+ * @summary 通过组织短链或 ID 获取对外公开展示页数据。
+ */
 export const getApiOrgPublicSlugOrId = async (
   slugOrId: string,
   options?: Parameters<typeof vtsuruMutator>[1],

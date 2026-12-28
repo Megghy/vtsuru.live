@@ -8,11 +8,16 @@
 import type { ResponseResultOfDictionaryOfStringInt32Data } from './responseResultOfDictionaryOfStringInt32Data'
 
 /**
- * 统一响应信封：code / message / data
+ * 泛型统一响应信封。
  */
 export interface ResponseResultOfDictionaryOfStringInt32 {
+  /** 响应提示消息。 */
   message: string
+  /** 业务状态码（200 表示成功）。 */
   code: number
-  /** @nullable */
+  /**
+   * 响应业务数据。
+   * @nullable
+   */
   data: ResponseResultOfDictionaryOfStringInt32Data
 }

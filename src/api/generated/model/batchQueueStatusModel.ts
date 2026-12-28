@@ -7,8 +7,13 @@
  */
 import type { QueueStatus } from './queueStatus'
 
+/**
+ * 批量更新排队状态请求模型。
+ */
 export interface BatchQueueStatusModel {
+  /** 目标排队记录 ID 数组。 */
   ids: number[]
   status: QueueStatus
+  /** 取消时是否退回积分。 */
   refundPoint: boolean
 }

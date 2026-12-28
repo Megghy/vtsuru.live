@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 采集端错误状态字典。
+ */
 export type RequestEventModelV3Error = { [key: string]: string }

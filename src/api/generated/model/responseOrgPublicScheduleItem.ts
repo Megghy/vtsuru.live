@@ -6,20 +6,44 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织公开页中的单条本周日程项。
+ */
 export interface ResponseOrgPublicScheduleItem {
+  /** 主播用户 ID。 */
   streamerId: number
+  /** 主播显示名称。 */
   streamerName: string
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   streamerFaceUrl?: string | null
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
+  /** 星期索引（0 表示周一，6 表示周日）。 */
   dayOfWeek: number
-  /** @nullable */
+  /**
+   * 开播时间文本。
+   * @nullable
+   */
   time?: string | null
-  /** @nullable */
+  /**
+   * 日程标题。
+   * @nullable
+   */
   title?: string | null
-  /** @nullable */
+  /**
+   * 日程标签文本。
+   * @nullable
+   */
   tag?: string | null
-  /** @nullable */
+  /**
+   * 日程标签颜色。
+   * @nullable
+   */
   tagColor?: string | null
 }

@@ -6,36 +6,49 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 收货地址信息。
+ */
 export interface ShippingAddressInfo {
-  /** @nullable */
+  /**
+   * 地址记录 ID。
+   * @nullable
+   */
   id?: string | null
   /**
+   * 省份名称。
    * @minLength 0
    * @maxLength 20
    */
   province: string
   /**
+   * 城市名称。
    * @minLength 0
    * @maxLength 20
    */
   city: string
   /**
+   * 区或县名称。
    * @minLength 0
    * @maxLength 20
    */
   district: string
   /**
+   * 街道名称。
    * @minLength 0
    * @maxLength 20
    */
   street: string
   /**
+   * 详细地址。
    * @minLength 0
    * @maxLength 100
    */
   address: string
+  /** 联系电话号码。 */
   phone: number
   /**
+   * 收件人姓名。
    * @minLength 0
    * @maxLength 20
    */

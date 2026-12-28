@@ -9,10 +9,19 @@ import type { FileKind } from './fileKind'
 
 export type GetApiFilesListParams = {
   /**
-   * 允许上传的内容大类，与具体扩展名解耦。
+   * 可选文件类型筛选。
    */
   kind?: FileKind
+  /**
+   * 可选存储区名称筛选。
+   */
   store?: string
+  /**
+   * 页码（从 1 开始）。
+   */
   page?: number
+  /**
+   * 每页数量（1–100）。
+   */
   pageSize?: number
 }

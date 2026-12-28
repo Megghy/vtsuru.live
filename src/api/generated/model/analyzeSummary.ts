@@ -7,6 +7,9 @@
  */
 import type { AnalyzePeriodSummary } from './analyzePeriodSummary'
 
+/**
+ * 直播数据分析多周期汇总。
+ */
 export interface AnalyzeSummary {
   last7Days: AnalyzePeriodSummary
   last30Days: AnalyzePeriodSummary

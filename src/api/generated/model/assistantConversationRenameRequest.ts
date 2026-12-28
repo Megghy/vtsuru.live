@@ -10,5 +10,6 @@
  * 重命名会话请求
  */
 export interface AssistantConversationRenameRequest {
+  /** 新会话标题。 */
   title: string
 }

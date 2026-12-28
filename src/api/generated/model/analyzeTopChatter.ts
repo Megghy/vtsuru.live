@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 弹幕活跃排行榜条目。
+ */
 export interface AnalyzeTopChatter {
+  /** 用户昵称。 */
   name: string
+  /** 累计发送弹幕条数。 */
   danmakuCount: number
+  /** 最近一次发言时间戳。 */
   lastTime: number
 }

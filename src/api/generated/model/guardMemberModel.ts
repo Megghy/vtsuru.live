@@ -6,11 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 舰长成员信息。
+ */
 export interface GuardMemberModel {
+  /** 成员匿名唯一标识。 */
   guardOUId: string
+  /** 成员用户名。 */
   username: string
+  /** 大航海等级名称（总督、提督、舰长）。 */
   guardLevel: string
+  /** 陪伴天数。 */
   accompanyDays: number
+  /** 当前是否在任。 */
   isActive: boolean
+  /** 最近更新时间（yyyy-MM-dd HH:mm:ss）。 */
   lastUpdateTime: string
 }

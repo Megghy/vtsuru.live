@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播预约人数变化采样点。
+ */
 export interface ResponseReservationPointModel {
+  /** 采样日期（Unix 毫秒时间戳）。 */
   time: number
+  /** 预约总人数。 */
   total: number
 }

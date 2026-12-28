@@ -8,24 +8,50 @@
 import type { EventDataTypes } from './eventDataTypes'
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 外部客户端上报的弹幕或礼物投票事件。
+ */
 export interface RequestProcessVoteEvent {
   type: EventDataTypes
-  /** @nullable */
+  /**
+   * 发送者昵称。
+   * @nullable
+   */
   uname?: string | null
-  /** @nullable */
+  /**
+   * 发送者 B 站 UID。
+   * @nullable
+   */
   uid?: number | null
-  /** @nullable */
+  /**
+   * 发送者开放平台 OpenId。
+   * @nullable
+   */
   open_id?: string | null
-  /** @nullable */
+  /**
+   * 弹幕正文或礼物名称。
+   * @nullable
+   */
   msg?: string | null
+  /** 事件发生时间戳。 */
   time: number
+  /** 礼物或消息数量。 */
   num: number
+  /** 礼物单价或总价金额。 */
   price: number
   guard_level: GuardLevel
+  /** 发送者粉丝牌等级。 */
   fans_medal_level: number
-  /** @nullable */
+  /**
+   * 发送者粉丝牌名称。
+   * @nullable
+   */
   fans_medal_name?: string | null
+  /** 是否佩戴粉丝牌。 */
   fans_medal_wearing_status: boolean
-  /** @nullable */
+  /**
+   * 事件去重 ID。
+   * @nullable
+   */
   eventId?: string | null
 }

@@ -7,6 +7,12 @@
  */
 
 export type PostApiVideoCollectFinishParams = {
+  /**
+   * 征集表 ID 或短 ID。
+   */
   id?: string
+  /**
+   * true 表示关闭，false 表示重新开启。
+   */
   finish?: boolean
 }

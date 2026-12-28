@@ -8,15 +8,29 @@
 import type { GoodsStatus } from './goodsStatus'
 import type { GoodsTypes } from './goodsTypes'
 
+/**
+ * 组织视角下的积分商城商品条目。
+ */
 export interface OrgPointGoodsItem {
+  /** 商品 ID。 */
   id: number
+  /** 商品名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 商品描述。
+   * @nullable
+   */
   description?: string | null
+  /** 商品兑换积分价格。 */
   price: number
+  /** 商品库存数量。 */
   stock: number
+  /** 所属主播用户 ID。 */
   streamerId: number
-  /** @nullable */
+  /**
+   * 所属主播昵称。
+   * @nullable
+   */
   streamerName?: string | null
   status: GoodsStatus
   type: GoodsTypes

@@ -6,13 +6,28 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 合并两份粉丝档案请求。
+ */
 export interface MergeFanProfileRequest {
-  /** @nullable */
+  /**
+   * 合并目标档案的身份 ID。
+   * @nullable
+   */
   targetOUId?: string | null
-  /** @nullable */
+  /**
+   * 合并目标档案的 B 站 UID。
+   * @nullable
+   */
   targetUId?: number | null
-  /** @nullable */
+  /**
+   * 待并入源档案的身份 ID。
+   * @nullable
+   */
   sourceOUId?: string | null
-  /** @nullable */
+  /**
+   * 待并入源档案的 B 站 UID。
+   * @nullable
+   */
   sourceUId?: number | null
 }

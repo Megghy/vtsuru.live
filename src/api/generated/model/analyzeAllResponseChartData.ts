@@ -7,4 +7,7 @@
  */
 import type { AnalyzeChartPoint } from './analyzeChartPoint'
 
+/**
+ * 按时间戳索引的图表趋势数据。
+ */
 export type AnalyzeAllResponseChartData = { [key: string]: AnalyzeChartPoint }

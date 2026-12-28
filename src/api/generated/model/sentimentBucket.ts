@@ -6,13 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单个时间分桶内的弹幕情绪分布。
+ */
 export interface SentimentBucket {
+  /** 分桶起始时间戳（Unix 毫秒）。 */
   startAt: number
+  /** 分桶结束时间戳（Unix 毫秒）。 */
   endAt: number
+  /** 本地时间标签（HH:mm）。 */
   label: string
+  /** 分桶内样本总数。 */
   count: number
+  /** 正向弹幕数量。 */
   positive: number
+  /** 中性弹幕数量。 */
   neutral: number
+  /** 负向弹幕数量。 */
   negative: number
+  /** 分桶内平均情绪极性分。 */
   avgPolarity: number
 }

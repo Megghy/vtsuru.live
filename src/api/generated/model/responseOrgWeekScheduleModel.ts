@@ -7,8 +7,14 @@
  */
 import type { ResponseOrgStreamerScheduleRow } from './responseOrgStreamerScheduleRow'
 
+/**
+ * 组织指定 ISO 周的全体主播日程响应数据。
+ */
 export interface ResponseOrgWeekScheduleModel {
+  /** ISO 年份。 */
   year: number
+  /** ISO 周次。 */
   week: number
+  /** 各主播本周日程列表。 */
   streamers: ResponseOrgStreamerScheduleRow[]
 }

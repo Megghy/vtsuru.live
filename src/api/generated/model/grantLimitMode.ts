@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 奖励领取次数限制模式。
+ *
+ * 可选值：0 = Unlimited（不限制次数。）；1 = OncePerMonth（每月限领一次。）；2 = OnceForever（永久限领一次。）
+ */
 export enum GrantLimitMode {
   Unlimited = 0,
   OncePerMonth = 1,

@@ -6,11 +6,21 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝积分与签到摘要。
+ */
 export interface FanPointSummary {
+  /** 当前积分余额。 */
   point: number
+  /** 当前连续签到天数。 */
   consecutiveCheckInDays: number
+  /** 累计签到天数。 */
   totalCheckInDays: number
-  /** @nullable */
+  /**
+   * 最近签到时间。
+   * @nullable
+   */
   lastCheckInTime?: string | null
+  /** 累计兑换订单数。 */
   orderCount: number
 }

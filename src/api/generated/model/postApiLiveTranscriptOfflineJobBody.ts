@@ -7,7 +7,10 @@
  */
 
 export type PostApiLiveTranscriptOfflineJobBody = {
+  /** 关联的直播场次 ID。 */
   liveId?: string
+  /** 录播音频或视频文件（不超过 512 MB）。 */
   file?: Blob | File
+  /** 识别语言代码，默认 zh。 */
   language?: string
 }

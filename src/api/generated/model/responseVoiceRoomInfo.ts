@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 连麦房间基本信息。
+ */
 export interface ResponseVoiceRoomInfo {
+  /** 房间码。 */
   roomCode: string
+  /** 房主用户 ID。 */
   hostUserId: number
+  /** 房间创建时间（Unix 毫秒时间戳）。 */
   createdAt: number
+  /** 房间是否处于锁定状态。 */
   isLocked: boolean
+  /** 当前房间成员数。 */
   memberCount: number
 }

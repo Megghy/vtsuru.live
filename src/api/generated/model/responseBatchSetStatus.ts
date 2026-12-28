@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量更新视频审核状态结果统计。
+ */
 export interface ResponseBatchSetStatus {
+  /** 实际更新数量。 */
   updated: number
+  /** 状态未变化而跳过数量。 */
   skipped: number
+  /** 不存在或超出上限导致失败的 BV 号列表。 */
   failed: string[]
 }

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { CloudRain, Crown, Gift, PackageOpen, Sparkles, TrendingDown, TrendingUp } from 'lucide-vue-next'
+import {
+  CloudRain,
+  Crown,
+  Gift,
+  PackageOpen,
+  Search,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -7,7 +16,7 @@ import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import { DEFAULT_MYSTERY_BOX_STATE, formatYuan, roundYuan } from './types'
-import type { MysteryBoxAction, MysteryBoxLastPull, MysteryBoxState } from './types'
+import type { MysteryBoxAction, MysteryBoxLastPull, MysteryBoxQueryResult, MysteryBoxState } from './types'
 
 const props = defineProps<{
   channelId?: string
@@ -33,6 +42,17 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 const netProfit = computed(() => roundYuan(state.value.totalValue - state.value.totalCost))
 const isPositive = computed(() => netProfit.value >= 0)
 
+const periodBadgeLabel = computed(() => {
+  const map: Record<string, string> = {
+    session: '本场',
+    day: '今日',
+    week: '本周',
+    month: '本月',
+    year: '年度',
+  }
+  return map[state.value.activePeriod ?? 'session'] ?? '本场'
+})
+
 const luckyRank = computed(() => {
   if (!state.value.userStats.length) return []
   return state.value.userStats.toSorted((a, b) => b.netProfit - a.netProfit || b.totalValue - a.totalValue).slice(0, 2)
@@ -56,8 +76,13 @@ function onAvatarError(key: string) {
 
 const topGifts = computed(() => state.value.giftStats.slice(0, 4))
 
-// 最新一发飘字/闪卡动效
+// 最新一发飘字/大爆庆祝动效
 const flashPull = ref<MysteryBoxLastPull | null>(null)
+const isMegaFlash = computed(() => {
+  if (!flashPull.value) return false
+  const threshold = Math.max(1, Number(state.value.highValueThresholdYuan ?? 50))
+  return flashPull.value.profit > 0 && flashPull.value.value >= threshold
+})
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let lastFlashedId = ''
 let hasInitialized = false
@@ -67,10 +92,66 @@ function triggerFlash(pull: MysteryBoxLastPull) {
   lastFlashedId = pull.id
   flashPull.value = pull
   if (flashTimer) clearTimeout(flashTimer)
+  const threshold = Math.max(1, Number(state.value.highValueThresholdYuan ?? 50))
+  const holdMs = pull.profit > 0 && pull.value >= threshold ? 4600 : 3200
   flashTimer = setTimeout(() => {
     flashPull.value = null
-  }, 3200)
+  }, holdMs)
 }
+
+// 弹幕自助查询结果浮卡
+const queryCard = ref<MysteryBoxQueryResult | null>(null)
+let queryTimer: ReturnType<typeof setTimeout> | undefined
+
+function showQueryResult(result: MysteryBoxQueryResult) {
+  queryCard.value = result
+  if (queryTimer) clearTimeout(queryTimer)
+  queryTimer = setTimeout(() => {
+    queryCard.value = null
+  }, 5600)
+}
+
+// 定时轮播欧皇/非酋播报条
+const broadcastBanner = ref<{ title: string; subtitle: string } | null>(null)
+let broadcastHideTimer: ReturnType<typeof setTimeout> | undefined
+let rotateTimer: ReturnType<typeof setInterval> | undefined
+let rotateStep = 0
+
+function showBroadcast(title: string, subtitle: string) {
+  broadcastBanner.value = { title, subtitle }
+  if (broadcastHideTimer) clearTimeout(broadcastHideTimer)
+  broadcastHideTimer = setTimeout(() => {
+    broadcastBanner.value = null
+  }, 4200)
+}
+
+function resetRotateTimer() {
+  if (rotateTimer) {
+    clearInterval(rotateTimer)
+    rotateTimer = undefined
+  }
+  const sec = Number(state.value.autoRotateRankSec ?? 0)
+  if (!Number.isFinite(sec) || sec <= 0) return
+  rotateTimer = setInterval(() => {
+    const showLucky = rotateStep % 2 === 0
+    rotateStep++
+    if (showLucky && luckyRank.value[0]) {
+      const top = luckyRank.value[0]
+      showBroadcast(
+        `当前欧皇 · ${top.uname}`,
+        `共拆 ${top.opens} 盒 · 净盈亏 ${formatYuan(top.netProfit, true)}`,
+      )
+    } else if (!showLucky && unluckyRank.value[0]) {
+      const bottom = unluckyRank.value[0]
+      showBroadcast(
+        `当前非酋 · ${bottom.uname}`,
+        `共拆 ${bottom.opens} 盒 · 净盈亏 ${formatYuan(bottom.netProfit, true)}`,
+      )
+    }
+  }, Math.max(8, sec) * 1000)
+}
+
+watch(() => state.value.autoRotateRankSec, resetRotateTimer, { immediate: true })
 
 watch(
   () => state.value.lastPull?.id,
@@ -97,9 +178,15 @@ onMounted(() => {
     if (action.type === 'PULL_FLASH') {
       hasInitialized = true
       triggerFlash(action.pull)
+    } else if (action.type === 'QUERY_USER_RESULT') {
+      showQueryResult(action.result)
+    } else if (action.type === 'BROADCAST_RANK') {
+      showBroadcast(action.title, action.subtitle)
     } else if (action.type === 'RESET') {
       hasInitialized = true
       flashPull.value = null
+      queryCard.value = null
+      broadcastBanner.value = null
       lastFlashedId = ''
       failedAvatars.value = {}
     }
@@ -109,6 +196,9 @@ onMounted(() => {
 onUnmounted(() => {
   disposeAction?.()
   if (flashTimer) clearTimeout(flashTimer)
+  if (queryTimer) clearTimeout(queryTimer)
+  if (broadcastHideTimer) clearTimeout(broadcastHideTimer)
+  if (rotateTimer) clearInterval(rotateTimer)
 })
 </script>
 
@@ -118,7 +208,11 @@ onUnmounted(() => {
     :class="[
       `theme-${state.theme}`,
       `mode-${state.viewMode}`,
-      { 'is-inline': props.inlineMode, 'no-shadow': props.noShadow },
+      {
+        'is-inline': props.inlineMode,
+        'no-shadow': props.noShadow,
+        'is-light-backdrop': Boolean(state.lightBackdrop),
+      },
     ]"
     :style="{ '--mb-accent': state.accentColor, fontFamily: customFontCss }"
   >
@@ -128,10 +222,14 @@ onUnmounted(() => {
         <div
           v-if="flashPull"
           class="mb-flash-banner"
-          :class="flashPull.profit > 0 ? 'is-jackpot' : 'is-loss'"
+          :class="isMegaFlash ? 'is-mega' : flashPull.profit > 0 ? 'is-jackpot' : 'is-loss'"
         >
+          <Crown
+            v-if="isMegaFlash"
+            class="mb-flash-icon"
+          />
           <Sparkles
-            v-if="flashPull.profit > 0"
+            v-else-if="flashPull.profit > 0"
             class="mb-flash-icon"
           />
           <Gift
@@ -139,6 +237,12 @@ onUnmounted(() => {
             class="mb-flash-icon"
           />
           <div class="mb-flash-text">
+            <span
+              v-if="isMegaFlash"
+              class="mb-mega-badge"
+            >
+              欧气大爆
+            </span>
             <span class="mb-flash-user">{{ flashPull.uname }}</span>
             <span class="mb-flash-desc">
               开出 {{ flashPull.giftName }}{{ flashPull.num > 1 ? ` ×${flashPull.num}` : '' }}
@@ -148,12 +252,45 @@ onUnmounted(() => {
         </div>
       </Transition>
 
+      <!-- 弹幕自助查询个人战绩浮卡 -->
+      <Transition name="mb-flash">
+        <div
+          v-if="queryCard"
+          class="mb-query-card"
+        >
+          <div class="mb-query-head">
+            <Search class="size-3.5 shrink-0" />
+            <span class="mb-query-user">{{ queryCard.uname }} 的盲盒战绩</span>
+            <span class="mb-query-rank">第 {{ queryCard.rank }} / {{ queryCard.totalUsers }} 名</span>
+          </div>
+          <div class="mb-query-stats">
+            <span>拆盒 {{ queryCard.opens }}</span>
+            <span>投入 {{ formatYuan(queryCard.totalCost) }}</span>
+            <span>价值 {{ formatYuan(queryCard.totalValue) }}</span>
+            <strong :class="queryCard.netProfit >= 0 ? 'text-gain' : 'text-loss'">
+              {{ formatYuan(queryCard.netProfit, true) }}
+            </strong>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- 定时播报横幅 -->
+      <Transition name="mb-flash">
+        <div
+          v-if="broadcastBanner && !queryCard && !flashPull"
+          class="mb-broadcast-bar"
+        >
+          <strong>{{ broadcastBanner.title }}</strong>
+          <span>{{ broadcastBanner.subtitle }}</span>
+        </div>
+      </Transition>
+
       <!-- 顶部标题栏 -->
       <div class="mb-header">
         <div class="mb-title-group">
           <PackageOpen class="mb-title-icon" />
           <span class="mb-title">{{ state.title || '盲盒盈亏统计' }}</span>
-          <span class="mb-count-pill">已拆 {{ state.totalOpens }} 盒</span>
+          <span class="mb-count-pill">{{ periodBadgeLabel }} · {{ state.totalOpens }} 盒</span>
         </div>
         <div
           class="mb-profit-pill"
@@ -347,7 +484,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: 14px 8px 8px;
   box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
@@ -365,13 +502,12 @@ onUnmounted(() => {
     opacity 0.2s ease;
 }
 
-/* 闪卡飘字 */
 .mb-flash-banner {
   position: absolute;
   top: -12px;
   left: 10px;
   right: 10px;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -384,6 +520,12 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+.mb-flash-banner.is-mega {
+  background: linear-gradient(135deg, #b45309, #f59e0b 55%, #eab308);
+  border: 1.5px solid #fef08a;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.65);
+}
+
 .mb-flash-banner.is-jackpot {
   background: linear-gradient(135deg, #059669, #10b981);
   border: 1px solid rgba(167, 243, 208, 0.6);
@@ -392,6 +534,84 @@ onUnmounted(() => {
 .mb-flash-banner.is-loss {
   background: linear-gradient(135deg, #be123c, #f43f5e);
   border: 1px solid rgba(254, 205, 211, 0.5);
+}
+
+.mb-mega-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.mb-query-card {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 15;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid var(--mb-accent, #f59e0b);
+  color: #f8fafc;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mb-query-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mb-query-user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-query-rank {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mb-accent, #f59e0b) 28%, transparent);
+  color: #fde68a;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.mb-query-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-broadcast-bar {
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid color-mix(in srgb, var(--mb-accent, #f59e0b) 60%, transparent);
+  color: #f8fafc;
+  font-size: 11px;
 }
 
 .mb-flash-icon {
@@ -446,7 +666,6 @@ onUnmounted(() => {
   transform: translateY(-10px) scale(0.96);
 }
 
-/* 顶部栏 */
 .mb-header {
   display: flex;
   align-items: center;
@@ -486,6 +705,11 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+.is-light-backdrop .mb-count-pill,
+.theme-washi .mb-count-pill {
+  background: rgba(15, 23, 42, 0.08);
+}
+
 .mb-profit-pill {
   display: inline-flex;
   align-items: center;
@@ -510,12 +734,21 @@ onUnmounted(() => {
   border: 1px solid rgba(251, 113, 133, 0.45);
 }
 
+.is-light-backdrop .mb-profit-pill.is-gain,
+.theme-washi .mb-profit-pill.is-gain {
+  color: #047857;
+}
+
+.is-light-backdrop .mb-profit-pill.is-loss,
+.theme-washi .mb-profit-pill.is-loss {
+  color: #be123c;
+}
+
 .mb-pill-icon {
   width: 13px;
   height: 13px;
 }
 
-/* KPI 行 */
 .mb-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -532,6 +765,18 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.is-light-backdrop .mb-kpi-cell,
+.theme-washi .mb-kpi-cell,
+.is-light-backdrop .mb-rank-box,
+.theme-washi .mb-rank-box,
+.is-light-backdrop .mb-gift-chip,
+.theme-washi .mb-gift-chip,
+.is-light-backdrop .mb-compact-last,
+.theme-washi .mb-compact-last {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
 .mb-kpi-label {
   font-size: 10px;
   opacity: 0.68;
@@ -545,14 +790,13 @@ onUnmounted(() => {
 }
 
 .text-gain {
-  color: #34d399;
+  color: #10b981;
 }
 
 .text-loss {
-  color: #fb7185;
+  color: #f43f5e;
 }
 
-/* 欧皇/非酋榜 */
 .mb-rank-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -579,11 +823,11 @@ onUnmounted(() => {
 }
 
 .mb-rank-box.is-lucky .mb-rank-head {
-  color: #fbbf24;
+  color: #d97706;
 }
 
 .mb-rank-box.is-unlucky .mb-rank-head {
-  color: #93c5fd;
+  color: #3b82f6;
 }
 
 .mb-rank-icon {
@@ -658,7 +902,6 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* 出货统计 */
 .mb-gifts-section {
   display: flex;
   flex-direction: column;
@@ -710,7 +953,6 @@ onUnmounted(() => {
   opacity: 0.5;
 }
 
-/* 紧凑模式底部 */
 .mb-compact-last {
   display: flex;
   align-items: center;
@@ -746,7 +988,6 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* 4 套主题 */
 .theme-card .mb-card {
   background: rgba(17, 17, 22, 0.9);
   color: #f8fafc;
@@ -791,7 +1032,8 @@ onUnmounted(() => {
 }
 
 .no-shadow .mb-card,
-.no-shadow .mb-flash-banner {
+.no-shadow .mb-flash-banner,
+.no-shadow .mb-query-card {
   box-shadow: none !important;
   text-shadow: none !important;
 }

@@ -18,6 +18,10 @@ export const getDeleteApiFilesDeleteIdUrl = (id: number) => {
   return `/api/files/delete/${id}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除当前账号名下的指定文件。
+ */
 export const deleteApiFilesDeleteId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -42,6 +46,10 @@ export const getGetApiFilesListUrl = (params?: GetApiFilesListParams) => {
   return stringifiedParams.length > 0 ? `/api/files/list?${stringifiedParams}` : `/api/files/list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前账号已上传的文件列表。
+ */
 export const getApiFilesList = async (
   params?: GetApiFilesListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -56,6 +64,10 @@ export const getPostApiFilesUploadUrl = () => {
   return `/api/files/upload`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量上传文件到指定存储区。
+ */
 export const postApiFilesUpload = async (
   postApiFilesUploadBody?: PostApiFilesUploadBody,
   options?: Parameters<typeof vtsuruMutator>[1],

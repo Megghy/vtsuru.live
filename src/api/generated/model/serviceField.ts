@@ -7,10 +7,17 @@
  */
 import type { ServiceFieldType } from './serviceFieldType'
 
+/**
+ * 服务商品表单字段定义。
+ */
 export interface ServiceField {
+  /** 字段 ID。 */
   id: string
+  /** 字段显示标签。 */
   label: string
   type: ServiceFieldType
+  /** 是否必填。 */
   required: boolean
+  /** 选择项列表（适用于单选或多选字段）。 */
   options: string[]
 }

@@ -6,10 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除粉丝待办请求。
+ */
 export interface DeleteFanTodoRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 待办 ID。 */
   todoId: string
 }

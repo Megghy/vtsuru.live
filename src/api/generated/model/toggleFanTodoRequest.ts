@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换粉丝待办完成状态请求。
+ */
 export interface ToggleFanTodoRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 待办 ID。 */
   todoId: string
+  /** 目标完成状态。 */
   done: boolean
 }

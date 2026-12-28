@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 排队统计中的常客排行条目。
+ */
 export interface QueueRankItem {
+  /** 观众昵称。 */
   name: string
+  /** 累计参与排队次数。 */
   count: number
 }

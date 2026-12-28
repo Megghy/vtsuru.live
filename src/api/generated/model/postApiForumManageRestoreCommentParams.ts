@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumManageRestoreCommentParams = {
+  /**
+   * 评论 ID。
+   */
   comment?: number
 }

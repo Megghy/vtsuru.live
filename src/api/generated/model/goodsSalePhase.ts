@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 商品限时售卖阶段。
+ *
+ * 可选值：0 = Active（售卖中。）；1 = NotStarted（未开始售卖。）；2 = Ended（售卖已结束。）
+ */
 export enum GoodsSalePhase {
   Active = 0,
   NotStarted = 1,

@@ -8,7 +8,11 @@
 import type { PublicQueueSetting } from './publicQueueSetting'
 import type { ResponseQueueModel } from './responseQueueModel'
 
+/**
+ * 活跃排队列表与公开排队设置组合响应。
+ */
 export interface ResponseQueueResponseAndSettings {
   setting: PublicQueueSetting
+  /** 当前活跃的排队列表。 */
   queue: ResponseQueueModel[]
 }

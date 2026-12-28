@@ -7,6 +7,12 @@
  */
 
 export type PostApiForumManageBanParams = {
+  /**
+   * 讨论区拥有者的用户 ID。
+   */
   forum?: number
+  /**
+   * 目标用户 ID。
+   */
   id?: number
 }

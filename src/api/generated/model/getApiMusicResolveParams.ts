@@ -8,11 +8,32 @@
 import type { SongPlatform } from './songPlatform'
 
 export type GetApiMusicResolveParams = {
+  /**
+   * 来源音乐平台。
+   */
   platform?: SongPlatform
+  /**
+   * 平台侧曲目字符串 ID（如 BV 号），可选。
+   */
   sourceId?: string
+  /**
+   * 平台侧数值曲目 ID。
+   */
   id?: number
+  /**
+   * 曲名（用于回退检索），可选。
+   */
   name?: string
+  /**
+   * 歌手名（用于回退检索），可选。
+   */
   artist?: string
+  /**
+   * 期望时长（毫秒，用于匹配校准），可选。
+   */
   durationMs?: number
+  /**
+   * 原平台解析失败时是否允许回退到其他平台。
+   */
   allowFallback?: boolean
 }

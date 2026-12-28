@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众端更新服务类订单请求模型
+ */
 export interface ServiceUserUpdateRequest {
+  /** 订单 ID */
   orderId: number
+  /** 是否申请取消订单 */
   cancel: boolean
-  /** @nullable */
+  /**
+   * 取消原因
+   * @nullable
+   */
   reason?: string | null
-  /** @nullable */
+  /**
+   * 发送给主播的留言
+   * @nullable
+   */
   message?: string | null
 }

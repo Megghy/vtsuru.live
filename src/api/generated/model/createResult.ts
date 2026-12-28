@@ -7,7 +7,11 @@
  */
 import type { KeyInfo } from './keyInfo'
 
+/**
+ * 创建或轮换 API 密钥结果，明文密钥仅本次返回。
+ */
 export interface CreateResult {
   key: KeyInfo
+  /** 完整明文密钥。 */
   plainTextKey: string
 }

@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站 UP 主空间投稿视频项。
+ */
 export interface BiliSpaceVideoItem {
+  /** 视频 BV 号。 */
   bvid: string
+  /** 视频 AV 号。 */
   aid: number
+  /** 视频标题。 */
   title: string
+  /** 封面图 HTTPS 地址。 */
   pic: string
+  /** 格式化时长文本。 */
   duration: string
+  /** 视频时长（秒）。 */
   durationSeconds: number
+  /** 播放量。 */
   play: number
+  /** 发布时间戳（Unix 秒）。 */
   pubdate: number
+  /** 视频简介。 */
   description: string
 }

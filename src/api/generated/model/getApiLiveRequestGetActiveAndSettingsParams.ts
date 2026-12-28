@@ -7,5 +7,8 @@
  */
 
 export type GetApiLiveRequestGetActiveAndSettingsParams = {
+  /**
+   * 主播用户 ID，小于等于 0 时使用当前登录用户。
+   */
   id?: number
 }

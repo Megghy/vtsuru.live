@@ -7,5 +7,8 @@
  */
 
 export type PostApiPointDeleteGoodsParams = {
+  /**
+   * 商品 ID
+   */
   id?: number
 }

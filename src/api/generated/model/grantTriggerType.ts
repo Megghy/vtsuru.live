@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 奖励自动发放触发类型。
+ *
+ * 可选值：0 = Guard（开通或续费大航海触发。）
+ */
 export enum GrantTriggerType {
   Guard = 0,
 }

@@ -7,45 +7,64 @@
  */
 import type { DuplicateVideoPolicy } from './duplicateVideoPolicy'
 
+/**
+ * 创建或更新视频征集表的请求参数。
+ */
 export interface RequestVideoTable {
-  /** @nullable */
+  /**
+   * 征集表 ID 或短 ID（更新时必填）。
+   * @nullable
+   */
   id?: string | null
   /**
+   * 征集表名称。
    * @minLength 0
    * @maxLength 30
    */
   name: string
   /**
+   * 征集表说明。
    * @minLength 0
    * @maxLength 300
    * @nullable
    */
   description?: string | null
+  /** 开始时间（Unix 时间戳）。 */
   startAt: number
+  /** 截止时间（Unix 时间戳）。 */
   endAt: number
   /**
+   * 最大视频数量。
    * @minimum 1
    * @maximum 10000
    */
   maxVideoCount: number
   /**
+   * 最短视频时长（秒，0 表示不限）。
    * @minimum 0
    * @maximum 86400
    */
   minVideoDuration: number
   /**
+   * 最长视频时长（秒，0 表示不限）。
    * @minimum 0
    * @maximum 86400
    */
   maxVideoDuration: number
-  /** @nullable */
+  /**
+   * 允许投稿的 B 站分区名称列表。
+   * @nullable
+   */
   allowedPartitions?: string[] | null
+  /** 是否允许未绑定 B 站账号的用户推荐。 */
   allowUnregisteredUser: boolean
   /**
+   * 每位推荐者最多可推荐的视频数（0 表示不限）。
    * @minimum 0
    * @maximum 100
    */
   maxVideoPerUser: number
+  /** 是否要求填写推荐理由。 */
   requireDescription: boolean
   duplicatePolicy: DuplicateVideoPolicy
 }

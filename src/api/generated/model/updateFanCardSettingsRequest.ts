@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新主播粉丝自填名片设置请求。
+ */
 export interface UpdateFanCardSettingsRequest {
+  /** 是否开启粉丝自填名片。 */
   enableSelfCard: boolean
+  /** 自填名片顶部引导文案。 */
   selfCardPrompt: string
 }

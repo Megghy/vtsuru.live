@@ -7,9 +7,16 @@
  */
 
 export type PostApiQueueJoinFromWebParams = {
+  /**
+   * 目标主播用户 ID。
+   */
   target?: number
+  /**
+   * 是否同时使用积分插队。
+   */
   usePriority?: boolean
   /**
+   * 排队备注或留言（最多 100 字）。
    * @minLength 0
    * @maxLength 100
    */

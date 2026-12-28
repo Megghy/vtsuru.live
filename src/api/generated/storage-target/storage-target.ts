@@ -22,6 +22,10 @@ export const getPostApiStorageTargetsCreateUrl = () => {
   return `/api/storage/targets/create`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 创建新的自定义存储目标。
+ */
 export const postApiStorageTargetsCreate = async (
   requestStorageTarget?: RequestStorageTarget,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -65,6 +69,7 @@ export const getPostApiStorageTargetsDeleteUrl = (params?: PostApiStorageTargets
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 仍有对象的目标准许禁用并保留读取，只有空目标才能删除。
  */
 export const postApiStorageTargetsDelete = async (
@@ -81,6 +86,10 @@ export const getGetApiStorageTargetsListUrl = () => {
   return `/api/storage/targets/list`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 获取当前用户的自定义存储目标列表及用量统计。
+ */
 export const getApiStorageTargetsList = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseStorageTarget> => {
@@ -106,6 +115,10 @@ export const getPostApiStorageTargetsStatusUrl = (params?: PostApiStorageTargets
     : `/api/storage/targets/status`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 切换指定存储目标的启用状态。
+ */
 export const postApiStorageTargetsStatus = async (
   params?: PostApiStorageTargetsStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -131,6 +144,7 @@ export const getPostApiStorageTargetsTestUrl = (params?: PostApiStorageTargetsTe
 }
 
 /**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
  * @summary 连通性自检：写入并删除一个探测对象，不改动任何业务数据。
  */
 export const postApiStorageTargetsTest = async (
@@ -159,6 +173,10 @@ export const getPostApiStorageTargetsUpdateUrl = (params?: PostApiStorageTargets
     : `/api/storage/targets/update`
 }
 
+/**
+ * 认证要求：需要账号完整登录会话（不支持静态 Token）。
+ * @summary 更新指定存储目标的展示名称及可选凭据。
+ */
 export const postApiStorageTargetsUpdate = async (
   requestStorageTarget?: RequestStorageTarget,
   params?: PostApiStorageTargetsUpdateParams,

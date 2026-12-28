@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发布话题评论的请求参数。
+ */
 export interface RequestPostComment {
+  /** 话题 ID。 */
   topic: number
+  /** 评论正文内容，最长 15000 个字符。 */
   content: string
 }

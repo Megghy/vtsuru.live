@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝大航海状态摘要。
+ */
 export interface FanGuardSummary {
+  /** 大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 当前是否仍在舰。 */
   isActive: boolean
+  /** 累计陪伴天数。 */
   accompanyDays: number
+  /** 状态最近更新时间。 */
   lastUpdateTime: string
 }

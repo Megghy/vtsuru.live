@@ -8,15 +8,30 @@
 import type { ResponseBiliAuthModelGuardInfo } from './responseBiliAuthModelGuardInfo'
 import type { ShippingAddressInfo } from './shippingAddressInfo'
 
+/**
+ * 已认证 B 站观众完整信息（含收货地址与大航海身份）。
+ */
 export interface ResponseBiliAuthModel {
+  /** 已保存的收货地址列表。 */
   address: ShippingAddressInfo[]
+  /** 各主播站内 ID 对应的当前有效大航海等级。 */
   guardInfo: ResponseBiliAuthModelGuardInfo
+  /** 站内认证记录 ID。 */
   id: number
+  /** B 站用户 UID。 */
   userId: number
+  /** B 站开放平台 OpenId。 */
   openId: string
-  /** @nullable */
+  /**
+   * 用户头像 URL。
+   * @nullable
+   */
   avatar?: string | null
-  /** @nullable */
+  /**
+   * 用户昵称。
+   * @nullable
+   */
   name?: string | null
+  /** 认证记录创建 Unix 时间戳（秒）。 */
   createAt: number
 }

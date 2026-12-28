@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 启用或停用发放规则请求模型
+ */
 export interface ToggleGrantRuleRequest {
+  /** 发放规则 ID */
   id: number
+  /** 目标启用状态 */
   enabled: boolean
 }

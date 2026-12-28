@@ -7,8 +7,14 @@
  */
 import type { FanExportProfileItem } from './fanExportProfileItem'
 
+/**
+ * 粉丝档案导出响应。
+ */
 export interface FanExportResponse {
+  /** 导出时间。 */
   exportedAt: string
+  /** 导出档案条数。 */
   count: number
+  /** 导出的粉丝档案明细列表。 */
   profiles: FanExportProfileItem[]
 }

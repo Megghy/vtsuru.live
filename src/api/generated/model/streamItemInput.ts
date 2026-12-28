@@ -6,16 +6,31 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 用于对账的 B 站大航海流水项。
+ */
 export interface StreamItemInput {
+  /** 上游流水唯一键。 */
   streamKey: string
+  /** 观众 B 站 UID。 */
   uid: number
+  /** 观众昵称。 */
   uname: string
-  /** @nullable */
+  /**
+   * 观众头像地址。
+   * @nullable
+   */
   face?: string | null
+  /** 大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 大航海描述文本。 */
   msg: string
+  /** 上舰时间戳（Unix 毫秒）。 */
   time: number
+  /** 开通数量或月数。 */
   num: number
+  /** 金额（元）。 */
   price: number
+  /** 上游原始标识数值。 */
   hamster: number
 }

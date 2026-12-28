@@ -8,27 +8,35 @@
 import type { RequestAddBatchScheduleModelExpectedVersions } from './requestAddBatchScheduleModelExpectedVersions'
 import type { ResponseScheduleDayModel } from './responseScheduleDayModel'
 
+/**
+ * 批量添加跨周重复行程请求模型。
+ */
 export interface RequestAddBatchScheduleModel {
   /**
+   * 起始 ISO 周年份。
    * @minimum 1
    * @maximum 9998
    */
   startYear: number
   /**
+   * 起始 ISO 周次（1 至 53）。
    * @minimum 1
    * @maximum 53
    */
   startWeek: number
   /**
+   * 连续添加的周数（1 至 53）。
    * @minimum 1
    * @maximum 53
    */
   count: number
   /**
+   * 星期索引（0 至 6）。
    * @minimum 0
    * @maximum 6
    */
   dayOfWeek: number
   schedule: ResponseScheduleDayModel
+  /** 各目标周的乐观锁期望版本号（键格式为 year-week）。 */
   expectedVersions: RequestAddBatchScheduleModelExpectedVersions
 }

@@ -14,67 +14,122 @@ import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { TempSubPointGoodsModel } from './tempSubPointGoodsModel'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
 
+/**
+ * 新增或编辑积分商品请求模型
+ */
 export interface RequestPointGoodsModel {
-  /** @nullable */
+  /**
+   * 商品 ID，新增时为空
+   * @nullable
+   */
   id?: number | null
   /**
+   * 商品名称，最多 200 个字符
    * @minLength 0
    * @maxLength 200
    */
   name: string
-  /** @nullable */
+  /**
+   * 商品库存数量，为空或小于 0 表示不限量
+   * @nullable
+   */
   count?: number | null
+  /** 商品原价（积分） */
   price: number
-  /** @nullable */
+  /**
+   * 所属分类 ID
+   * @nullable
+   */
   categoryId?: number | null
-  /** @nullable */
+  /**
+   * 商品标签列表
+   * @nullable
+   */
   tags?: string[] | null
   cover?: APIFileModel
   status: GoodsStatus
   type: GoodsTypes
   /**
+   * 站外信息收集链接
    * @minLength 0
    * @maxLength 300
    * @nullable
    */
   collectUrl?: string | null
-  /** @nullable */
+  /**
+   * 是否内嵌展示信息收集链接
+   * @nullable
+   */
   embedCollectUrl?: boolean | null
   /**
+   * 商品简介，最多 500 个字符
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   description?: string | null
   /**
+   * 虚拟商品兑换后展示的交付内容
    * @minLength 0
    * @maxLength 10000
    * @nullable
    */
   content?: string | null
-  /** @nullable */
+  /**
+   * 虚拟商品待发放卡密列表
+   * @nullable
+   */
   virtualKeys?: string[] | null
   keySelectionMode: VirtualKeySelectionMode
-  /** @nullable */
+  /**
+   * 是否置顶展示
+   * @nullable
+   */
   isPinned?: boolean | null
+  /** 是否允许重复兑换 */
   isAllowRebuy: boolean
+  /** 单人最大兑换次数 */
   maxBuyCount: number
-  /** @nullable */
+  /**
+   * 单笔订单最多可选的子选项数量
+   * @nullable
+   */
   maxSubItemSelections?: number | null
-  /** @nullable */
+  /**
+   * 开售 Unix 时间戳（毫秒）
+   * @nullable
+   */
   saleStartTime?: number | null
-  /** @nullable */
+  /**
+   * 停售 Unix 时间戳（毫秒）
+   * @nullable
+   */
   saleEndTime?: number | null
-  /** @nullable */
+  /**
+   * 限时折扣价（积分）
+   * @nullable
+   */
   discountPrice?: number | null
-  /** @nullable */
+  /**
+   * 折扣开始 Unix 时间戳（毫秒）
+   * @nullable
+   */
   discountStartTime?: number | null
-  /** @nullable */
+  /**
+   * 折扣结束 Unix 时间戳（毫秒）
+   * @nullable
+   */
   discountEndTime?: number | null
   setting: TempRequestGoodsSetting
   serviceConfig?: ServiceConfigData
-  /** @nullable */
+  /**
+   * 商品试听/试看预览列表
+   * @nullable
+   */
   previews?: RequestGoodsPreviewModel[] | null
-  /** @nullable */
+  /**
+   * 商品子选项（款式）列表，未传时保留已有子选项
+   * @nullable
+   */
   subItems?: TempSubPointGoodsModel[] | null
 }

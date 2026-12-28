@@ -6,12 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 保存 OBS 场景草稿的请求参数。
+ */
 export interface RequestSaveDraft {
   /**
+   * 可选更新的项目名称，最长 100 个字符。
    * @maxLength 100
    * @nullable
    */
   name?: string | null
-  /** @minLength 1 */
+  /**
+   * 待保存的场景草稿 JSON 内容。
+   * @minLength 1
+   */
   draftJson: string
 }

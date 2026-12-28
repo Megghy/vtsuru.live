@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 事件采集端类型。
+ *
+ * 可选值：0 = Application（旧版桌面客户端。）；1 = OBS（OBS 浏览器插件端。）；2 = Tauri（Tauri 新版桌面客户端。）；3 = Server（服务端托管采集。）
+ */
 export enum EventFetcherType {
   Application = 0,
   OBS = 1,

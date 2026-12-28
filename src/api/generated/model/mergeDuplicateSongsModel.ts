@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 合并重复曲目请求模型。
+ */
 export interface MergeDuplicateSongsModel {
+  /** 保留的主曲目键值。 */
   primaryKey: string
+  /** 待合并并删除的重复曲目键值数组。 */
   duplicateKeys: string[]
 }

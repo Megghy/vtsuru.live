@@ -8,11 +8,11 @@
 
 export type PostApiEventUpdateV3Params = {
   /**
-   * 是否使用Cookie
+   * 是否使用 Cookie 模式采集。
    */
   cookie?: boolean
   /**
-   * 是否是临时事件
+   * 是否为临时事件。
    */
   temp?: boolean
 }

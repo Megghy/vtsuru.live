@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 待更新的字段键值对。
+ */
 export type ProposalEditItemValues = { [key: string]: string }

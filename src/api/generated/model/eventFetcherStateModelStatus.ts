@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 采集端错误或状态明细字典。
+ */
 export type EventFetcherStateModelStatus = { [key: string]: string }

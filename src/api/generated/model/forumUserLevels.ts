@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 论坛成员权限等级。
+ *
+ * 可选值：0 = Guest（访客或被封禁用户。）；1 = User（已登录普通用户。）；2 = Member（论坛普通成员。）；3 = AuthedMember（已完成 B 站认证的论坛成员。）；4 = Admin（论坛管理员。）；5 = Owner（论坛所有者。）
+ */
 export enum ForumUserLevels {
   Guest = 0,
   User = 1,

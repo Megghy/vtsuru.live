@@ -7,7 +7,12 @@
  */
 import type { ResponseOrgAuditLogItem } from './responseOrgAuditLogItem'
 
+/**
+ * 组织审计日志分页列表。
+ */
 export interface ResponseOrgAuditListModel {
+  /** 日志条目列表。 */
   items: ResponseOrgAuditLogItem[]
+  /** 符合条件的日志总数。 */
   total: number
 }

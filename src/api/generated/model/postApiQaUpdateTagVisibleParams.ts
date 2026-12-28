@@ -8,8 +8,12 @@
 
 export type PostApiQaUpdateTagVisibleParams = {
   /**
+   * 标签名称（最多 20 字）。
    * @maxLength 20
    */
   tag?: string
+  /**
+   * 是否对外可见。
+   */
   visiable?: boolean
 }

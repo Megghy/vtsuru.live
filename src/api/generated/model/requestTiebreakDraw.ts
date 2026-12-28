@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 平票抽签请求参数。
+ */
 export interface RequestTiebreakDraw {
-  /** @nullable */
+  /**
+   * 可选的目标投票会话 ID（为空时使用最近会话）。
+   * @nullable
+   */
   sessionId?: number | null
 }

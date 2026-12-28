@@ -22,6 +22,9 @@ export const getGetFileAccessIdUrl = (id: number, params?: GetFileAccessIdParams
   return stringifiedParams.length > 0 ? `/file-access/${id}?${stringifiedParams}` : `/file-access/${id}`
 }
 
+/**
+ * @summary 为指定文件生成带权限校验与可选图片变换参数的访问地址。
+ */
 export const getFileAccessId = async (
   id: number,
   params?: GetFileAccessIdParams,

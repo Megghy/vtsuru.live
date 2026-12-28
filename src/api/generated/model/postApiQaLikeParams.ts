@@ -7,5 +7,8 @@
  */
 
 export type PostApiQaLikeParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
 }

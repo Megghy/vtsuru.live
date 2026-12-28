@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 语音提供商摘要信息。
+ */
 export interface TtsProviderInfo {
+  /** 提供商标识。 */
   id: string
+  /** 提供商显示名称。 */
   name: string
 }

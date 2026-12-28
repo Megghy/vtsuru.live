@@ -36,6 +36,10 @@ export const getPostApiSongListAddUrl = () => {
   return `/api/song-list/add`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量添加新歌曲至歌单（自动跳过重复曲目）。
+ */
 export const postApiSongListAdd = async (
   addSongModel?: AddSongModel[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -66,6 +70,10 @@ export const getPostApiSongListDeleteBatchUrl = () => {
   return `/api/song-list/delete-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量删除多首歌曲。
+ */
 export const postApiSongListDeleteBatch = async (
   postApiSongListDeleteBatchBody?: string[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -106,6 +114,10 @@ export const getPostApiSongListDeleteUrl = (params?: PostApiSongListDeleteParams
   return stringifiedParams.length > 0 ? `/api/song-list/delete?${stringifiedParams}` : `/api/song-list/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除歌单中的单首歌曲。
+ */
 export const postApiSongListDelete = async (
   params?: PostApiSongListDeleteParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -130,6 +142,9 @@ export const getGetApiSongListGetByUidUrl = (params?: GetApiSongListGetByUidPara
   return stringifiedParams.length > 0 ? `/api/song-list/get-by-uid?${stringifiedParams}` : `/api/song-list/get-by-uid`
 }
 
+/**
+ * @summary 根据主播 B 站 UID 获取其歌单列表。
+ */
 export const getApiSongListGetByUid = async (
   params?: GetApiSongListGetByUidParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -156,6 +171,12 @@ export const getGetApiSongListGetNeteaseListUrl = (params?: GetApiSongListGetNet
     : `/api/song-list/get-netease-list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持导入网易云歌单，请注册账号后使用
+ * @summary 获取指定网易云音乐歌单中的歌曲列表，并与当前用户歌单中已有曲目合并。
+ */
 export const getApiSongListGetNeteaseList = async (
   params?: GetApiSongListGetNeteaseListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -182,6 +203,9 @@ export const getGetApiSongListGetNeteaseLyricUrl = (params?: GetApiSongListGetNe
     : `/api/song-list/get-netease-lyric`
 }
 
+/**
+ * @summary 获取指定网易云音乐歌曲的原文与翻译歌词。
+ */
 export const getApiSongListGetNeteaseLyric = async (
   params?: GetApiSongListGetNeteaseLyricParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -206,6 +230,9 @@ export const getGetApiSongListGetUrl = (params?: GetApiSongListGetParams) => {
   return stringifiedParams.length > 0 ? `/api/song-list/get?${stringifiedParams}` : `/api/song-list/get`
 }
 
+/**
+ * @summary 根据主播用户 ID 或用户名获取其歌单列表。
+ */
 export const getApiSongListGet = async (
   params?: GetApiSongListGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -220,6 +247,10 @@ export const getPostApiSongListMergeDuplicatesUrl = () => {
   return `/api/song-list/merge-duplicates`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 将多首重复曲目的元数据与点播历史合并至指定主曲目。
+ */
 export const postApiSongListMergeDuplicates = async (
   mergeDuplicateSongsModel?: MergeDuplicateSongsModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -250,6 +281,10 @@ export const getPostApiSongListReorderUrl = () => {
   return `/api/song-list/reorder`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按指定顺序保存当前用户的歌单排序。
+ */
 export const postApiSongListReorder = async (
   postApiSongListReorderBody?: string[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -292,6 +327,12 @@ export const getGetApiSongListSearchNeteaseListUrl = (params?: GetApiSongListSea
     : `/api/song-list/search-netease-list`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 按关键词搜索网易云音乐候选歌曲列表。
+ */
 export const getApiSongListSearchNeteaseList = async (
   params?: GetApiSongListSearchNeteaseListParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -318,6 +359,12 @@ export const getGetApiSongListSearchNeteaseUrl = (params?: GetApiSongListSearchN
     : `/api/song-list/search-netease`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用外部曲库搜索，请注册账号后使用
+ * @summary 按关键词搜索网易云音乐单首匹配歌曲。
+ */
 export const getApiSongListSearchNetease = async (
   params?: GetApiSongListSearchNeteaseParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -332,6 +379,10 @@ export const getPostApiSongListUpdateBatchAuthorUrl = () => {
   return `/api/song-list/update-batch-author`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多首歌曲的歌手/原唱列表。
+ */
 export const postApiSongListUpdateBatchAuthor = async (
   batchUpdate?: BatchUpdate,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -362,6 +413,10 @@ export const getPostApiSongListUpdateBatchDisabledUrl = () => {
   return `/api/song-list/update-batch-disabled`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量设置多首歌曲的暂不接歌状态。
+ */
 export const postApiSongListUpdateBatchDisabled = async (
   batchUpdateBool?: BatchUpdateBool,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -392,6 +447,10 @@ export const getPostApiSongListUpdateBatchLanguageUrl = () => {
   return `/api/song-list/update-batch-language`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多首歌曲的语种列表。
+ */
 export const postApiSongListUpdateBatchLanguage = async (
   batchUpdateLanguage?: BatchUpdateLanguage,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -422,6 +481,10 @@ export const getPostApiSongListUpdateBatchOptionUrl = () => {
   return `/api/song-list/update-batch-option`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多首歌曲的点歌限制选项。
+ */
 export const postApiSongListUpdateBatchOption = async (
   batchUpdateOption?: BatchUpdateOption,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -452,6 +515,10 @@ export const getPostApiSongListUpdateBatchPinUrl = () => {
   return `/api/song-list/update-batch-pin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量设置多首歌曲的置顶状态。
+ */
 export const postApiSongListUpdateBatchPin = async (
   batchUpdateBool?: BatchUpdateBool,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -482,6 +549,10 @@ export const getPostApiSongListUpdateBatchTagUrl = () => {
   return `/api/song-list/update-batch-tag`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多首歌曲的标签列表。
+ */
 export const postApiSongListUpdateBatchTag = async (
   batchUpdate?: BatchUpdate,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -512,6 +583,10 @@ export const getPostApiSongListUpdateBatchUrl = () => {
   return `/api/song-list/update-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新多首歌曲的完整信息。
+ */
 export const postApiSongListUpdateBatch = async (
   updateSongModel?: UpdateSongModel[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -542,6 +617,10 @@ export const getPostApiSongListUpdateUrl = () => {
   return `/api/song-list/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新歌单中的单首歌曲信息。
+ */
 export const postApiSongListUpdate = async (
   updateSongModel?: UpdateSongModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -584,6 +663,10 @@ export const getPostApiSongListUpsertBatchUrl = (params?: PostApiSongListUpsertB
     : `/api/song-list/upsert-batch`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量导入歌曲，支持对已存在曲目执行更新或跳过。
+ */
 export const postApiSongListUpsertBatch = async (
   addSongModel?: AddSongModel[],
   params?: PostApiSongListUpsertBatchParams,

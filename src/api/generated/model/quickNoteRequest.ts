@@ -6,25 +6,50 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝快捷随手记请求。
+ */
 export interface QuickNoteRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
-  /** @nullable */
+  /**
+   * 是否设为星标。
+   * @nullable
+   */
   isStarred?: boolean | null
-  /** @nullable */
+  /**
+   * 主播备注称呼。
+   * @nullable
+   */
   nickname?: string | null
-  /** @nullable */
+  /**
+   * 更新后的备注正文。
+   * @nullable
+   */
   note?: string | null
-  /** @nullable */
+  /**
+   * 更新后的标签列表。
+   * @nullable
+   */
   tags?: string[] | null
   /**
-   * 底部随手记单行内容（非空时写入记忆片段或待办）
+   * 底部随手记单行内容（非空时写入记忆片段或待办）。
    * @nullable
    */
   quickEntry?: string | null
+  /** 是否将单行随手记保存为待办。 */
   asTodo: boolean
 }

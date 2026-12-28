@@ -8,7 +8,7 @@
 
 export type PostApiBiliAuthCancelParams = {
   /**
-   * 认证key
+   * 认证流程唯一标识。
    */
   key?: string
 }

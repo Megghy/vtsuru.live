@@ -7,6 +7,9 @@
  */
 import type { OrgAnalyzePeriodSummary } from './orgAnalyzePeriodSummary'
 
+/**
+ * 组织数据分析多周期汇总。
+ */
 export interface OrgAnalyzeSummary {
   last7Days: OrgAnalyzePeriodSummary
   last30Days: OrgAnalyzePeriodSummary

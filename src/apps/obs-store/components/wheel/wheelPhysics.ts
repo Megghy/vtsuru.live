@@ -23,6 +23,34 @@ export function pickWeightedIndex(segments: readonly WheelSegment[], randomValue
   return segments.length - 1
 }
 
+/** 支持限量库存剔除与库存占比加权的抽取函数（所有库存归零时返回 -1） */
+export function pickWeightedIndexWithStock(
+  segments: readonly WheelSegment[],
+  useStockProb = false,
+  randomValue = Math.random(),
+): number {
+  if (segments.length === 0) return -1
+  const available: { index: number; weight: number }[] = []
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i]
+    if (typeof seg.stock === 'number' && seg.stock <= 0) continue
+    const rawWeight =
+      useStockProb && typeof seg.stock === 'number' && seg.stock > 0
+        ? seg.stock
+        : Math.max(0.01, Number(seg.weight) || 0)
+    available.push({ index: i, weight: Math.max(0.01, rawWeight) })
+  }
+  if (available.length === 0) return -1
+  const total = available.reduce((acc, item) => acc + item.weight, 0)
+  const clamped = Math.min(0.999999999, Math.max(0, randomValue))
+  let target = clamped * total
+  for (const item of available) {
+    target -= item.weight
+    if (target <= 0) return item.index
+  }
+  return available[available.length - 1].index
+}
+
 /** 计算每个扇区的起始与结束角度 (以 12 点钟方向为 0 度，顺时针递增) */
 export function computeSectorArcs(segments: readonly WheelSegment[], proportional = true): SectorArc[] {
   if (segments.length === 0) return []
@@ -47,8 +75,6 @@ export function computeSectorArcs(segments: readonly WheelSegment[], proportiona
 
 /**
  * 计算转盘顺时针旋转的目标总角度，使得停止时顶部指针 (0度) 精准落在目标扇区内部。
- * 规则：转盘顺时针旋转 R 度后，原本位于 A 度的点落在 (A + R) mod 360，
- * 故落在顶部 0 度指针处的原始圆周角为 (360 - (R mod 360)) mod 360。
  */
 export function computeSpinTargetAngle(
   currentRotationDeg: number,
@@ -62,7 +88,6 @@ export function computeSpinTargetAngle(
   const arc = arcs[targetIndex]
   if (!arc) return currentRotationDeg + extraTurns * 360
 
-  // 安全边距，避免压线争议
   const margin = Math.min(arc.spanDeg * 0.15, 4)
   const safeSpan = Math.max(0.5, arc.spanDeg - margin * 2)
   const clampedJitter = Math.min(1, Math.max(0, jitterRatio))

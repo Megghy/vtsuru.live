@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumUpdateParams = {
+  /**
+   * 讨论区拥有者的用户 ID，为空时默认当前用户。
+   */
   forum?: number
 }

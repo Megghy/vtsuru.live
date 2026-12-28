@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 表情文本到图片 HTTPS 地址的映射。
+ */
 export type BiliEmoticonPackageEmoticons = { [key: string]: string }

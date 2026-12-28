@@ -7,13 +7,18 @@
  */
 
 export type GetApiForumMyActivityParams = {
+  /**
+   * 查询类型：topics（话题）或 comments（评论与回复）。
+   */
   type?: string
   /**
+   * 页码，从 0 开始。
    * @minimum 0
    * @maximum 2147483647
    */
   pageNum?: number
   /**
+   * 每页条数（范围 1 至 50）。
    * @minimum 1
    * @maximum 50
    */

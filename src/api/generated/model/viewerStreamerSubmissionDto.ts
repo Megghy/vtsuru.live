@@ -6,25 +6,52 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众向指定主播提交的名片记录 DTO。
+ */
 export interface ViewerStreamerSubmissionDto {
+  /** 主播账号 ID。 */
   streamerId: number
+  /** 主播昵称。 */
   streamerName: string
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   streamerAvatar?: string | null
+  /** 主播是否开启自填名片。 */
   enableSelfCard: boolean
+  /** 主播配置的引导文案。 */
   selfCardPrompt: string
+  /** 当前观众是否已提交。 */
   submitted: boolean
+  /** 希望被称呼的昵称。 */
   preferredNickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
+  /** 是否允许公开展示生日。 */
   showBirthdayPublicly: boolean
+  /** 是否允许公开展示名片。 */
   showCardPublicly: boolean
+  /** 喜好内容。 */
   likes: string
+  /** 互动偏好说明。 */
   interactionPreference: string
+  /** 自我介绍正文。 */
   bio: string
-  /** @nullable */
+  /**
+   * 提交记录最近更新时间。
+   * @nullable
+   */
   updatedAt?: string | null
 }

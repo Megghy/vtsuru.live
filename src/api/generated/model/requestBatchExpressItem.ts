@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单条订单物流回填项
+ */
 export interface RequestBatchExpressItem {
+  /** 订单 ID */
   orderId: number
+  /** 快递公司名称 */
   expressCompany: string
+  /** 快递单号 */
   trackingNumber: string
 }

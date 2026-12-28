@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 文本水平对齐方式。
+ *
+ * 可选值：0 = Left（左对齐。）；1 = Right（右对齐。）；2 = Center（居中对齐。）
+ */
 export enum QuestionDisplayAlign {
   Left = 0,
   Right = 1,

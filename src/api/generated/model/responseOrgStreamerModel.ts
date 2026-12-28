@@ -8,24 +8,50 @@
 import type { OrgStreamerStatuses } from './orgStreamerStatuses'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织内主播列表项。
+ */
 export interface ResponseOrgStreamerModel {
   streamer: ResponseUserBasicInfo
   status: OrgStreamerStatuses
+  /** 是否授权积分与订单代管。 */
   allowPointManage: boolean
-  /** @nullable */
+  /**
+   * 组织备注。
+   * @nullable
+   */
   note?: string | null
+  /** 添加时间（Unix 秒时间戳）。 */
   addedAt: number
-  /** @nullable */
+  /**
+   * 主播响应时间（Unix 秒时间戳）。
+   * @nullable
+   */
   respondedAt?: number | null
+  /** 添加操作者用户 ID。 */
   addedByUserId: number
-  /** @nullable */
+  /**
+   * 所属分组 ID。
+   * @nullable
+   */
   groupId?: number | null
+  /** 是否授权日程代编辑。 */
   allowScheduleManage: boolean
-  /** @nullable */
+  /**
+   * 主播标签。
+   * @nullable
+   */
   tags?: string | null
-  /** @nullable */
+  /**
+   * 月度目标有效开播天数。
+   * @nullable
+   */
   monthlyTargetDays?: number | null
-  /** @nullable */
+  /**
+   * 月度目标开播分钟数。
+   * @nullable
+   */
   monthlyTargetMinutes?: number | null
+  /** 当前是否正在开播。 */
   isLiving: boolean
 }

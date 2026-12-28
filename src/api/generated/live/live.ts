@@ -11,10 +11,12 @@ import type {
   GetApiLiveGetParams,
   GetApiLiveGetTranscriptSegmentsParams,
   GetApiLiveGetTranscriptSessionsParams,
+  GetApiLiveMysteryBoxSummaryParams,
   GetApiLiveRankingParams,
   GetApiLiveReplayChaptersParams,
   GetApiLiveReplayMatchParams,
   GetApiLiveReplayParams,
+  GetApiLiveSessionInsightsParams,
   GetApiLiveThankYouSummaryParams,
   GetApiLiveTranscriptActiveSegmentsParams,
   GetApiLiveTranscriptStatusParams,
@@ -25,8 +27,10 @@ import type {
   ResponseResultOfListOfResponseLiveReplayMatchCandidate,
   ResponseResultOfListOfResponseLiveTranscriptSessionModel,
   ResponseResultOfLiveDanmakuSentimentReport,
+  ResponseResultOfLiveSessionInsightsResponse,
   ResponseResultOfLiveTranscriptActiveSegmentsView,
   ResponseResultOfLiveTranscriptTaskStatusView,
+  ResponseResultOfMysteryBoxPeriodSummaryResponse,
   ResponseResultOfOfflineJobView,
   ResponseResultOfResponseCurrentLiveModel,
   ResponseResultOfResponseLiveDetailModel,
@@ -40,6 +44,10 @@ export const getGetApiLiveCurrentUrl = () => {
   return `/api/live/current`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前账号正在进行的直播场次。
+ */
 export const getApiLiveCurrent = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseCurrentLiveModel> => {
@@ -65,6 +73,12 @@ export const getGetApiLiveDanmakuSentimentUrl = (params?: GetApiLiveDanmakuSenti
     : `/api/live/danmaku-sentiment`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持调用 AI 弹幕情绪分析，请注册账号后使用
+ * @summary 调用 AI 分析指定直播场次的弹幕情绪分布。
+ */
 export const getApiLiveDanmakuSentiment = async (
   params?: GetApiLiveDanmakuSentimentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -79,6 +93,10 @@ export const getGetApiLiveGetAllUrl = () => {
   return `/api/live/get-all`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前账号的全部直播场次列表（进行中置顶）。
+ */
 export const getApiLiveGetAll = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseLiveInfoModel> => {
@@ -104,6 +122,10 @@ export const getGetApiLiveGetTranscriptSegmentsUrl = (params?: GetApiLiveGetTran
     : `/api/live/get-transcript-segments`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页获取指定直播场次的语音转写句段。
+ */
 export const getApiLiveGetTranscriptSegments = async (
   params?: GetApiLiveGetTranscriptSegmentsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -133,6 +155,10 @@ export const getGetApiLiveGetTranscriptSessionsUrl = (params?: GetApiLiveGetTran
     : `/api/live/get-transcript-sessions`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定直播场次的语音转写会话列表。
+ */
 export const getApiLiveGetTranscriptSessions = async (
   params?: GetApiLiveGetTranscriptSessionsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -160,11 +186,45 @@ export const getGetApiLiveGetUrl = (params?: GetApiLiveGetParams) => {
   return stringifiedParams.length > 0 ? `/api/live/get?${stringifiedParams}` : `/api/live/get`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定直播场次的详细信息与弹幕记录。
+ */
 export const getApiLiveGet = async (
   params?: GetApiLiveGetParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseLiveDetailModel> => {
   return vtsuruMutator<ResponseResultOfResponseLiveDetailModel>(getGetApiLiveGetUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiLiveMysteryBoxSummaryUrl = (params?: GetApiLiveMysteryBoxSummaryParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live/mystery-box-summary?${stringifiedParams}`
+    : `/api/live/mystery-box-summary`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 多周期或指定场次盲盒开奖汇总统计。
+ */
+export const getApiLiveMysteryBoxSummary = async (
+  params?: GetApiLiveMysteryBoxSummaryParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfMysteryBoxPeriodSummaryResponse> => {
+  return vtsuruMutator<ResponseResultOfMysteryBoxPeriodSummaryResponse>(getGetApiLiveMysteryBoxSummaryUrl(params), {
     ...options,
     method: 'GET',
   })
@@ -184,6 +244,10 @@ export const getGetApiLiveRankingUrl = (params?: GetApiLiveRankingParams) => {
   return stringifiedParams.length > 0 ? `/api/live/ranking?${stringifiedParams}` : `/api/live/ranking`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定直播场次的付费贡献排行榜。
+ */
 export const getApiLiveRanking = async (
   params?: GetApiLiveRankingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -208,6 +272,10 @@ export const getGetApiLiveReplayUrl = (params?: GetApiLiveReplayParams) => {
   return stringifiedParams.length > 0 ? `/api/live/replay?${stringifiedParams}` : `/api/live/replay`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定直播场次绑定的录播视频信息。
+ */
 export const getApiLiveReplay = async (
   params?: GetApiLiveReplayParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -222,6 +290,10 @@ export const getPostApiLiveReplayUrl = () => {
   return `/api/live/replay`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 为指定直播场次绑定或更新 B 站录播视频。
+ */
 export const postApiLiveReplay = async (
   requestSaveLiveReplay?: RequestSaveLiveReplay,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -262,6 +334,10 @@ export const getGetApiLiveReplayChaptersUrl = (params?: GetApiLiveReplayChapters
   return stringifiedParams.length > 0 ? `/api/live/replay/chapters?${stringifiedParams}` : `/api/live/replay/chapters`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 基于弹幕热度波峰和高额 SC 自动生成录播空降时间轴。
+ */
 export const getApiLiveReplayChapters = async (
   params?: GetApiLiveReplayChaptersParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -286,11 +362,45 @@ export const getGetApiLiveReplayMatchUrl = (params?: GetApiLiveReplayMatchParams
   return stringifiedParams.length > 0 ? `/api/live/replay/match?${stringifiedParams}` : `/api/live/replay/match`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ *
+ * 演示模式不可调用：演示模式不支持拉取 B 站投稿匹配录播，请注册账号后使用
+ * @summary 根据直播时间、时长与标题检索主播 B 站投稿并推荐匹配的录播视频。
+ */
 export const getApiLiveReplayMatch = async (
   params?: GetApiLiveReplayMatchParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseLiveReplayMatchCandidate> => {
   return vtsuruMutator<ResponseResultOfListOfResponseLiveReplayMatchCandidate>(getGetApiLiveReplayMatchUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiLiveSessionInsightsUrl = (params?: GetApiLiveSessionInsightsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/live/session-insights?${stringifiedParams}` : `/api/live/session-insights`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取单场直播的转化指标、新老观众构成与上舰/大额礼物打点时间轴。
+ */
+export const getApiLiveSessionInsights = async (
+  params?: GetApiLiveSessionInsightsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveSessionInsightsResponse> => {
+  return vtsuruMutator<ResponseResultOfLiveSessionInsightsResponse>(getGetApiLiveSessionInsightsUrl(params), {
     ...options,
     method: 'GET',
   })
@@ -312,6 +422,10 @@ export const getGetApiLiveThankYouSummaryUrl = (params?: GetApiLiveThankYouSumma
     : `/api/live/thank-you-summary`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 生成单场直播或指定时间范围的感谢汇总报告。
+ */
 export const getApiLiveThankYouSummary = async (
   params?: GetApiLiveThankYouSummaryParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -338,6 +452,10 @@ export const getGetApiLiveTranscriptActiveSegmentsUrl = (params?: GetApiLiveTran
     : `/api/live/transcript/active-segments`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 增量获取指定直播场次进行中转写任务的句段。
+ */
 export const getApiLiveTranscriptActiveSegments = async (
   params?: GetApiLiveTranscriptActiveSegmentsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -355,6 +473,10 @@ export const getPostApiLiveTranscriptOfflineJobUrl = () => {
   return `/api/live/transcript/offline-job`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 上传录播音频或视频文件并提交离线语音转写任务。
+ */
 export const postApiLiveTranscriptOfflineJob = async (
   postApiLiveTranscriptOfflineJobBody?: PostApiLiveTranscriptOfflineJobBody,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -381,6 +503,10 @@ export const getGetApiLiveTranscriptOfflineJobJobIdUrl = (jobId: string) => {
   return `/api/live/transcript/offline-job/${jobId}`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 查询离线语音转写任务状态并在完成后持久化结果。
+ */
 export const getApiLiveTranscriptOfflineJobJobId = async (
   jobId: string,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -407,6 +533,10 @@ export const getGetApiLiveTranscriptStatusUrl = (params?: GetApiLiveTranscriptSt
     : `/api/live/transcript/status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定直播场次的语音转写任务状态。
+ */
 export const getApiLiveTranscriptStatus = async (
   params?: GetApiLiveTranscriptStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],

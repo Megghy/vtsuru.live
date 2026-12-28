@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问图片排列布局方式。
+ *
+ * 可选值：0 = Contain（自适应完整显示。）；1 = Grid（网格排列。）
+ */
 export enum QuestionDisplayImageLayout {
   Contain = 0,
   Grid = 1,

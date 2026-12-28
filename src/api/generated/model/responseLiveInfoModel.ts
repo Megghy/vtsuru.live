@@ -7,10 +7,17 @@
  */
 import type { LiveCaptureSegment } from './liveCaptureSegment'
 
+/**
+ * 直播场次基础信息与汇总统计。
+ */
 export interface ResponseLiveInfoModel {
+  /** 弹幕采集分段列表。 */
   captureSegments: LiveCaptureSegment[]
+  /** 弹幕采集完整性状态。 */
   captureStatus: string
+  /** 弹幕采集时间覆盖率。 */
   captureCoverage: number
+  /** 弹幕采集中断次数。 */
   captureInterruptCount: number
   /** 直播Id */
   liveId: string
@@ -33,15 +40,19 @@ export interface ResponseLiveInfoModel {
   stopAt?: number | null
   /** 直播标题 */
   title: string
-  /** 收益 */
+  /** 收益（不含大航海） */
   totalIncome: number
-  /** 收益 */
+  /** 总收益（含大航海） */
   totalIncomeWithGuard: number
+  /** 礼物收益。 */
   totalGiftIncome: number
+  /** 醒目留言（SC）收益。 */
   totalSCIncome: number
+  /** 大航海收益。 */
   totalGuardIncome: number
   /** 点赞人数 */
   likeCount: number
+  /** 付费人数。 */
   paymentCount: number
   /** 互动人数 */
   interactionCount: number

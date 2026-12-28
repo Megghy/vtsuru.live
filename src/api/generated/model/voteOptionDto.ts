@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * OBS 展示用的投票选项统计项。
+ */
 export interface VoteOptionDto {
+  /** 选项序号（从 1 或 0 按展示顺序递增）。 */
   index: number
+  /** 选项文本。 */
   text: string
+  /** 当前得票数。 */
   count: number
+  /** 当前礼物贡献金额。 */
   contribution: number
+  /** 当前占比百分比。 */
   percentage: number
 }

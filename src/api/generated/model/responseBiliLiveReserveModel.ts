@@ -7,9 +7,16 @@
  */
 import type { ResponseBiliLiveReserveItem } from './responseBiliLiveReserveItem'
 
+/**
+ * B 站直播预约列表与同步状态响应模型。
+ */
 export interface ResponseBiliLiveReserveModel {
+  /** 预约条目列表。 */
   items: ResponseBiliLiveReserveItem[]
+  /** 最近拉取时间戳（Unix 秒），尚未拉取时为 0。 */
   fetchedAt: number
+  /** 自动刷新间隔（分钟）。 */
   intervalMinutes: number
+  /** 是否开启自动同步到周程与 ICS。 */
   syncEnabled: boolean
 }

@@ -8,13 +8,22 @@
 import type { ReponseVideoCollectVideo } from './reponseVideoCollectVideo'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 当前 B 站用户的跨表投稿记录。
+ */
 export interface ResponseMyVideoSubmissionModel {
+  /** 征集表唯一 ID。 */
   tableId: string
+  /** 征集表短 ID。 */
   shortId: string
+  /** 征集表名称。 */
   tableName: string
+  /** 征集表是否已结束。 */
   tableFinished: boolean
+  /** 征集表截止时间（Unix 时间戳）。 */
   tableEndAt: number
   owner: ResponseUserBasicInfo
   video: ReponseVideoCollectVideo
+  /** 当前是否允许撤回。 */
   canWithdraw: boolean
 }

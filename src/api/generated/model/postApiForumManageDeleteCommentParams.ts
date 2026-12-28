@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumManageDeleteCommentParams = {
+  /**
+   * 评论 ID。
+   */
   comment?: number
 }

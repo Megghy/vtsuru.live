@@ -11,56 +11,69 @@ import type { QuestionDisplayShadow } from './questionDisplayShadow'
 import type { QuestionDisplayTransition } from './questionDisplayTransition'
 import type { QuestionDisplayVerticalAlign } from './questionDisplayVerticalAlign'
 
+/**
+ * 提问箱 OBS 与展示页样式设置。
+ */
 export interface SettingQuestionDisplay {
   /**
+   * 提问内容字体名称。
    * @minLength 0
    * @maxLength 50
    * @nullable
    */
   font?: string | null
   /**
+   * 提问者昵称字体名称。
    * @minLength 0
    * @maxLength 50
    * @nullable
    */
   nameFont?: string | null
   /**
+   * 提问内容字号（像素）。
    * @minimum 12
    * @maximum 160
    */
   fontSize: number
   /**
+   * 提问内容字重。
    * @minimum 100
    * @maximum 900
    * @nullable
    */
   fontWeight?: number | null
   /**
+   * 提问者昵称字号（像素）。
    * @minimum 12
    * @maximum 120
    */
   nameFontSize: number
   /**
+   * 提问内容行高倍数。
    * @minimum 1
    * @maximum 3
    */
   lineHeight: number
   /**
+   * 提问内容字间距（em）。
    * @minimum -0.1
    * @maximum 1
    */
   letterSpacing: number
   /**
+   * 提问者昵称字间距（em）。
    * @minimum -0.1
    * @maximum 1
    */
   nameLetterSpacing: number
   /**
+   * 纯文字内容最大宽度（em），0 表示不限制。
    * @minimum 0
    * @maximum 80
    */
   contentMaxWidth: number
   /**
+   * 提问内容文字颜色（6 位 HEX，不含 #）。
    * @minLength 6
    * @maxLength 6
    * @nullable
@@ -68,6 +81,7 @@ export interface SettingQuestionDisplay {
    */
   fontColor?: string | null
   /**
+   * 提问者昵称颜色（6 位 HEX，不含 #）。
    * @minLength 6
    * @maxLength 6
    * @nullable
@@ -75,18 +89,21 @@ export interface SettingQuestionDisplay {
    */
   nameFontColor?: string | null
   /**
+   * 提问者昵称字重。
    * @minimum 100
    * @maximum 900
    * @nullable
    */
   nameFontWeight?: number | null
   /**
+   * 卡片边框宽度（像素），0 表示无边框。
    * @minimum 0
    * @maximum 32
    * @nullable
    */
   borderWidth?: number | null
   /**
+   * 卡片边框颜色（6 位 HEX，不含 #）。
    * @minLength 6
    * @maxLength 6
    * @nullable
@@ -94,6 +111,7 @@ export interface SettingQuestionDisplay {
    */
   borderColor?: string | null
   /**
+   * 卡片背景颜色（6 位 HEX，不含 #）。
    * @minLength 6
    * @maxLength 6
    * @nullable
@@ -101,21 +119,25 @@ export interface SettingQuestionDisplay {
    */
   backgroundColor?: string | null
   /**
+   * 卡片背景不透明度百分比。
    * @minimum 0
    * @maximum 100
    */
   backgroundOpacity: number
   /**
+   * 内容内边距（像素）。
    * @minimum 0
    * @maximum 96
    */
   contentPadding: number
   /**
+   * 卡片圆角半径（像素）。
    * @minimum 0
    * @maximum 64
    */
   borderRadius: number
   /**
+   * 单张图片最大高度（像素）。
    * @minimum 80
    * @maximum 1080
    */
@@ -124,10 +146,14 @@ export interface SettingQuestionDisplay {
   imageLayout: QuestionDisplayImageLayout
   shadow: QuestionDisplayShadow
   textShadow: QuestionDisplayShadow
+  /** 是否显示提问者昵称。 */
   showUserName: boolean
+  /** 是否显示提问附带的图片。 */
   showImage: boolean
+  /** 是否显示 VTsuru 署名。 */
   showBrand: boolean
   align: QuestionDisplayAlign
   verticalAlign: QuestionDisplayVerticalAlign
+  /** 是否同步展示管理页与 OBS 的滚动位置。 */
   syncScroll: boolean
 }

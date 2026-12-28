@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单次或预估签到状态信息。
+ */
 export interface ResponseCheckInModel {
+  /** 签到或预估时间的 Unix 时间戳（秒）。 */
   checkInTime: number
+  /** 连续签到天数。 */
   consecutiveDays: number
+  /** 本次获得或预计获得的积分数。 */
   pointsGained: number
 }

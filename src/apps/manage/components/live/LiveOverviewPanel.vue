@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { snapdom } from '@zumer/snapdom'
 import {
   Banknote as Money24Regular,
   BookmarkPlus as BookmarkAdd24Regular,
   ChartLine as DataTrending24Regular,
   Clock as Clock24Regular,
   Copy as Copy24Regular,
+  FileSpreadsheet,
   Hand as HandRight24Regular,
+  Image as ImageIcon,
   MessageCircle as Chat24Regular,
   ReceiptText,
   RefreshCw,
@@ -24,6 +27,7 @@ import type { DanmakuModel } from '@/api/client-types'
 import { getApiLiveRanking } from '@/api/generated/live/live'
 import type { ResponseLiveInfoModel, ResponseLiveRankingEntryModel } from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
+import { getLiveSessionInsights, type LiveSessionInsightsResponse } from '@/api/liveInsights'
 import ThankYouGeneratorDialog from '@/domains/thank-you/ThankYouGeneratorDialog.vue'
 import type { LiveHighlightMarker } from '@/apps/live-dashboard/core/db'
 import { dashboardDB } from '@/apps/live-dashboard/core/db'
@@ -37,6 +41,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Progress } from '@/shared/ui/progress'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { escapeCsvCell } from '@/shared/utils/csv'
 import type { HighlightEntry } from '@/shared/utils/liveHighlights'
 import {
   buildHighlightCommentText,
@@ -55,6 +60,27 @@ const account = useAccount()
 const rankingList = ref<ResponseLiveRankingEntryModel[]>([])
 const isRankingLoading = ref(false)
 const thankYouDialogOpen = ref(false)
+const insights = ref<LiveSessionInsightsResponse | null>(null)
+const recapRootRef = ref<HTMLElement | null>(null)
+const exportingImage = ref(false)
+let insightsSeq = 0
+
+async function fetchInsights() {
+  const seq = ++insightsSeq
+  insights.value = null
+  const targetLiveId = props.live.liveId
+  if (!targetLiveId) {
+    return
+  }
+  try {
+    const res = await getLiveSessionInsights(targetLiveId)
+    if (seq !== insightsSeq) return
+    insights.value = res
+  } catch {
+    if (seq !== insightsSeq) return
+    insights.value = null
+  }
+}
 
 // 弹幕情绪分析
 const sentimentReport = ref<LiveDanmakuSentimentReport | null>(null)
@@ -126,14 +152,16 @@ function formatTimeHHmm(val: number | string | undefined | null) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-// 观众画像去重
+// 观众画像去重与转化率
 const chatterStats = computed(() => {
+  const interactors = new Set<string>()
   const chatters = new Set<string>()
   const payers = new Set<string>()
 
   for (const d of props.danmakus) {
     const uid = d.ouId || (d.uId ? String(d.uId) : '')
     if (!uid) continue
+    interactors.add(uid)
     if (d.type === EventDataTypes.Message) {
       chatters.add(uid)
     }
@@ -145,14 +173,41 @@ const chatterStats = computed(() => {
     }
   }
 
-  const uniqueChatters = chatters.size || (props.live.danmakusCount > 0 ? 1 : 0)
-  const uniquePayers = payers.size
+  const uniqueInteractors = insights.value?.uniqueInteractors ?? Math.max(interactors.size, chatters.size, payers.size)
+  const uniqueChatters = insights.value?.uniqueChatters ?? (chatters.size || (props.live.danmakusCount > 0 ? 1 : 0))
+  const uniquePayers = insights.value?.uniquePayers ?? payers.size
   const avgDanmakuPerUser = uniqueChatters > 0 ? (props.live.danmakusCount / uniqueChatters).toFixed(1) : '0'
+  const payRate =
+    insights.value?.payRate !== undefined
+      ? insights.value.payRate * 100
+      : uniqueInteractors > 0
+        ? (uniquePayers / uniqueInteractors) * 100
+        : 0
+  const arppu =
+    insights.value?.arppu !== undefined
+      ? insights.value.arppu
+      : uniquePayers > 0
+        ? (props.live.totalIncome || 0) / uniquePayers
+        : 0
+  const maxOnline = insights.value?.maxOnline ?? null
+  const newAudienceCount = insights.value?.newAudienceCount ?? null
+  const returningAudienceCount = insights.value?.returningAudienceCount ?? null
+  const newAudienceRatio =
+    newAudienceCount !== null && returningAudienceCount !== null && newAudienceCount + returningAudienceCount > 0
+      ? Math.round((newAudienceCount / (newAudienceCount + returningAudienceCount)) * 100)
+      : null
 
   return {
+    uniqueInteractors,
     uniqueChatters,
     uniquePayers,
     avgDanmakuPerUser,
+    payRateText: `${payRate.toFixed(1)}%`,
+    arppuText: `¥${arppu.toFixed(1)}`,
+    maxOnline,
+    newAudienceCount,
+    returningAudienceCount,
+    newAudienceRatio,
   }
 })
 
@@ -205,6 +260,8 @@ interface TimeBucket {
   timeRange: string
   danmakuCount: number
   income: number
+  guardCount: number
+  majorGiftCount: number
   danmakuHeightPercent: number
 }
 
@@ -230,6 +287,8 @@ const activityBuckets = computed<TimeBucket[]>(() => {
       timeRange: `${formatTime(sDate)} ~ ${formatTime(eDate)}`,
       danmakuCount: 0,
       income: 0,
+      guardCount: 0,
+      majorGiftCount: 0,
       danmakuHeightPercent: 0,
     }
   })
@@ -242,8 +301,14 @@ const activityBuckets = computed<TimeBucket[]>(() => {
       if (d.type === EventDataTypes.Message) {
         buckets[idx].danmakuCount++
       }
+      if (d.type === EventDataTypes.Guard) {
+        buckets[idx].guardCount += Math.max(1, d.num || 1)
+      }
       if ((d.price || 0) > 0) {
         buckets[idx].income += d.price || 0
+        if (d.type !== EventDataTypes.Guard && (d.price || 0) >= 30) {
+          buckets[idx].majorGiftCount++
+        }
       }
     }
   }
@@ -284,15 +349,65 @@ function getRankBadgeStyle(index: number) {
 
 onMounted(() => {
   void fetchRanking()
+  void fetchInsights()
   void loadLocalMarkers()
 })
 watch(
   () => [props.live.liveId, account.value.id] as const,
   ([liveId], [prevLiveId]) => {
-    if (liveId !== prevLiveId) void fetchRanking()
+    if (liveId !== prevLiveId) {
+      void fetchRanking()
+      void fetchInsights()
+    }
     void loadLocalMarkers()
   },
 )
+
+function exportRecapCsv() {
+  const rows: (string | number | null)[][] = [
+    ['直播复盘汇总', props.live.title || '未命名场次'],
+    ['开始时间', new Date(Number(props.live.startAt) || 0).toLocaleString()],
+    ['直播时长', durationText.value],
+    ['弹幕总数', props.live.danmakusCount],
+    ['独立发言人数', chatterStats.value.uniqueChatters],
+    ['互动独立人数', chatterStats.value.uniqueInteractors],
+    ['付费观众数', chatterStats.value.uniquePayers],
+    ['付费率', chatterStats.value.payRateText],
+    ['付费人均(ARPPU)', chatterStats.value.arppuText],
+    ['总打赏收益(元)', props.live.totalIncome],
+    ['SC收入(元)', incomeBreakdown.value.sc],
+    ['礼物收入(元)', incomeBreakdown.value.gift],
+    ['大航海收入(元)', incomeBreakdown.value.guard],
+    ['最高同接', chatterStats.value.maxOnline ?? '—'],
+    ['新观众数', chatterStats.value.newAudienceCount ?? '—'],
+    ['回访观众数', chatterStats.value.returningAudienceCount ?? '—'],
+    [],
+    ['时段走势', '弹幕数', '收益(元)', '上舰数', '大额礼物数'],
+    ...activityBuckets.value.map((b) => [b.timeRange, b.danmakuCount, b.income.toFixed(2), b.guardCount, b.majorGiftCount]),
+    [],
+    ['本场打赏榜排名', '观众昵称', '打赏总额(元)'],
+    ...rankingList.value.map((r, i) => [i + 1, r.uName, r.totalPaid]),
+  ]
+  const csv = `\uFEFF${rows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(',')).join('\r\n')}`
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  saveAs(blob, `live-recap-${props.live.liveId || Date.now()}.csv`)
+  toast.success('已导出本场复盘 CSV')
+}
+
+async function exportRecapLongImage() {
+  if (!recapRootRef.value || exportingImage.value) return
+  exportingImage.value = true
+  try {
+    const result = await snapdom(recapRootRef.value, { scale: 2, backgroundColor: '#0f172a' })
+    const blob = await result.toBlob({ type: 'png' })
+    saveAs(blob, `live-recap-${props.live.liveId || Date.now()}.png`)
+    toast.success('已保存本场复盘长图 PNG')
+  } catch (err) {
+    toast.error(`复盘长图导出失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    exportingImage.value = false
+  }
+}
 
 // 高光打点聚合与时间轴导出
 const { copy } = useClipboard()
@@ -380,7 +495,35 @@ function downloadHighlightSrt() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 w-full">
+  <div ref="recapRootRef" class="flex flex-col gap-3 w-full">
+    <!-- 顶部复盘导出条 -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="text-xs text-muted-foreground">
+        单场复盘概览 · {{ live.title || '直播场次' }}
+      </div>
+      <div class="flex items-center gap-2">
+        <Button
+          size="xs"
+          variant="outline"
+          class="gap-1.5"
+          @click="exportRecapCsv"
+        >
+          <FileSpreadsheet class="size-3.5" />
+          导出 CSV
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          class="gap-1.5"
+          :loading="exportingImage"
+          @click="exportRecapLongImage"
+        >
+          <ImageIcon class="size-3.5" />
+          保存复盘长图
+        </Button>
+      </div>
+    </div>
+
     <!-- 顶部核心指标 4 宫格 -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
       <Card class="p-3.5">
@@ -454,6 +597,50 @@ function downloadHighlightSrt() {
       </Card>
     </div>
 
+    <!-- 转化与留存核心指标条 -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      <Card class="p-3">
+        <div class="text-[11px] text-muted-foreground">付费观众</div>
+        <div class="text-base font-bold font-mono mt-0.5 tabular-nums">
+          {{ chatterStats.uniquePayers }} <span class="text-[11px] font-normal text-muted-foreground">人</span>
+        </div>
+        <div class="text-[11px] text-muted-foreground">互动 {{ chatterStats.uniqueInteractors }} 人</div>
+      </Card>
+      <Card class="p-3">
+        <div class="text-[11px] text-muted-foreground">付费转化率</div>
+        <div class="text-base font-bold font-mono mt-0.5 tabular-nums text-emerald-500">
+          {{ chatterStats.payRateText }}
+        </div>
+        <div class="text-[11px] text-muted-foreground">付费 / 独立互动</div>
+      </Card>
+      <Card class="p-3">
+        <div class="text-[11px] text-muted-foreground">付费人均 (ARPPU)</div>
+        <div class="text-base font-bold font-mono mt-0.5 tabular-nums">
+          {{ chatterStats.arppuText }}
+        </div>
+        <div class="text-[11px] text-muted-foreground">单付费观众均值</div>
+      </Card>
+      <Card class="p-3">
+        <div class="text-[11px] text-muted-foreground">新观众 / 回访</div>
+        <div class="text-base font-bold font-mono mt-0.5 tabular-nums">
+          <template v-if="chatterStats.newAudienceCount !== null && chatterStats.returningAudienceCount !== null">
+            {{ chatterStats.newAudienceCount }} / {{ chatterStats.returningAudienceCount }}
+          </template>
+          <template v-else>—</template>
+        </div>
+        <div class="text-[11px] text-muted-foreground">
+          {{ chatterStats.newAudienceRatio !== null ? `新观众占比 ${chatterStats.newAudienceRatio}%` : '跨场次历史归档统计' }}
+        </div>
+      </Card>
+      <Card class="p-3">
+        <div class="text-[11px] text-muted-foreground">最高同接</div>
+        <div class="text-base font-bold font-mono mt-0.5 tabular-nums">
+          {{ chatterStats.maxOnline !== null ? chatterStats.maxOnline.toLocaleString() : '—' }}
+        </div>
+        <div class="text-[11px] text-muted-foreground">本场峰值在线</div>
+      </Card>
+    </div>
+
     <!-- 中间：时段密度波形走势 & 收入构成分析 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
       <!-- 左侧：弹幕热度时间轴波形走势 (8 cols) -->
@@ -480,13 +667,25 @@ function downloadHighlightSrt() {
             >
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <div class="flex-1 flex flex-col items-center h-full justify-end cursor-pointer group">
+                  <div class="flex-1 flex flex-col items-center h-full justify-end cursor-pointer group relative">
+                    <div class="flex items-center justify-center gap-0.5 mb-0.5 h-3">
+                      <span
+                        v-if="b.guardCount > 0"
+                        class="inline-block w-0 h-0 border-l-[4px] border-r-[4px] border-b-[6px] border-l-transparent border-r-transparent border-b-rose-500"
+                      />
+                      <span
+                        v-if="b.majorGiftCount > 0"
+                        class="size-1.5 rounded-full bg-amber-400"
+                      />
+                    </div>
                     <div
                       class="w-full rounded-t transition-all"
                       :class="
-                        b.income > 0
-                          ? 'bg-amber-500/80 group-hover:bg-amber-500'
-                          : 'bg-primary/50 group-hover:bg-primary'
+                        b.guardCount > 0
+                          ? 'bg-rose-500/80 group-hover:bg-rose-500'
+                          : b.income > 0
+                            ? 'bg-amber-500/80 group-hover:bg-amber-500'
+                            : 'bg-primary/50 group-hover:bg-primary'
                       "
                       :style="{ height: `${b.danmakuHeightPercent}%` }"
                     />
@@ -502,13 +701,25 @@ function downloadHighlightSrt() {
                   <div class="text-xs space-y-1">
                     <div class="font-medium">{{ b.timeRange }}</div>
                     <div>
-                      💬 弹幕数: <strong>{{ b.danmakuCount }} 条</strong>
+                      弹幕数: <strong>{{ b.danmakuCount }} 条</strong>
                     </div>
                     <div
                       v-if="b.income > 0"
                       class="text-amber-500"
                     >
-                      💰 打赏收益: <strong>¥{{ b.income.toFixed(1) }}</strong>
+                      打赏收益: <strong>¥{{ b.income.toFixed(1) }}</strong>
+                    </div>
+                    <div
+                      v-if="b.guardCount > 0"
+                      class="text-rose-500"
+                    >
+                      上舰次数: <strong>{{ b.guardCount }} 次</strong>
+                    </div>
+                    <div
+                      v-if="b.majorGiftCount > 0"
+                      class="text-amber-400"
+                    >
+                      大额打赏 (≥¥30): <strong>{{ b.majorGiftCount }} 笔</strong>
                     </div>
                   </div>
                 </TooltipContent>

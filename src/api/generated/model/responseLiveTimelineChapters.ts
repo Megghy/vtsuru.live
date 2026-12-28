@@ -7,7 +7,12 @@
  */
 import type { ResponseLiveTimelineChapter } from './responseLiveTimelineChapter'
 
+/**
+ * 录播空降时间轴及可直接粘贴的评论文本。
+ */
 export interface ResponseLiveTimelineChapters {
+  /** 时间轴节点列表。 */
   chapters: ResponseLiveTimelineChapter[]
+  /** 格式化后的完整评论文本。 */
   commentText: string
 }

@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝档案与粉丝名片设置。
+ */
 export interface SettingFanProfile {
+  /** 是否允许观众在公开展示页投递个人粉丝名片。 */
   enableSelfCard: boolean
+  /** 粉丝名片填写引导语。 */
   selfCardPrompt: string
 }

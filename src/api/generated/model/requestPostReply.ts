@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发布楼中楼回复的请求参数。
+ */
 export interface RequestPostReply {
+  /** 所属评论 ID。 */
   comment: number
+  /** 回复内容，最长 233 个字符。 */
   content: string
-  /** @nullable */
+  /**
+   * 被回复的目标回复 ID，可选。
+   * @nullable
+   */
   replyTo?: number | null
 }

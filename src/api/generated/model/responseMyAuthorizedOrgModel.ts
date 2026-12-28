@@ -6,17 +6,35 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 当前主播已授权的组织列表项。
+ */
 export interface ResponseMyAuthorizedOrgModel {
+  /** 组织 ID。 */
   orgId: number
+  /** 组织名称。 */
   orgName: string
-  /** @nullable */
+  /**
+   * 组织简介。
+   * @nullable
+   */
   orgDescription?: string | null
+  /** 组织 Owner 用户 ID。 */
   ownerUserId: number
-  /** @nullable */
+  /**
+   * 组织 Owner 显示名称。
+   * @nullable
+   */
   ownerName?: string | null
+  /** 是否允许该组织代管积分与订单。 */
   allowPointManage: boolean
+  /** 授权记录创建时间（Unix 秒时间戳）。 */
   addedAt: number
-  /** @nullable */
+  /**
+   * 主播同意时间（Unix 秒时间戳）。
+   * @nullable
+   */
   respondedAt?: number | null
+  /** 是否允许该组织代编辑日程。 */
   allowScheduleManage: boolean
 }

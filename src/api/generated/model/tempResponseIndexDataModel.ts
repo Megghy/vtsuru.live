@@ -7,7 +7,12 @@
  */
 import type { TempResponseSimpleStreamerModel } from './tempResponseSimpleStreamerModel'
 
+/**
+ * 首页统计与随机推荐主播数据。
+ */
 export interface TempResponseIndexDataModel {
+  /** 站点总注册用户数。 */
   userCount: number
+  /** 随机挑选的推荐主播列表。 */
   streamers: TempResponseSimpleStreamerModel[]
 }

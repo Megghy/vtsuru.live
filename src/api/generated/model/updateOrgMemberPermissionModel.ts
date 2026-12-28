@@ -6,13 +6,27 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新组织成员权限与分组范围的请求参数。
+ */
 export interface UpdateOrgMemberPermissionModel {
+  /** 目标成员的用户 ID。 */
   targetUserId: number
+  /** 是否允许查看收益数据（兼容旧开关）。 */
   canViewRevenue: boolean
-  /** @nullable */
+  /**
+   * 可选的权限位掩码。
+   * @nullable
+   */
   permissions?: number | null
-  /** @nullable */
+  /**
+   * 可选的权限预设键名。
+   * @nullable
+   */
   presetKey?: string | null
-  /** @nullable */
+  /**
+   * 可选的可访问分组 ID 列表；空数组表示不限。
+   * @nullable
+   */
   allowedGroupIds?: number[] | null
 }

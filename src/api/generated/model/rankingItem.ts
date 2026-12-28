@@ -6,13 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 公开排行榜单个条目。
+ */
 export interface RankingItem {
+  /** 名次（从 1 开始）。 */
   rank: number
+  /** 条目唯一键（用户标识或歌曲标识）。 */
   key: string
+  /** 显示名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 辅助标签文本。
+   * @nullable
+   */
   subLabel?: string | null
+  /** 排行指标值（弹幕数、粉丝牌等级或点歌次数）。 */
   value: number
-  /** @nullable */
+  /**
+   * 附加数值（点歌榜中为已完成演唱次数）。
+   * @nullable
+   */
   extraNumber?: number | null
 }

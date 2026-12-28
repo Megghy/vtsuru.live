@@ -6,10 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 编辑排队记录内容请求模型。
+ */
 export interface UpdateQueueItemModel {
+  /** 排队记录 ID。 */
   id: number
-  /** @nullable */
+  /**
+   * 更新后的备注内容（最多 100 字）。
+   * @nullable
+   */
   content?: string | null
-  /** @nullable */
+  /**
+   * 仅手动添加的记录支持修改观众昵称（最多 30 字）。
+   * @nullable
+   */
   userName?: string | null
 }

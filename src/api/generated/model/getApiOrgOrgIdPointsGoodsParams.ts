@@ -7,8 +7,20 @@
  */
 
 export type GetApiOrgOrgIdPointsGoodsParams = {
+  /**
+   * 可选的单个主播用户 ID 筛选。
+   */
   streamerId?: number
+  /**
+   * 是否包含非在售状态商品。
+   */
   includeInactive?: boolean
+  /**
+   * 页码，从 1 开始。
+   */
   page?: number
+  /**
+   * 每页条数，范围 1 到 200，默认 50。
+   */
   pageSize?: number
 }

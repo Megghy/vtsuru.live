@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新公开展示页别名请求。
+ */
 export interface UpdatePageAliasRequest {
-  /** @nullable */
+  /**
+   * 新的展示页别名，为空表示清除别名。
+   * @nullable
+   */
   alias?: string | null
 }

@@ -7,12 +7,24 @@
  */
 import type { OrgMemberRoles } from './orgMemberRoles'
 
+/**
+ * 创建组织成员邀请的请求参数。
+ */
 export interface CreateOrgInviteModel {
   role: OrgMemberRoles
-  /** @nullable */
+  /**
+   * 有效天数，范围 1 到 365，默认 7 天。
+   * @nullable
+   */
   expireDays?: number | null
-  /** @nullable */
+  /**
+   * 可选的定向邀请目标用户 ID。
+   * @nullable
+   */
   targetUserId?: number | null
-  /** @nullable */
+  /**
+   * 可选的最大使用次数（1 到 10000）；定向邀请固定为 1。
+   * @nullable
+   */
   maxUses?: number | null
 }

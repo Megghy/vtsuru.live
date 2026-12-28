@@ -7,6 +7,12 @@
  */
 
 export type GetApiVoteObsDataParams = {
+  /**
+   * 用户 ID、用户名或展示页别名。
+   */
   user?: string
+  /**
+   * 目标用户数字 ID（优先于 user）。
+   */
   id?: number
 }

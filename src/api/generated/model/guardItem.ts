@@ -6,10 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 公开大航海成员条目。
+ */
 export interface GuardItem {
-  /** @nullable */
+  /**
+   * 成员 B 站 UID，无法还原时为 null。
+   * @nullable
+   */
   uId?: number | null
+  /** 成员昵称。 */
   name: string
+  /** 大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 陪伴天数。 */
   accompanyDays: number
 }

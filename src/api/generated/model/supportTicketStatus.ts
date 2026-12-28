@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 工单处理状态。
+ *
+ * 可选值：0 = Open（待处理。）；1 = InProgress（处理中。）；2 = WaitingForUser（等待用户回复。）；3 = Resolved（已解决。）
+ */
 export enum SupportTicketStatus {
   Open = 0,
   InProgress = 1,

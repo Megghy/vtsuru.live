@@ -7,5 +7,8 @@
  */
 
 export type GetApiQueueGetActiveAndSettingsParams = {
+  /**
+   * 目标主播用户 ID，传 0 或负数时使用当前登录用户。
+   */
   id?: number
 }

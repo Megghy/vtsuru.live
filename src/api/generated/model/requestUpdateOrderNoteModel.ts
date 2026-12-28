@@ -6,8 +6,15 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新订单内部备注请求模型
+ */
 export interface RequestUpdateOrderNoteModel {
+  /** 订单 ID */
   orderId: number
-  /** @nullable */
+  /**
+   * 内部备注内容，为空表示清空
+   * @nullable
+   */
   note?: string | null
 }

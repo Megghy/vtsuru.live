@@ -9,8 +9,13 @@ import type { OrgAnalyzeResponseChartData } from './orgAnalyzeResponseChartData'
 import type { OrgAnalyzeStreamerRankItem } from './orgAnalyzeStreamerRankItem'
 import type { OrgAnalyzeSummary } from './orgAnalyzeSummary'
 
+/**
+ * 组织数据分析聚合响应。
+ */
 export interface OrgAnalyzeResponse {
   summary: OrgAnalyzeSummary
+  /** 按时间戳索引的图表趋势数据。 */
   chartData: OrgAnalyzeResponseChartData
+  /** 组织下属主播排行列表。 */
   streamerRanking: OrgAnalyzeStreamerRankItem[]
 }

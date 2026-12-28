@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝纪念日条目。
+ */
 export interface FanAnniversaryItem {
+  /** 纪念日条目 ID。 */
   id: string
+  /** 纪念日标题。 */
   title: string
+  /** 纪念日日期。 */
   date: string
+  /** 是否每年重复提醒。 */
   repeatYearly: boolean
+  /** 提前提醒天数。 */
   remindDaysBefore: number
 }

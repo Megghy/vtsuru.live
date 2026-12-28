@@ -7,7 +7,12 @@
  */
 import type { ResponseHistoryModel } from './responseHistoryModel'
 
+/**
+ * 单一指标历史记录集合及最后更新时间。
+ */
 export interface ResponseAllHistorySingleModel {
+  /** 历史记录列表。 */
   records: ResponseHistoryModel[]
+  /** 最近更新时间（Unix 毫秒时间戳）。 */
   updateAt: number
 }

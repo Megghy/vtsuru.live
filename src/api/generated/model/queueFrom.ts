@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 排队来源渠道。
+ *
+ * 可选值：0 = Manual（手动添加。）；1 = Danmaku（弹幕排队。）；2 = Gift（礼物排队。）；3 = Web（网页端排队。）；4 = SC（醒目留言（SC）排队。）
+ */
 export enum QueueFrom {
   Manual = 0,
   Danmaku = 1,

@@ -6,12 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 切换粉丝星标状态请求。
+ */
 export interface ToggleFanStarRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
+  /** 目标星标状态。 */
   isStarred: boolean
 }

@@ -7,15 +7,29 @@
  */
 import type { GuardLevel } from './guardLevel'
 
+/**
+ * 弹幕或点播用户信息快照。
+ */
 export interface DanmakuUserInfo {
+  /** 用户昵称。 */
   name: string
-  /** @nullable */
+  /**
+   * B 站用户 UID。
+   * @nullable
+   */
   uid?: number | null
-  /** @nullable */
+  /**
+   * B 站开放平台 OpenId 映射 GUID。
+   * @nullable
+   */
   oid?: string | null
   guard_level: GuardLevel
+  /** 粉丝勋章等级。 */
   fans_medal_level: number
+  /** 粉丝勋章名称。 */
   fans_medal_name: string
+  /** 是否正在佩戴粉丝勋章。 */
   fans_medal_wearing_status: boolean
+  /** 用户头像 URL。 */
   face: string
 }

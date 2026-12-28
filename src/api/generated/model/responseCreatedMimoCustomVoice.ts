@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 新建 MiMo 自定义音色的返回信息。
+ */
 export interface ResponseCreatedMimoCustomVoice {
+  /** 自定义音色 ID。 */
   id: number
+  /** 音色名称。 */
   name: string
+  /** 音色类型：clone 或 design。 */
   type: string
+  /** 创建时间。 */
   createdAt: string
 }

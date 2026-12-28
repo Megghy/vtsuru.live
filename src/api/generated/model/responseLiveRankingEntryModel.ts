@@ -6,10 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单场直播贡献排行条目。
+ */
 export interface ResponseLiveRankingEntryModel {
+  /** 用户匿名唯一标识。 */
   ouId?: string
+  /** 用户昵称。 */
   uName: string
-  /** @nullable */
+  /**
+   * 用户头像地址。
+   * @nullable
+   */
   uFace?: string | null
+  /** 本场累计付费金额。 */
   totalPaid: number
 }

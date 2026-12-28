@@ -7,17 +7,35 @@
  */
 import type { EventDataTypes } from './eventDataTypes'
 
+/**
+ * 粉丝记忆片段条目。
+ */
 export interface FanMemoryItem {
+  /** 记忆条目 ID。 */
   id: string
+  /** 记忆内容。 */
   content: string
-  /** @nullable */
+  /**
+   * 关联上下文说明。
+   * @nullable
+   */
   context?: string | null
   eventType?: EventDataTypes
-  /** @nullable */
+  /**
+   * 关联事件金额（元）。
+   * @nullable
+   */
   price?: number | null
-  /** @nullable */
+  /**
+   * 来源直播场次 ID。
+   * @nullable
+   */
   sourceLiveId?: string | null
+  /** 创建时间。 */
   createdAt: string
-  /** @nullable */
+  /**
+   * 最后更新时间。
+   * @nullable
+   */
   updatedAt?: string | null
 }

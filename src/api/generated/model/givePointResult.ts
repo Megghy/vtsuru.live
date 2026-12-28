@@ -6,10 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 手动调整观众积分结果
+ */
 export interface GivePointResult {
+  /** 调整后的积分总额 */
   totalPoint: number
-  /** @nullable */
+  /**
+   * 观众昵称
+   * @nullable
+   */
   userName?: string | null
-  /** @nullable */
+  /**
+   * 观众 B 站 UID
+   * @nullable
+   */
   uId?: number | null
 }

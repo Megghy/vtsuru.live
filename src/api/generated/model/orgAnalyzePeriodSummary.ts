@@ -6,18 +6,34 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织数据分析周期汇总指标。
+ */
 export interface OrgAnalyzePeriodSummary {
+  /** 周期总收入（元，含礼物与 SC）。 */
   totalIncome: number
+  /** 包含大航海在内的总收入（元）。 */
   totalIncomeWithGuard: number
+  /** 礼物收入合计（元）。 */
   totalGiftIncome: number
+  /** 醒目留言（SC）收入合计（元）。 */
   totalSCIncome: number
+  /** 大航海收入合计（元）。 */
   totalGuardIncome: number
+  /** 总互动次数。 */
   totalInteractions: number
+  /** 总弹幕条数。 */
   totalDanmakuCount: number
+  /** 累计开播时长（分钟）。 */
   totalLiveMinutes: number
+  /** 累计直播场次。 */
   totalLives: number
+  /** 收入环比变化趋势。 */
   incomeTrend: number
+  /** 含大航海收入环比变化趋势。 */
   incomeWithGuardTrend: number
+  /** 互动数环比变化趋势。 */
   interactionTrend: number
+  /** 弹幕数环比变化趋势。 */
   danmakuTrend: number
 }

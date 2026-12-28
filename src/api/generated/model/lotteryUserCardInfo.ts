@@ -6,10 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 抽奖用户的卡片附加信息。
+ */
 export interface LotteryUserCardInfo {
+  /** 用户名。 */
   name: string
+  /** 用户等级。 */
   level: number
+  /** 大航海等级。 */
   guardLevel: number
+  /** 是否为大航海成员。 */
   isGuard: boolean
+  /** 是否为充电用户。 */
   isCharge: boolean
 }

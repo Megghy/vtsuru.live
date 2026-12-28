@@ -6,19 +6,37 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 首页展示的主播摘要信息。
+ */
 export interface TempResponseSimpleStreamerModel {
+  /** 站内用户名。 */
   name: string
+  /** B 站主播昵称。 */
   uname: string
+  /** 头像 URL。 */
   avatar: string
+  /** B 站 UID。 */
   uid: number
+  /** B 站直播间房间号。 */
   roomId: number
+  /** 当前或最近直播标题。 */
   title: string
+  /** 直播封面 URL。 */
   cover: string
+  /** 是否正在直播。 */
   isStreaming: boolean
+  /** 直播主分区名称。 */
   parentArea: string
+  /** 直播子分区名称。 */
   area: string
+  /** 当前开播时间（Unix 秒，未开播为 0）。 */
   liveStartedAt: number
-  /** @nullable */
+  /**
+   * 下一场预约标题。
+   * @nullable
+   */
   reserveTitle?: string | null
+  /** 下一场预约开播时间（Unix 秒，无预约为 0）。 */
   reserveAt: number
 }

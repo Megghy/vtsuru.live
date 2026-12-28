@@ -16,50 +16,101 @@ import type { StreamerModel } from './streamerModel'
 import type { UserConsumptionSetting } from './userConsumptionSetting'
 import type { UserSetting } from './userSetting'
 
+/**
+ * 当前登录账号详细信息响应模型。
+ */
 export interface ResponseAccountInfo {
   extra?: ResponseUserInfoExtra
+  /** 账号长期访问令牌（演示会话中为空）。 */
   token: string
-  /** @nullable */
+  /**
+   * 当前绑定的电子邮箱。
+   * @nullable
+   */
   bindEmail?: string | null
+  /** 账号当前积分余额。 */
   point: number
   settings: UserSetting
-  /** @nullable */
+  /**
+   * 当前正在展示或处理的提问 ID。
+   * @nullable
+   */
   currentQuestionId?: number | null
   consumptionSettings: UserConsumptionSetting
+  /** 邮箱是否已完成验证。 */
   isEmailVerified: boolean
+  /** 是否已设置登录密码。 */
   hasPassword: boolean
   eventFetcherState: EventFetcherStateModel
   biliAuthCodeStatus: BiliAuthCodeStatusType
-  /** @nullable */
+  /**
+   * B 站开放平台身份码（演示会话中为空）。
+   * @nullable
+   */
   biliAuthCode?: string | null
+  /** 已拉黑的站内用户列表。 */
   blackList: ResponseUserBasicInfo[]
+  /** 已拉黑的 B 站观众映射（OUID 到备注名）。 */
   biliBlackList: ResponseAccountInfoBiliBlackList
   streamerInfo: StreamerModel
   biliUserAuthInfo?: ResponseBiliAuthModel
-  /** @nullable */
+  /**
+   * 下次可重新发送验证邮件的 Unix 时间戳（-1 表示立即可发送）。
+   * @nullable
+   */
   nextSendEmailTime?: number | null
+  /** 服务端托管采集器是否在线。 */
   isServerFetcherOnline: boolean
+  /** 是否为只读演示账号。 */
   isDemo: boolean
-  /** @nullable */
+  /**
+   * 展示页自定义别名。
+   * @nullable
+   */
   pageAlias?: string | null
+  /** 账号创建时间（Unix 时间戳）。 */
   createAt: number
+  /** 是否完成 B 站账号认证。 */
   isBiliVerified: boolean
-  /** @nullable */
+  /**
+   * B 站粉丝数。
+   * @nullable
+   */
   fansCount?: number | null
-  /** @nullable */
+  /**
+   * B 站获赞数。
+   * @nullable
+   */
   likeCount?: number | null
-  /** @nullable */
+  /**
+   * 当前大航海人数。
+   * @nullable
+   */
   guardsCount?: number | null
-  /** @nullable */
+  /**
+   * B 站 UID。
+   * @nullable
+   */
   biliId?: number | null
-  /** @nullable */
+  /**
+   * B 站直播间房间号。
+   * @nullable
+   */
   biliRoomId?: number | null
+  /** 当前是否支持在线点歌。 */
   canRequestSong: boolean
+  /** 是否已开通粉丝讨论区。 */
   hasForum: boolean
   liveReserve?: LiveReserveInfo
+  /** 站内用户名。 */
   name: string
+  /** 站内用户 ID。 */
   id: number
+  /** 是否已绑定 B 站账号。 */
   isBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
 }

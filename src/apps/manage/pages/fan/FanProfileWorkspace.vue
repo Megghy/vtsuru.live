@@ -3,6 +3,7 @@ import { useResizeObserver } from '@vueuse/core'
 import {
   AlertTriangle,
   BookHeart,
+  BookOpenText,
   Cake,
   ChevronDown,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   Heart,
   Loader2,
+  MailOpen,
   Send,
   Star,
 } from 'lucide-vue-next'
@@ -50,6 +52,8 @@ import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
+import ExclusiveLetterStudioDialog from '@/domains/fan-journal/ExclusiveLetterStudioDialog.vue'
+import FanReviewJournalDialog from '@/domains/fan-journal/FanReviewJournalDialog.vue'
 import FanMemoryBookletDialog from './FanMemoryBookletDialog.vue'
 import FanBasicTab from './tabs/FanBasicTab.vue'
 import FanRecordsTab from './tabs/FanRecordsTab.vue'
@@ -84,6 +88,8 @@ const { privacyMode, formatBirthday, formatPrice } = useFanPrivacy()
 const loading = ref(false)
 const togglingStar = ref(false)
 const bookletOpen = ref(false)
+const journalOpen = ref(false)
+const letterOpen = ref(false)
 const birthdayRevealed = ref(false)
 const detail = ref<FanDetailResponse | null>(null)
 const activeTab = ref<'profile' | 'todos' | 'songs' | 'records'>('profile')
@@ -549,6 +555,24 @@ defineExpose({
           </Button>
 
           <Button
+            variant="outline"
+            size="xs"
+            @click="journalOpen = true"
+          >
+            <BookOpenText class="size-3.5 mr-1 text-primary" />
+            回顾手账
+          </Button>
+
+          <Button
+            variant="outline"
+            size="xs"
+            @click="letterOpen = true"
+          >
+            <MailOpen class="size-3.5 mr-1 text-primary" />
+            动态信函
+          </Button>
+
+          <Button
             v-if="detail.uId"
             as="a"
             :href="`https://space.bilibili.com/${detail.uId}`"
@@ -898,6 +922,24 @@ defineExpose({
               纪念手册
             </Button>
 
+            <Button
+              variant="outline"
+              size="xs"
+              @click="journalOpen = true"
+            >
+              <BookOpenText class="size-3.5 mr-1 text-primary" />
+              回顾手账
+            </Button>
+
+            <Button
+              variant="outline"
+              size="xs"
+              @click="letterOpen = true"
+            >
+              <MailOpen class="size-3.5 mr-1 text-primary" />
+              动态信函
+            </Button>
+
             <SimpleTooltip
               v-if="detail.uId"
               content="打开 B 站个人空间"
@@ -1098,6 +1140,23 @@ defineExpose({
     v-if="detail"
     v-model:open="bookletOpen"
     :detail="detail"
+  />
+
+  <FanReviewJournalDialog
+    v-if="detail"
+    v-model:open="journalOpen"
+    mode="streamer"
+    :ouid="detail.canonicalOUId"
+    :uid="detail.uId ?? undefined"
+    :initial-title-name="displayName"
+  />
+
+  <ExclusiveLetterStudioDialog
+    v-if="detail"
+    v-model:open="letterOpen"
+    :initial-recipient-name="displayName"
+    :initial-avatar-url="detail.avatar"
+    :initial-guard-level="detail.guard?.isActive ? detail.guard.guardLevel : 0"
   />
 
   <AlertDialog

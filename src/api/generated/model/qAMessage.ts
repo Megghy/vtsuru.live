@@ -6,12 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提问或回复消息内容实体。
+ */
 export interface QAMessage {
+  /** 消息文本内容。 */
   message: string
   /**
    * 图片文件ID (数据库存储)
    * @nullable
    */
   imageIds?: number[] | null
+  /** 消息创建时间 (数据库存储) */
   createdAt?: number
 }

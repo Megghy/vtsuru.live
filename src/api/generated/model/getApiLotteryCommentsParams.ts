@@ -8,7 +8,7 @@
 
 export type GetApiLotteryCommentsParams = {
   /**
-   * 动态Id
+   * 动态 ID。
    * @pattern ^-?[0-9]+$
    */
   id?: string

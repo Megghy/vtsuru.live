@@ -8,8 +8,11 @@
 
 export type GetApiMusicRequestSearchNeteaseListParams = {
   /**
-   * 搜索关键词
+   * 搜索关键词。
    */
   keyword?: string
+  /**
+   * 返回结果数量上限（限制在 1 至 15 之间）。
+   */
   limit?: number
 }

@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 内联表情映射。
+ */
 export type LiveEmojiResponseInline = { [key: string]: string }

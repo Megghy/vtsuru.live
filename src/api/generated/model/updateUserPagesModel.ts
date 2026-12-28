@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 提交用户页面配置的请求体。
+ */
 export interface UpdateUserPagesModel {
+  /** 版本 2 的页面配置 JSON 字符串。 */
   json: string
 }

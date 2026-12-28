@@ -7,6 +7,12 @@
  */
 
 export type PostApiAccountBlackListAddBiliParams = {
+  /**
+   * 目标观众 OUID。
+   */
   id?: string
+  /**
+   * 可选备注名称。
+   */
   name?: string
 }

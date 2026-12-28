@@ -6,11 +6,23 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 账号注册请求模型。
+ */
 export interface RegisterModel {
-  /** @minLength 1 */
+  /**
+   * 用户名。
+   * @minLength 1
+   */
   name: string
-  /** @minLength 1 */
+  /**
+   * 电子邮箱地址。
+   * @minLength 1
+   */
   email: string
-  /** @minLength 1 */
+  /**
+   * 明文登录密码。
+   * @minLength 1
+   */
   password: string
 }

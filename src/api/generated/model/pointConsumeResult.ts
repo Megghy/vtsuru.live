@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分扣减操作结果。
+ */
 export interface PointConsumeResult {
+  /** 是否扣减成功。 */
   success: boolean
+  /** 失败时的错误说明。 */
   errorMsg: string
+  /** 扣减后的剩余积分。 */
   pointLeft: number
 }

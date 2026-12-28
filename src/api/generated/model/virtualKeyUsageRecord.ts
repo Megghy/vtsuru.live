@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 虚拟商品卡密使用记录。
+ */
 export interface VirtualKeyUsageRecord {
+  /** 已分配的卡密内容。 */
   key: string
+  /** 关联的订单 ID。 */
   orderId: number
+  /** 领取用户的认证 ID。 */
   authId: number
+  /** 卡密分配时间。 */
   usedAt: string
 }

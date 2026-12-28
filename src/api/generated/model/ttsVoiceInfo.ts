@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * TTS 音色元数据。
+ */
 export interface TtsVoiceInfo {
+  /** 音色标识。 */
   id: string
+  /** 音色展示名称。 */
   name: string
-  /** @nullable */
+  /**
+   * 支持的语言标识。
+   * @nullable
+   */
   language?: string | null
-  /** @nullable */
+  /**
+   * 性别标识。
+   * @nullable
+   */
   gender?: string | null
 }

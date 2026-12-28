@@ -6,14 +6,29 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站视频预览链接解析结果
+ */
 export interface ResponseBiliPreviewResolveModel {
+  /** 解析出的 BV 号 */
   bvid: string
-  /** @nullable */
+  /**
+   * 视频或分 P 标题
+   * @nullable
+   */
   title?: string | null
+  /** 分 P 序号 */
   page: number
-  /** @nullable */
+  /**
+   * 起始播放秒数
+   * @nullable
+   */
   startTime?: number | null
-  /** @nullable */
+  /**
+   * 视频或分 P 时长（秒）
+   * @nullable
+   */
   durationSec?: number | null
+  /** 视频分 P 总数 */
   pagesCount: number
 }

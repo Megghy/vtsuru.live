@@ -6,13 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝近期积分兑换订单项。
+ */
 export interface FanOrderItem {
+  /** 订单 ID。 */
   id: number
+  /** 兑换商品名称。 */
   goodsName: string
+  /** 兑换数量。 */
   count: number
+  /** 消耗积分。 */
   point: number
+  /** 订单状态。 */
   status: string
-  /** @nullable */
+  /**
+   * 订单备注。
+   * @nullable
+   */
   remark?: string | null
+  /** 下单时间。 */
   createdAt: string
 }

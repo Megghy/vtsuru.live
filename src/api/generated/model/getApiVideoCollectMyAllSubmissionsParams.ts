@@ -9,14 +9,19 @@ import type { VideoStatus } from './videoStatus'
 
 export type GetApiVideoCollectMyAllSubmissionsParams = {
   /**
+   * 页码（从 0 开始）。
    * @minimum 0
    * @maximum 2147483647
    */
   pageNum?: number
   /**
+   * 每页数量（1 到 50）。
    * @minimum 1
    * @maximum 50
    */
   pageSize?: number
+  /**
+   * 可选的审核状态筛选。
+   */
   status?: VideoStatus
 }

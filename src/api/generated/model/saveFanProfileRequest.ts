@@ -9,41 +9,98 @@ import type { FanAnniversaryItem } from './fanAnniversaryItem'
 import type { FanCustomFieldItem } from './fanCustomFieldItem'
 import type { FanExclusiveSongItem } from './fanExclusiveSongItem'
 
+/**
+ * 保存或更新粉丝档案请求。
+ */
 export interface SaveFanProfileRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
-  /** @nullable */
+  /**
+   * 最近一次观测到的昵称。
+   * @nullable
+   */
   latestKnownName?: string | null
-  /** @nullable */
+  /**
+   * 是否设为星标。
+   * @nullable
+   */
   isStarred?: boolean | null
-  /** @nullable */
+  /**
+   * 关系阶段标签。
+   * @nullable
+   */
   relationStage?: string | null
-  /** @nullable */
+  /**
+   * 主播备注称呼。
+   * @nullable
+   */
   nickname?: string | null
-  /** @nullable */
+  /**
+   * 称呼读音提示。
+   * @nullable
+   */
   pronunciation?: string | null
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
-  /** @nullable */
+  /**
+   * 主纪念日日期。
+   * @nullable
+   */
   anniversaryDate?: string | null
-  /** @nullable */
+  /**
+   * 自定义纪念日列表。
+   * @nullable
+   */
   anniversaries?: FanAnniversaryItem[] | null
-  /** @nullable */
+  /**
+   * 档案标签列表。
+   * @nullable
+   */
   tags?: string[] | null
-  /** @nullable */
+  /**
+   * 偏好与喜好备注。
+   * @nullable
+   */
   likes?: string | null
-  /** @nullable */
+  /**
+   * 忌讳与雷区备注。
+   * @nullable
+   */
   taboos?: string | null
-  /** @nullable */
+  /**
+   * 主播手写备注正文。
+   * @nullable
+   */
   note?: string | null
-  /** @nullable */
+  /**
+   * 自定义扩展字段列表。
+   * @nullable
+   */
   customFields?: FanCustomFieldItem[] | null
-  /** @nullable */
+  /**
+   * 历史曾用昵称列表。
+   * @nullable
+   */
   nameHistory?: string[] | null
-  /** @nullable */
+  /**
+   * 专属曲目列表。
+   * @nullable
+   */
   exclusiveSongs?: FanExclusiveSongItem[] | null
 }

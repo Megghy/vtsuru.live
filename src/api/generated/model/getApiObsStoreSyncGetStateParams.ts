@@ -7,8 +7,20 @@
  */
 
 export type GetApiObsStoreSyncGetStateParams = {
+  /**
+   * 组件标识名称。
+   */
   component?: string
+  /**
+   * 组件实例频道名，默认为 default。
+   */
   channel?: string
+  /**
+   * 客户端缓存的哈希值；若一致则不返回正文。
+   */
   hash?: string
+  /**
+   * 目标用户 ID；不传或小于等于 0 时取当前登录用户。
+   */
   id?: number
 }

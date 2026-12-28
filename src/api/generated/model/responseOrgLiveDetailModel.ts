@@ -9,9 +9,14 @@ import type { OrgLiveEventItem } from './orgLiveEventItem'
 import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织视角下的直播场次详情。
+ */
 export interface ResponseOrgLiveDetailModel {
   streamer: ResponseUserBasicInfo
   live: ResponseLiveInfoModel
+  /** 高价值付费事件列表。 */
   paidEvents: OrgLiveEventItem[]
+  /** 最近弹幕事件列表。 */
   recentDanmakus: OrgLiveEventItem[]
 }

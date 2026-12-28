@@ -6,7 +6,12 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 批量更新歌曲语种请求模型。
+ */
 export interface BatchUpdateLanguage {
+  /** 目标歌曲唯一键值数组。 */
   ids: string[]
+  /** 目标语种列表。 */
   data: string[]
 }

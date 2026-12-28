@@ -8,10 +8,18 @@
 import type { LiveLotteryTypes } from './liveLotteryTypes'
 import type { LiveLotteryUserInfo } from './liveLotteryUserInfo'
 
+/**
+ * 更新直播间抽奖状态与参与名单的请求与响应模型。
+ */
 export interface UpdateLiveLotteryUsersModel {
-  /** @nullable */
+  /**
+   * 主播身份码（可选，用于兼容按身份码查询）。
+   * @nullable
+   */
   code?: string | null
   type: LiveLotteryTypes
+  /** 参与抽奖的用户列表。 */
   users: LiveLotteryUserInfo[]
+  /** 中奖用户列表。 */
   resultUsers: LiveLotteryUserInfo[]
 }

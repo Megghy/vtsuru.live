@@ -6,12 +6,25 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 新增或更新组织主播分组的请求参数。
+ */
 export interface UpsertOrgGroupModel {
+  /** 分组名称，最长 60 个字符。 */
   name: string
-  /** @nullable */
+  /**
+   * 分组标签颜色，最长 32 个字符。
+   * @nullable
+   */
   color?: string | null
-  /** @nullable */
+  /**
+   * 分组说明，最长 200 个字符。
+   * @nullable
+   */
   description?: string | null
-  /** @nullable */
+  /**
+   * 可选的排序权重。
+   * @nullable
+   */
   sortOrder?: number | null
 }

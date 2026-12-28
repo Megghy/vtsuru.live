@@ -7,5 +7,6 @@
  */
 
 export type PostApiObsSceneAssetsUploadVfxBody = {
+  /** 上传的素材文件，大小不超过 25 MB。 */
   file?: Blob | File
 }

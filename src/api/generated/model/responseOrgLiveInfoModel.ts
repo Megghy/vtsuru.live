@@ -8,6 +8,9 @@
 import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
 import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 
+/**
+ * 组织视角下的单场直播记录。
+ */
 export interface ResponseOrgLiveInfoModel {
   streamer: ResponseUserBasicInfo
   live: ResponseLiveInfoModel

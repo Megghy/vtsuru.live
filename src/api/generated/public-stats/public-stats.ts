@@ -33,6 +33,9 @@ export const getGetApiPublicStatsChannelProfileUrl = (params?: GetApiPublicStats
     : `/api/public-stats/channel-profile`
 }
 
+/**
+ * @summary 获取指定主播的频道公开资料与近期直播列表。
+ */
 export const getApiPublicStatsChannelProfile = async (
   params?: GetApiPublicStatsChannelProfileParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -57,6 +60,9 @@ export const getGetApiPublicStatsGuardsUrl = (params?: GetApiPublicStatsGuardsPa
   return stringifiedParams.length > 0 ? `/api/public-stats/guards?${stringifiedParams}` : `/api/public-stats/guards`
 }
 
+/**
+ * @summary 获取指定主播当前有效的公开大航海成员列表及等级人数汇总。
+ */
 export const getApiPublicStatsGuards = async (
   params?: GetApiPublicStatsGuardsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -81,6 +87,9 @@ export const getGetApiPublicStatsOverviewUrl = (params?: GetApiPublicStatsOvervi
   return stringifiedParams.length > 0 ? `/api/public-stats/overview?${stringifiedParams}` : `/api/public-stats/overview`
 }
 
+/**
+ * @summary 获取指定主播近期的公开直播统计概览。
+ */
 export const getApiPublicStatsOverview = async (
   params?: GetApiPublicStatsOverviewParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -105,6 +114,9 @@ export const getGetApiPublicStatsRankingsUrl = (params?: GetApiPublicStatsRankin
   return stringifiedParams.length > 0 ? `/api/public-stats/rankings?${stringifiedParams}` : `/api/public-stats/rankings`
 }
 
+/**
+ * @summary 获取指定主播的公开排行榜（弹幕榜、粉丝牌榜或点歌榜）。
+ */
 export const getApiPublicStatsRankings = async (
   params?: GetApiPublicStatsRankingsParams,
   options?: Parameters<typeof vtsuruMutator>[1],

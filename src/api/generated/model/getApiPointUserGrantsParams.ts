@@ -8,5 +8,8 @@
 import type { RewardGrantStatus } from './rewardGrantStatus'
 
 export type GetApiPointUserGrantsParams = {
+  /**
+   * 按发放状态筛选
+   */
   status?: RewardGrantStatus
 }

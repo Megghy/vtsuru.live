@@ -9,12 +9,22 @@ import type { ViewerFanCardTemplateDto } from './viewerFanCardTemplateDto'
 import type { ViewerStreamerSubmissionDto } from './viewerStreamerSubmissionDto'
 import type { ViewerSuggestedStreamerDto } from './viewerSuggestedStreamerDto'
 
+/**
+ * 观众端粉丝名片总览响应。
+ */
 export interface ViewerFanCardOverviewResponse {
+  /** 观众 B 站 UID。 */
   biliUserId: number
+  /** 观众 B 站昵称。 */
   biliName: string
-  /** @nullable */
+  /**
+   * 观众 B 站头像地址。
+   * @nullable
+   */
   biliAvatar?: string | null
   template: ViewerFanCardTemplateDto
+  /** 已向各主播提交的名片列表。 */
   submissions: ViewerStreamerSubmissionDto[]
+  /** 推荐投递名片的主播列表。 */
   suggestedStreamers: ViewerSuggestedStreamerDto[]
 }

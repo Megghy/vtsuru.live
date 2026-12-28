@@ -6,12 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 处理单条候选情报请求。
+ */
 export interface ResolveCandidateFactRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 候选情报 ID。 */
   factId: string
-  /** true = 采纳写入档案; false = 忽略删除 */
+  /** true 表示采纳写入档案，false 表示忽略删除。 */
   accept: boolean
 }

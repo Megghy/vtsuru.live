@@ -8,17 +8,36 @@
 import type { MusicStreamResolveResultHeaders } from './musicStreamResolveResultHeaders'
 import type { SongPlatform } from './songPlatform'
 
+/**
+ * 音乐播放流解析结果。
+ */
 export interface MusicStreamResolveResult {
-  /** @nullable */
+  /**
+   * 当前可直接播放的地址。
+   * @nullable
+   */
   playableUrl?: string | null
-  /** @nullable */
+  /**
+   * 上游原始音视频地址。
+   * @nullable
+   */
   rawUrl?: string | null
-  /** @nullable */
+  /**
+   * 服务端代理播放地址。
+   * @nullable
+   */
   proxyStreamUrl?: string | null
   resolvedPlatform: SongPlatform
-  /** @nullable */
+  /**
+   * 实际解析成功的平台曲目 ID。
+   * @nullable
+   */
   resolvedSourceId?: string | null
+  /** 直连时是否需要附加特定请求头。 */
   requiresHeaders: boolean
-  /** @nullable */
+  /**
+   * 直连所需的请求头键值。
+   * @nullable
+   */
   headers?: MusicStreamResolveResultHeaders
 }

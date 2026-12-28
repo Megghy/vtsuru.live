@@ -8,11 +8,19 @@
 import type { EventModel } from './eventModel'
 import type { StreamItemInput } from './streamItemInput'
 
+/**
+ * 单条大航海流水的对账结果。
+ */
 export interface ReconcileEntry {
   streamItem: StreamItemInput
+  /** 匹配状态（matched、needs_confirm 或 missing）。 */
   status: string
+  /** 匹配或未匹配原因标识。 */
   matchReason: string
-  /** @nullable */
+  /**
+   * 与站内事件的时间差（秒）。
+   * @nullable
+   */
   timeDiffSeconds?: number | null
   matchedEvent?: EventModel
 }

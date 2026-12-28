@@ -9,13 +9,23 @@ import type { SentimentBucket } from './sentimentBucket'
 import type { SentimentHighlight } from './sentimentHighlight'
 import type { SentimentSummary } from './sentimentSummary'
 
+/**
+ * 单场直播弹幕情绪分析报告。
+ */
 export interface LiveDanmakuSentimentReport {
+  /** 直播场次 ID。 */
   liveId: string
+  /** 场次有效弹幕与 SC 总数。 */
   totalDanmaku: number
+  /** 实际抽样分析条数。 */
   analyzedCount: number
   summary: SentimentSummary
+  /** 时间轴分桶统计。 */
   buckets: SentimentBucket[]
+  /** 正向代表弹幕列表。 */
   positiveHighlights: SentimentHighlight[]
+  /** 负向代表弹幕列表。 */
   negativeHighlights: SentimentHighlight[]
+  /** 上游分析耗时（毫秒）。 */
   elapsedMs: number
 }

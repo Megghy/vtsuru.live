@@ -8,7 +8,7 @@
 
 export type PostApiNotificationReadParams = {
   /**
-   * 消息id
+   * 待标记已读的通知 ID 数组。
    */
   id?: string[]
 }

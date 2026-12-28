@@ -9,16 +9,27 @@ import type { SongRequestStatus } from './songRequestStatus'
 
 export type GetApiLiveRequestMyRequestsParams = {
   /**
+   * 页码，从 0 开始。
    * @minimum 0
    * @maximum 2147483647
    */
   pageNum?: number
   /**
+   * 每页条数（范围 1 至 50）。
    * @minimum 1
    * @maximum 50
    */
   pageSize?: number
+  /**
+   * 点播状态筛选条件。
+   */
   status?: SongRequestStatus
+  /**
+   * 目标主播用户 ID 筛选条件。
+   */
   target?: number
+  /**
+   * 曲名关键词筛选条件。
+   */
   keyword?: string
 }

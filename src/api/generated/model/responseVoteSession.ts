@@ -9,23 +9,45 @@ import type { ResponseUserBasicInfo } from './responseUserBasicInfo'
 import type { VoteMultiMode } from './voteMultiMode'
 import type { VoteOption } from './voteOption'
 
+/**
+ * 投票会话详情响应。
+ */
 export interface ResponseVoteSession {
+  /** 投票会话 ID。 */
   id: number
+  /** 投票标题。 */
   title: string
+  /** 选项及票数统计列表。 */
   options: VoteOption[]
+  /** 开始时间（Unix 时间戳）。 */
   startTime: number
-  /** @nullable */
+  /**
+   * 预计或实际结束时间（Unix 时间戳）。
+   * @nullable
+   */
   endTime?: number | null
+  /** 是否正在进行中。 */
   isActive: boolean
+  /** 是否已暂停。 */
   isPaused: boolean
-  /** @nullable */
+  /**
+   * 暂停时剩余秒数。
+   * @nullable
+   */
   pausedRemainingSeconds?: number | null
+  /** 是否为不限时投票。 */
   isUnlimited: boolean
+  /** 是否允许多选。 */
   allowMultipleVotes: boolean
   multiVoteMode: VoteMultiMode
-  /** @nullable */
+  /**
+   * 平票抽签指定的胜出选项。
+   * @nullable
+   */
   winnerOverride?: string | null
+  /** 总票数。 */
   totalVotes: number
+  /** 总贡献金额。 */
   totalContribution: number
   creator?: ResponseUserBasicInfo
 }

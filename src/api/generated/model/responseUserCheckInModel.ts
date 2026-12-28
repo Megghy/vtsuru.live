@@ -6,13 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 观众签到统计与排行项。
+ */
 export interface ResponseUserCheckInModel {
+  /** 观众 OUID。 */
   ouId?: string
+  /** 观众昵称。 */
   name: string
+  /** 连续签到天数。 */
   consecutiveDays: number
+  /** 当前积分数（公开排行中固定返回 -1）。 */
   points: number
+  /** 最近一次签到时间的 Unix 时间戳（秒）。 */
   lastCheckInTime: number
+  /** 是否已绑定站内 B 站认证。 */
   isAuthed: boolean
+  /** 本月累计签到次数。 */
   monthlyCheckInCount: number
+  /** 历史总签到次数。 */
   totalCheckInCount: number
 }

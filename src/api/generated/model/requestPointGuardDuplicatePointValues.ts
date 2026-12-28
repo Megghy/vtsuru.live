@@ -6,18 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 手动指定的各等级上舰积分值
+ */
 export interface RequestPointGuardDuplicatePointValues {
   /**
+   * 舰长单次积分
    * @minimum 0
    * @maximum 1000000
    */
   jianzhang: number
   /**
+   * 提督单次积分
    * @minimum 0
    * @maximum 1000000
    */
   tidu: number
   /**
+   * 总督单次积分
    * @minimum 0
    * @maximum 1000000
    */

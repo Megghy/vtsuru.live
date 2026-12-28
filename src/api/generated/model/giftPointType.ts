@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 礼物积分发放范围类型。
+ *
+ * 可选值：0 = All（所有礼物均发放积分。）；1 = WhiteList（仅白名单中的礼物发放积分。）
+ */
 export enum GiftPointType {
   All = 0,
   WhiteList = 1,

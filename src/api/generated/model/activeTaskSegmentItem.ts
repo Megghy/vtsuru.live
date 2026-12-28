@@ -6,11 +6,21 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 进行中转写任务的单条增量字幕片段。
+ */
 export interface ActiveTaskSegmentItem {
+  /** 片段递增序号。 */
   index: number
+  /** 片段开始时间（毫秒）。 */
   startMs: number
+  /** 片段结束时间（毫秒）。 */
   endMs: number
+  /** 识别文本内容。 */
   text: string
-  /** @nullable */
+  /**
+   * 识别语言代码。
+   * @nullable
+   */
   language?: string | null
 }

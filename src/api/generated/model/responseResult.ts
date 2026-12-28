@@ -7,11 +7,13 @@
  */
 
 /**
- * 统一响应信封：code / message / data
+ * 非泛型统一响应信封。
  */
 export interface ResponseResult {
+  /** 响应提示消息。 */
   message: string
+  /** 业务状态码（200 表示成功）。 */
   code: number
-  /** 业务数据，形状随接口而变 */
+  /** 响应业务数据，结构随接口而定。 */
   data: unknown
 }

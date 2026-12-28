@@ -7,5 +7,8 @@
  */
 
 export type PostApiPointUserDeleteAddressParams = {
+  /**
+   * 收货地址 ID
+   */
   id?: string
 }

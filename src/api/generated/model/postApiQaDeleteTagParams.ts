@@ -8,6 +8,7 @@
 
 export type PostApiQaDeleteTagParams = {
   /**
+   * 标签名称（最多 20 字）。
    * @maxLength 20
    */
   tag?: string

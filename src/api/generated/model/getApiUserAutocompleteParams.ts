@@ -8,11 +8,11 @@
 
 export type GetApiUserAutocompleteParams = {
   /**
-   * 搜索关键词: B站UID/主播名/站内用户名/站内ID
+   * 搜索关键词（B 站 UID、主播名、站内用户名或站内 ID）。
    */
   q?: string
   /**
-   * 最多返回数量
+   * 最多返回数量（默认 20，上限 50）。
    */
   limit?: number
 }

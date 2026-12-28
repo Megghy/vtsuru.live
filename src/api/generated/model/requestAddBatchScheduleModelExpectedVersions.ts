@@ -6,4 +6,7 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 各目标周的乐观锁期望版本号（键格式为 year-week）。
+ */
 export type RequestAddBatchScheduleModelExpectedVersions = { [key: string]: string }

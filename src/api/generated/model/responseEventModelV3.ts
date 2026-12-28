@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * V3 原始事件上报响应。
+ */
 export interface ResponseEventModelV3 {
+  /** 主播当前 B 站身份码。 */
   code: string
+  /** 最新 EventFetcher .NET 版本。 */
   dotnetVersion: string
+  /** 本次实际处理的事件数。 */
   eventCount: number
 }

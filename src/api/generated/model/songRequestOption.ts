@@ -6,12 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 单首歌曲的点播资格要求配置。
+ */
 export interface SongRequestOption {
+  /** 是否要求舰长资格。 */
   needJianzhang: boolean
+  /** 是否要求提督资格。 */
   needTidu: boolean
+  /** 是否要求总督资格。 */
   needZongdu: boolean
-  /** @nullable */
+  /**
+   * SC 点播最低价格（元）。
+   * @nullable
+   */
   scMinPrice?: number | null
-  /** @nullable */
+  /**
+   * 粉丝勋章最低等级。
+   * @nullable
+   */
   fanMedalMinLevel?: number | null
 }

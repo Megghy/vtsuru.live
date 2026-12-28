@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 从指定直播场次提取粉丝候选情报请求。
+ */
 export interface ExtractLiveFactsRequest {
+  /** 目标直播场次 ID。 */
   liveId: string
 }

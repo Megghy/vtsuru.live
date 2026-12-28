@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 粉丝专属曲目条目。
+ */
 export interface FanExclusiveSongItem {
+  /** 曲目条目 ID。 */
   id: string
+  /** 歌曲名称。 */
   songName: string
-  /** @nullable */
+  /**
+   * 原唱歌手。
+   * @nullable
+   */
   artist?: string | null
   /** 常点 | 代表曲 | 学唱中 | 进场 */
   sceneTag: string
-  /** @nullable */
+  /**
+   * 备注说明。
+   * @nullable
+   */
   note?: string | null
+  /** 创建时间。 */
   createdAt: string
 }

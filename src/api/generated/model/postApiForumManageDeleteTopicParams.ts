@@ -7,5 +7,8 @@
  */
 
 export type PostApiForumManageDeleteTopicParams = {
+  /**
+   * 话题 ID。
+   */
   topic?: number
 }

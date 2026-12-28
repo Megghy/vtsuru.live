@@ -8,21 +8,38 @@
 import type { ForumSectionData } from './forumSectionData'
 import type { ForumUserInfo } from './forumUserInfo'
 
+/**
+ * 讨论区话题摘要信息。
+ */
 export interface ResponseForumTopicSimpleModel {
   user: ForumUserInfo
   latestRepliedBy?: ForumUserInfo
-  /** @nullable */
+  /**
+   * 最近回复时间（Unix 毫秒时间戳）。
+   * @nullable
+   */
   repliedAt?: number | null
+  /** 话题 ID。 */
   id: number
+  /** 话题标题。 */
   title: string
+  /** 发布时间（Unix 毫秒时间戳）。 */
   createAt: number
+  /** 点赞数。 */
   likeCount: number
+  /** 浏览量。 */
   viewCount: number
+  /** 评论数。 */
   commentCount: number
   section?: ForumSectionData
+  /** 部分点赞用户的 ID 列表（最多 10 个）。 */
   sampleLikedBy: number[]
+  /** 当前用户是否已点赞。 */
   isLiked: boolean
+  /** 是否置顶。 */
   isPinned: boolean
+  /** 是否锁定（锁定后禁止回复）。 */
   isLocked: boolean
+  /** 是否已删除。 */
   isDeleted: boolean
 }

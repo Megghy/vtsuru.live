@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站直播身份码状态类型。
+ *
+ * 可选值：0 = NotBind（未绑定身份码。）；1 = Active（身份码处于激活状态。）；2 = Notfound（未找到对应身份码。）；3 = Inactive（身份码已失效或未激活。）
+ */
 export enum BiliAuthCodeStatusType {
   NotBind = 0,
   Active = 1,

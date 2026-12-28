@@ -6,9 +6,18 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 保存草稿或发布后的页面配置响应。
+ */
 export interface SavedUserPagesResponse {
-  /** @minLength 1 */
+  /**
+   * 规范化并保存后的草稿 JSON 内容。
+   * @minLength 1
+   */
   draftJson: string
-  /** @minLength 1 */
+  /**
+   * 更新后的版本号。
+   * @minLength 1
+   */
   revision: string
 }

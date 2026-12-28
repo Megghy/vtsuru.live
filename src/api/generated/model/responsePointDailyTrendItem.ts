@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 每日积分与订单趋势项
+ */
 export interface ResponsePointDailyTrendItem {
+  /** 日期（yyyy-MM-dd） */
   date: string
+  /** 当日发放积分 */
   earned: number
+  /** 当日消耗积分 */
   spent: number
+  /** 当日有效订单数 */
   orderCount: number
 }

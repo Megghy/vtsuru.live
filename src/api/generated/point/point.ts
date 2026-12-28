@@ -117,6 +117,10 @@ export const getGetApiPointAnalyticsUrl = (params?: GetApiPointAnalyticsParams) 
   return stringifiedParams.length > 0 ? `/api/point/analytics?${stringifiedParams}` : `/api/point/analytics`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定天数内的积分商城运营统计数据
+ */
 export const getApiPointAnalytics = async (
   params?: GetApiPointAnalyticsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -131,6 +135,10 @@ export const getPostApiPointApplyDuplicateGuardsFixUrl = () => {
   return `/api/point/apply-duplicate-guards-fix`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 执行重复上舰数据修复（扣减多发积分、删除重复事件并清理直播统计）
+ */
 export const postApiPointApplyDuplicateGuardsFix = async (
   requestApplyPointGuardDuplicateFixModel?: RequestApplyPointGuardDuplicateFixModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -161,6 +169,10 @@ export const getPostApiPointBatchAdjustPointsUrl = () => {
   return `/api/point/batch-adjust-points`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量增加或扣减观众积分
+ */
 export const postApiPointBatchAdjustPoints = async (
   requestBatchAdjustPointsModel?: RequestBatchAdjustPointsModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -191,6 +203,10 @@ export const getPostApiPointBatchDeleteUserUrl = () => {
   return `/api/point/batch-delete-user`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量删除观众积分账户
+ */
 export const postApiPointBatchDeleteUser = async (
   tempRequestDelUserModel?: TempRequestDelUserModel[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -221,6 +237,10 @@ export const getPostApiPointBatchUpdateExpressUrl = () => {
   return `/api/point/batch-update-express`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量回填订单快递物流信息
+ */
 export const postApiPointBatchUpdateExpress = async (
   requestBatchUpdateExpressModel?: RequestBatchUpdateExpressModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -251,6 +271,10 @@ export const getPostApiPointBatchUpdateGoodsCategoryUrl = () => {
   return `/api/point/batch-update-goods-category`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量修改积分商品所属分类
+ */
 export const postApiPointBatchUpdateGoodsCategory = async (
   requestBatchUpdateGoodsCategoryModel?: RequestBatchUpdateGoodsCategoryModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -281,6 +305,10 @@ export const getPostApiPointBatchUpdateOrderStatusUrl = () => {
   return `/api/point/batch-update-order-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新订单状态并返回成功更新的订单 ID 列表
+ */
 export const postApiPointBatchUpdateOrderStatus = async (
   requestBatchUpdateOrderStatusModel?: RequestBatchUpdateOrderStatusModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -312,6 +340,7 @@ export const getPostApiPointBuyBatchUrl = () => {
 }
 
 /**
+ * 认证要求：需要观众 B 站身份认证。
  * @summary 购物车结算:全部成功或全部不生效,每个礼物一张订单
  */
 export const postApiPointBuyBatch = async (
@@ -344,6 +373,10 @@ export const getPostApiPointBuyUrl = () => {
   return `/api/point/buy`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众兑换单个积分商品
+ */
 export const postApiPointBuy = async (
   requestBuyPointGoodsModel?: RequestBuyPointGoodsModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -384,6 +417,9 @@ export const getGetApiPointCategoriesUrl = (params?: GetApiPointCategoriesParams
   return stringifiedParams.length > 0 ? `/api/point/categories?${stringifiedParams}` : `/api/point/categories`
 }
 
+/**
+ * @summary 获取指定主播的积分商品分类列表
+ */
 export const getApiPointCategories = async (
   params?: GetApiPointCategoriesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -398,6 +434,10 @@ export const getPostApiPointCategoriesUrl = () => {
   return `/api/point/categories`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增或编辑积分商品分类
+ */
 export const postApiPointCategories = async (
   requestSaveGoodsCategoryModel?: RequestSaveGoodsCategoryModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -428,6 +468,10 @@ export const getPostApiPointCategoriesDeleteUrl = () => {
   return `/api/point/categories/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除积分商品分类（删除顶级分类会连带删除其子分类并回退关联商品分类）
+ */
 export const postApiPointCategoriesDelete = async (
   requestDeleteGoodsCategoryModel?: RequestDeleteGoodsCategoryModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -458,6 +502,10 @@ export const getPostApiPointCategoriesReorderUrl = () => {
   return `/api/point/categories/reorder`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量调整积分商品分类层级与排序
+ */
 export const postApiPointCategoriesReorder = async (
   requestReorderGoodsCategoriesModel?: RequestReorderGoodsCategoriesModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -500,6 +548,10 @@ export const getGetApiPointCheckEligibilityUrl = (params?: GetApiPointCheckEligi
     : `/api/point/check-eligibility`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 检查指定观众对目标商品（或款式）的兑换资格
+ */
 export const getApiPointCheckEligibility = async (
   params?: GetApiPointCheckEligibilityParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -514,6 +566,10 @@ export const getPostApiPointConsumeUserPointUrl = () => {
   return `/api/point/consume-user-point`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 扣减指定观众的积分
+ */
 export const postApiPointConsumeUserPoint = async (
   requestConsumeUserPointModel?: RequestConsumeUserPointModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -554,6 +610,10 @@ export const getPostApiPointDeleteGoodsUrl = (params?: PostApiPointDeleteGoodsPa
   return stringifiedParams.length > 0 ? `/api/point/delete-goods?${stringifiedParams}` : `/api/point/delete-goods`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定积分商品（存在历史订单时转为已移除状态）
+ */
 export const postApiPointDeleteGoods = async (
   params?: PostApiPointDeleteGoodsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -568,6 +628,10 @@ export const getPostApiPointDeleteOrdersUrl = () => {
   return `/api/point/delete-orders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量软删除指定普通订单（不支持服务订单）
+ */
 export const postApiPointDeleteOrders = async (
   postApiPointDeleteOrdersBody?: number[],
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -608,6 +672,10 @@ export const getPostApiPointDeleteUserUrl = (params?: PostApiPointDeleteUserPara
   return stringifiedParams.length > 0 ? `/api/point/delete-user?${stringifiedParams}` : `/api/point/delete-user`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定观众的积分账户并记录清零流水
+ */
 export const postApiPointDeleteUser = async (
   params?: PostApiPointDeleteUserParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -622,6 +690,10 @@ export const getGetApiPointGetAllUsersUrl = () => {
   return `/api/point/get-all-users`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播直播间的全部观众积分账户列表
+ */
 export const getApiPointGetAllUsers = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponsePointUserModel> => {
@@ -647,6 +719,10 @@ export const getGetApiPointGetDuplicateGuardDetailUrl = (params?: GetApiPointGet
     : `/api/point/get-duplicate-guard-detail`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定观众的重复上舰分组明细
+ */
 export const getApiPointGetDuplicateGuardDetail = async (
   params?: GetApiPointGetDuplicateGuardDetailParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -674,6 +750,9 @@ export const getGetApiPointGetGoodsUrl = (params?: GetApiPointGetGoodsParams) =>
   return stringifiedParams.length > 0 ? `/api/point/get-goods?${stringifiedParams}` : `/api/point/get-goods`
 }
 
+/**
+ * @summary 获取指定主播的积分商品列表（管理端本人调用时返回私有配置、卡密与下架商品）
+ */
 export const getApiPointGetGoods = async (
   params?: GetApiPointGetGoodsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -688,6 +767,10 @@ export const getGetApiPointGetOrdersUrl = () => {
   return `/api/point/get-orders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播的全部未删除积分订单
+ */
 export const getApiPointGetOrders = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponsePointOrder2OwnerModelArray> => {
@@ -701,6 +784,10 @@ export const getGetApiPointGetTestAccountPointUrl = () => {
   return `/api/point/get-test-account-point`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播积分测试账户的余额
+ */
 export const getApiPointGetTestAccountPoint = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfDecimal> => {
@@ -726,6 +813,10 @@ export const getGetApiPointGetUserHistoriesUrl = (params?: GetApiPointGetUserHis
     : `/api/point/get-user-histories`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定观众在当前直播间的积分变动历史
+ */
 export const getApiPointGetUserHistories = async (
   params?: GetApiPointGetUserHistoriesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -750,6 +841,10 @@ export const getGetApiPointGetUserOrdersUrl = (params?: GetApiPointGetUserOrders
   return stringifiedParams.length > 0 ? `/api/point/get-user-orders?${stringifiedParams}` : `/api/point/get-user-orders`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取指定已认证观众在当前直播间的全部未删除订单
+ */
 export const getApiPointGetUserOrders = async (
   params?: GetApiPointGetUserOrdersParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -774,6 +869,10 @@ export const getGetApiPointGetUsersUrl = (params?: GetApiPointGetUsersParams) =>
   return stringifiedParams.length > 0 ? `/api/point/get-users?${stringifiedParams}` : `/api/point/get-users`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前主播直播间的观众积分账户列表
+ */
 export const getApiPointGetUsers = async (
   params?: GetApiPointGetUsersParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -798,6 +897,10 @@ export const getPostApiPointGivePointUrl = (params?: PostApiPointGivePointParams
   return stringifiedParams.length > 0 ? `/api/point/give-point?${stringifiedParams}` : `/api/point/give-point`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 为指定观众手动增加或扣减积分
+ */
 export const postApiPointGivePoint = async (
   params?: PostApiPointGivePointParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -812,6 +915,10 @@ export const getGetApiPointGrantRulesUrl = () => {
   return `/api/point/grant-rules`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 获取当前主播的自动发放规则列表
+ */
 export const getApiPointGrantRules = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfGrantRuleResponseModel> => {
@@ -825,6 +932,10 @@ export const getPostApiPointGrantRulesUrl = () => {
   return `/api/point/grant-rules`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增或编辑自动发放规则
+ */
 export const postApiPointGrantRules = async (
   saveGrantRuleRequest?: SaveGrantRuleRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -855,6 +966,10 @@ export const getPostApiPointGrantRulesDeleteUrl = () => {
   return `/api/point/grant-rules/delete`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除指定自动发放规则
+ */
 export const postApiPointGrantRulesDelete = async (
   ruleIdRequest?: RuleIdRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -885,6 +1000,10 @@ export const getPostApiPointGrantRulesToggleUrl = () => {
   return `/api/point/grant-rules/toggle`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 启用或停用指定自动发放规则
+ */
 export const postApiPointGrantRulesToggle = async (
   toggleGrantRuleRequest?: ToggleGrantRuleRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -925,6 +1044,10 @@ export const getGetApiPointGrantsUrl = (params?: GetApiPointGrantsParams) => {
   return stringifiedParams.length > 0 ? `/api/point/grants?${stringifiedParams}` : `/api/point/grants`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前主播的定向发放记录及状态计数
+ */
 export const getApiPointGrants = async (
   params?: GetApiPointGrantsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -939,6 +1062,10 @@ export const getPostApiPointGrantsManualUrl = () => {
   return `/api/point/grants/manual`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 向指定观众批量手动定向发放积分商品
+ */
 export const postApiPointGrantsManual = async (
   manualGrantRequest?: ManualGrantRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -969,6 +1096,10 @@ export const getPostApiPointGrantsRetryUrl = () => {
   return `/api/point/grants/retry`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 重试发放失败的定向发放记录
+ */
 export const postApiPointGrantsRetry = async (
   grantIdRequest?: GrantIdRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -999,6 +1130,10 @@ export const getPostApiPointGrantsRevokeUrl = () => {
   return `/api/point/grants/revoke`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 撤回尚未领取的定向发放记录
+ */
 export const postApiPointGrantsRevoke = async (
   grantIdRequest?: GrantIdRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1039,6 +1174,10 @@ export const getGetApiPointHistoriesUrl = (params?: GetApiPointHistoriesParams) 
   return stringifiedParams.length > 0 ? `/api/point/histories?${stringifiedParams}` : `/api/point/histories`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询主播直播间的全局积分流水及汇总统计
+ */
 export const getApiPointHistories = async (
   params?: GetApiPointHistoriesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1065,6 +1204,10 @@ export const getGetApiPointPreviewResolveBilibiliUrl = (params: GetApiPointPrevi
     : `/api/point/preview/resolve-bilibili`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 解析 B 站视频链接、b23.tv 短链或 BV 号并获取预览元数据
+ */
 export const getApiPointPreviewResolveBilibili = async (
   params: GetApiPointPreviewResolveBilibiliParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1082,6 +1225,10 @@ export const getPostApiPointResetTestAccountUrl = () => {
   return `/api/point/reset-test-account`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清零并移除当前主播的积分测试账户
+ */
 export const postApiPointResetTestAccount = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
@@ -1095,6 +1242,10 @@ export const getPostApiPointResetUrl = () => {
   return `/api/point/reset`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 清空当前主播直播间的全部观众积分账户
+ */
 export const postApiPointReset = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResult> => {
   return vtsuruMutator<ResponseResult>(getPostApiPointResetUrl(), {
     ...options,
@@ -1118,6 +1269,10 @@ export const getGetApiPointScanDuplicateGuardsUrl = (params?: GetApiPointScanDup
     : `/api/point/scan-duplicate-guards`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 扫描指定时间窗口内的重复上舰事件
+ */
 export const getApiPointScanDuplicateGuards = async (
   params?: GetApiPointScanDuplicateGuardsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1135,6 +1290,10 @@ export const getPostApiPointSeasonResetUrl = () => {
   return `/api/point/season-reset`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 执行积分赛季重置并按比例结转观众积分
+ */
 export const postApiPointSeasonReset = async (
   requestSeasonResetModel?: RequestSeasonResetModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1177,6 +1336,10 @@ export const getGetApiPointServiceOrderOwnerUrl = (params?: GetApiPointServiceOr
     : `/api/point/service-order/owner`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 主播端获取指定服务类订单详情
+ */
 export const getApiPointServiceOrderOwner = async (
   params?: GetApiPointServiceOrderOwnerParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1191,6 +1354,10 @@ export const getPostApiPointServiceOrderOwnerUpdateUrl = () => {
   return `/api/point/service-order/owner/update`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 主播端更新服务类订单状态、预约时间、交付链接或留言
+ */
 export const postApiPointServiceOrderOwnerUpdate = async (
   serviceOwnerUpdateRequest?: ServiceOwnerUpdateRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1233,6 +1400,10 @@ export const getGetApiPointServiceOrderUserUrl = (params?: GetApiPointServiceOrd
     : `/api/point/service-order/user`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众端获取指定服务类订单详情
+ */
 export const getApiPointServiceOrderUser = async (
   params?: GetApiPointServiceOrderUserParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1247,6 +1418,10 @@ export const getPostApiPointServiceOrderUserUpdateUrl = () => {
   return `/api/point/service-order/user/update`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众端取消服务类订单或发送留言
+ */
 export const postApiPointServiceOrderUserUpdate = async (
   serviceUserUpdateRequest?: ServiceUserUpdateRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1277,6 +1452,10 @@ export const getPostApiPointTestPointUrl = () => {
   return `/api/point/test-point`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 向隔离的测试账户模拟触发直播事件以验证积分规则
+ */
 export const postApiPointTestPoint = async (
   requestTestPointModel?: RequestTestPointModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1307,6 +1486,10 @@ export const getPostApiPointToggleGoodsPinUrl = () => {
   return `/api/point/toggle-goods-pin`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 切换积分商品置顶状态
+ */
 export const postApiPointToggleGoodsPin = async (
   requestToggleGoodsPinModel?: RequestToggleGoodsPinModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1337,6 +1520,10 @@ export const getPostApiPointUpdateGoodsStatusUrl = () => {
   return `/api/point/update-goods-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新积分商品上架或下架状态
+ */
 export const postApiPointUpdateGoodsStatus = async (
   requestUpdateGoodsStatusModel?: RequestUpdateGoodsStatusModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1367,6 +1554,10 @@ export const getPostApiPointUpdateGoodsUrl = () => {
   return `/api/point/update-goods`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 新增或更新积分商品（含封面、预览、私有附件与子选项）
+ */
 export const postApiPointUpdateGoods = async (
   requestPointGoodsModel?: RequestPointGoodsModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1397,6 +1588,10 @@ export const getPostApiPointUpdateOrderExpressUrl = () => {
   return `/api/point/update-order-express`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定订单的快递公司与单号
+ */
 export const postApiPointUpdateOrderExpress = async (
   requestUpdateOrderExpressModel?: RequestUpdateOrderExpressModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1427,6 +1622,10 @@ export const getPostApiPointUpdateOrderNoteUrl = () => {
   return `/api/point/update-order-note`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 更新指定订单的主播内部备注
+ */
 export const postApiPointUpdateOrderNote = async (
   requestUpdateOrderNoteModel?: RequestUpdateOrderNoteModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1457,6 +1656,10 @@ export const getPostApiPointUpdateOrdersStatusUrl = () => {
   return `/api/point/update-orders-status`
 }
 
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量更新普通订单状态（取消状态会触发退分）
+ */
 export const postApiPointUpdateOrdersStatus = async (
   requestSetOrderStatusModel?: RequestSetOrderStatusModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1499,6 +1702,10 @@ export const getPostApiPointUserDeleteAddressUrl = (params?: PostApiPointUserDel
     : `/api/point/user/delete-address`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众删除指定收货地址
+ */
 export const postApiPointUserDeleteAddress = async (
   params?: PostApiPointUserDeleteAddressParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1513,6 +1720,10 @@ export const getGetApiPointUserGetAllPointUrl = () => {
   return `/api/point/user/get-all-point`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众在所有直播间的积分与签到汇总
+ */
 export const getApiPointUserGetAllPoint = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseAllPointsModelArray> => {
@@ -1526,6 +1737,10 @@ export const getGetApiPointUserGetHistoriesUrl = () => {
   return `/api/point/user/get-histories`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众在所有直播间的积分变动历史
+ */
 export const getApiPointUserGetHistories = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponsePointHistoryModelArray> => {
@@ -1539,6 +1754,10 @@ export const getGetApiPointUserGetOrdersUrl = () => {
   return `/api/point/user/get-orders`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众的全部积分兑换订单
+ */
 export const getApiPointUserGetOrders = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponsePointOrder2UserModelArray> => {
@@ -1562,6 +1781,10 @@ export const getGetApiPointUserGetPointUrl = (params?: GetApiPointUserGetPointPa
   return stringifiedParams.length > 0 ? `/api/point/user/get-point?${stringifiedParams}` : `/api/point/user/get-point`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众在指定主播直播间的积分余额
+ */
 export const getApiPointUserGetPoint = async (
   params?: GetApiPointUserGetPointParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1586,6 +1809,10 @@ export const getGetApiPointUserGrantsUrl = (params?: GetApiPointUserGrantsParams
   return stringifiedParams.length > 0 ? `/api/point/user/grants?${stringifiedParams}` : `/api/point/user/grants`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众收到的定向发放奖励列表
+ */
 export const getApiPointUserGrants = async (
   params?: GetApiPointUserGrantsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1600,6 +1827,10 @@ export const getPostApiPointUserGrantsClaimUrl = () => {
   return `/api/point/user/grants/claim`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众领取指定定向发放奖励并生成订单
+ */
 export const postApiPointUserGrantsClaim = async (
   claimGrantRequest?: ClaimGrantRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1630,6 +1861,10 @@ export const getGetApiPointUserGrantsCountUrl = () => {
   return `/api/point/user/grants/count`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取当前认证观众待领取且未过期的奖励数量
+ */
 export const getApiPointUserGrantsCount = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfInt32> => {
@@ -1655,6 +1890,10 @@ export const getGetApiPointUserOrderAttachmentUrl = (params?: GetApiPointUserOrd
     : `/api/point/user/order-attachment`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 获取观众虚拟商品订单中的私有附件临时访问地址
+ */
 export const getApiPointUserOrderAttachment = async (
   params?: GetApiPointUserOrderAttachmentParams,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1669,6 +1908,10 @@ export const getPostApiPointUserOrderCancelUrl = () => {
   return `/api/point/user/order/cancel`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众取消指定订单并退还积分
+ */
 export const postApiPointUserOrderCancel = async (
   requestUserCancelOrderModel?: RequestUserCancelOrderModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1699,6 +1942,10 @@ export const getPostApiPointUserOrderConfirmReceiptUrl = () => {
   return `/api/point/user/order/confirm-receipt`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众确认订单收货并标记为已完成
+ */
 export const postApiPointUserOrderConfirmReceipt = async (
   requestUserConfirmOrderModel?: RequestUserConfirmOrderModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1729,6 +1976,10 @@ export const getPostApiPointUserOrderUpdateAddressUrl = () => {
   return `/api/point/user/order/update-address`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众修改未发货订单的收货地址
+ */
 export const postApiPointUserOrderUpdateAddress = async (
   requestUserUpdateOrderAddressModel?: RequestUserUpdateOrderAddressModel,
   options?: Parameters<typeof vtsuruMutator>[1],
@@ -1759,6 +2010,10 @@ export const getPostApiPointUserUpdateAddressUrl = () => {
   return `/api/point/user/update-address`
 }
 
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众新增或更新收货地址（最多 20 条）
+ */
 export const postApiPointUserUpdateAddress = async (
   shippingAddressInfo?: ShippingAddressInfo,
   options?: Parameters<typeof vtsuruMutator>[1],

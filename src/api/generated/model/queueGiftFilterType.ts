@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 礼物资格筛选组合方式。
+ *
+ * 可选值：0 = Or（满足礼物名或金额条件之一。）；1 = And（同时满足礼物名与金额条件。）
+ */
 export enum QueueGiftFilterType {
   Or = 0,
   And = 1,

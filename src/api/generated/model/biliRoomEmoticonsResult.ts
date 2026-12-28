@@ -8,8 +8,14 @@
 import type { BiliEmoticonPackage } from './biliEmoticonPackage'
 import type { BiliRoomEmoticonsResultRoom } from './biliRoomEmoticonsResultRoom'
 
+/**
+ * B 站直播间表情配置结果。
+ */
 export interface BiliRoomEmoticonsResult {
+  /** B 站直播间号。 */
   roomId: number
+  /** 房间专属与大航海表情文本到图片地址的映射。 */
   room: BiliRoomEmoticonsResultRoom
+  /** 完整表情包分组列表。 */
   packages: BiliEmoticonPackage[]
 }

@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 导入本地粉丝备注结果。
+ */
 export interface ImportLocalNotesResponse {
+  /** 新导入条数。 */
   imported: number
+  /** 合并更新条数。 */
   updated: number
+  /** 跳过条数。 */
   skipped: number
 }

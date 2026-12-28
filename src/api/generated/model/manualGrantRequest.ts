@@ -7,22 +7,35 @@
  */
 import type { ManualGrantRecipientRequest } from './manualGrantRecipientRequest'
 
+/**
+ * 手动定向发放奖励请求模型
+ */
 export interface ManualGrantRequest {
+  /** 发放的积分商品 ID */
   goodsId: number
-  /** @nullable */
+  /**
+   * 发放的商品款式 ID（多款式商品必填）
+   * @nullable
+   */
   subItemId?: number | null
   /**
+   * 每位观众发放份数（1-99）
    * @minimum 1
    * @maximum 99
    */
   quantity: number
-  /** @nullable */
+  /**
+   * 领取有效天数，为空或小于等于 0 表示长期有效，最大 3650 天
+   * @nullable
+   */
   expireDays?: number | null
   /**
+   * 发放备注
    * @minLength 0
    * @maxLength 300
    * @nullable
    */
   remark?: string | null
+  /** 接收观众列表（单次最多 200 人） */
   recipients: ManualGrantRecipientRequest[]
 }

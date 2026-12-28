@@ -6,11 +6,21 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 讨论区成员信息。
+ */
 export interface ForumUserInfo {
+  /** 是否为当前讨论区管理员或创建者。 */
   isAdmin: boolean
+  /** 站内用户名。 */
   name: string
+  /** 站内用户 ID。 */
   id: number
+  /** 是否已绑定 B 站账号。 */
   isBiliAuthed: boolean
-  /** @nullable */
+  /**
+   * 主播头像地址。
+   * @nullable
+   */
   faceUrl?: string | null
 }

@@ -8,17 +8,31 @@
 import type { ResponsePointGuardDuplicatePointValues } from './responsePointGuardDuplicatePointValues'
 import type { ResponsePointGuardDuplicateUserModel } from './responsePointGuardDuplicateUserModel'
 
+/**
+ * 重复上舰扫描结果响应模型
+ */
 export interface ResponsePointGuardDuplicateScanModel {
+  /** 扫描起始 Unix 时间戳（毫秒） */
   from: number
+  /** 扫描结束 Unix 时间戳（毫秒） */
   to: number
+  /** 判重时间窗口（秒） */
   windowSeconds: number
+  /** 已扫描直播场次数 */
   livesScanned: number
+  /** 已扫描上舰事件总数 */
   guardEventsScanned: number
+  /** 已扫描直播内上舰记录数 */
   liveGuardEventsScanned: number
+  /** 存在重复的观众人数 */
   duplicatedUserCount: number
+  /** 重复分组总数 */
   duplicateGroupCount: number
+  /** 重复事件总数 */
   duplicateEventCount: number
+  /** 重复直播记录总数 */
   duplicateLiveCount: number
   currentPointValues: ResponsePointGuardDuplicatePointValues
+  /** 存在重复的观众汇总列表 */
   users: ResponsePointGuardDuplicateUserModel[]
 }

@@ -9,15 +9,27 @@ import type { LevelTypes } from './levelTypes'
 import type { NotifactionTypes } from './notifactionTypes'
 import type { ResponseNotifactionExtra } from './responseNotifactionExtra'
 
+/**
+ * 站内通知消息。
+ */
 export interface ResponseNotifaction {
+  /** 通知 ID。 */
   id: string
+  /** 通知创建时间（Unix 毫秒时间戳）。 */
   createTime: number
+  /** 通知标题。 */
   title: string
+  /** 通知正文。 */
   message: string
   type: LevelTypes
   notifactionType: NotifactionTypes
-  /** @nullable */
+  /**
+   * 发送者用户 ID，系统通知为空。
+   * @nullable
+   */
   sender?: number | null
+  /** 附加键值对数据。 */
   extra: ResponseNotifactionExtra
+  /** 是否已读。 */
   isReaded: boolean
 }

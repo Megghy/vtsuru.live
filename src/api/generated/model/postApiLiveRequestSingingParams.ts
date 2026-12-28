@@ -7,5 +7,8 @@
  */
 
 export type PostApiLiveRequestSingingParams = {
+  /**
+   * 点播记录 ID。
+   */
   id?: number
 }

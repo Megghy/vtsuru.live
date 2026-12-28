@@ -7,9 +7,17 @@
  */
 import type { RequestEventModelV3Error } from './requestEventModelV3Error'
 
+/**
+ * V3 原始事件上报请求。
+ */
 export interface RequestEventModelV3 {
+  /** 原始事件 JSON 字符串数组。 */
   events: string[]
+  /** 采集端错误状态字典。 */
   error: RequestEventModelV3Error
-  /** @nullable */
+  /**
+   * 采集端当前版本号。
+   * @nullable
+   */
   currentVersion?: string | null
 }

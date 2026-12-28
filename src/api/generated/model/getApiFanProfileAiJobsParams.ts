@@ -7,7 +7,16 @@
  */
 
 export type GetApiFanProfileAiJobsParams = {
+  /**
+   * 可选任务类型筛选。
+   */
   kind?: string
+  /**
+   * 可选目标对象键筛选。
+   */
   targetKey?: string
+  /**
+   * 是否包含已结束任务。
+   */
   includeFinished?: boolean
 }

@@ -11,19 +11,39 @@ import type { EditableField } from './editableField'
  * 单条操作预览项 (新增/修改/删除)
  */
 export interface AssistantPreviewItem {
+  /** 操作类型（add、update 或 delete）。 */
   op: string
-  /** @nullable */
+  /**
+   * 目标记录标识。
+   * @nullable
+   */
   id?: string | null
+  /** 预览项标题。 */
   title: string
-  /** @nullable */
+  /**
+   * 关联时间描述。
+   * @nullable
+   */
   time?: string | null
-  /** @nullable */
+  /**
+   * 变更前摘要。
+   * @nullable
+   */
   before?: string | null
-  /** @nullable */
+  /**
+   * 变更后摘要。
+   * @nullable
+   */
   after?: string | null
-  /** @nullable */
+  /**
+   * 补充说明。
+   * @nullable
+   */
   note?: string | null
-  /** @nullable */
+  /**
+   * 关联跳转链接。
+   * @nullable
+   */
   url?: string | null
   /**
    * 可编辑字段, 为空表示该项不可编辑。前端按此渲染输入框, 提交时按 Key 回填 Values。

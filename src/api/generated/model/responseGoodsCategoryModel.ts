@@ -6,10 +6,19 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 积分商品分类响应模型
+ */
 export interface ResponseGoodsCategoryModel {
+  /** 分类 ID */
   id: number
+  /** 分类名称 */
   name: string
-  /** @nullable */
+  /**
+   * 上级分类 ID，顶级分类为空
+   * @nullable
+   */
   parentId?: number | null
+  /** 同级排序值，越小越靠前 */
   sort: number
 }

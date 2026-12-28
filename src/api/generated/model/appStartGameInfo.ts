@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站开放平台互动玩法场次信息。
+ */
 export interface AppStartGameInfo {
+  /** 开放平台场次唯一标识。 */
   game_id?: string
 }

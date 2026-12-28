@@ -7,6 +7,12 @@
  */
 
 export type PostApiQaFavoriteParams = {
+  /**
+   * 提问记录 ID。
+   */
   id?: number
+  /**
+   * 是否收藏。
+   */
   favorite?: boolean
 }

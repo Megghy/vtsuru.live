@@ -4,6 +4,8 @@ import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
+import { SettingRow } from '@/shared/ui/setting-row'
+import { Switch } from '@/shared/ui/switch'
 
 const config = defineModel<DanmujiConfig>({ required: true })
 defineEmits<{ reset: [] }>()
@@ -75,6 +77,13 @@ defineEmits<{ reset: [] }>()
         placeholder="输入要屏蔽的关键词"
         v-model="config.blockKeywords"
       />
+      <SettingRow
+        variant="compact"
+        title="屏蔽词自动打码"
+        description="开启后将命中的敏感词替换为 * 号，保留弹幕上下文而不整条隐藏。"
+      >
+        <Switch v-model="config.maskBlockedKeywords" />
+      </SettingRow>
       <p class="text-[11px] text-muted-foreground">规则对新收到的消息生效，可在右侧发送测试消息验证。</p>
     </section>
 

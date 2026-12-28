@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 主播批量为观众签到请求。
+ */
 export interface BatchCheckInRequest {
+  /** 已认证观众记录 ID 列表。 */
   authIds: number[]
+  /** B 站 UID 列表。 */
   uIds: number[]
+  /** B 站 OpenId 列表。 */
   oIds: string[]
 }

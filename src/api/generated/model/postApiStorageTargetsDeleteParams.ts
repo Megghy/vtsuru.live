@@ -7,5 +7,8 @@
  */
 
 export type PostApiStorageTargetsDeleteParams = {
+  /**
+   * 存储目标 ID。
+   */
   id?: number
 }

@@ -6,9 +6,17 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除积分商品分类结果
+ */
 export interface ResponseDeleteGoodsCategoryResult {
+  /** 实际删除的分类 ID 列表（删除顶级分类时会包含其子分类） */
   deletedCategoryIds: number[]
+  /** 被调整分类的商品数量 */
   affectedGoodsCount: number
-  /** @nullable */
+  /**
+   * 受影响商品回退到的分类 ID，为空表示改为未分类
+   * @nullable
+   */
   fallbackCategoryId?: number | null
 }

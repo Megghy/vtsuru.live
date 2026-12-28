@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 付费排行榜条目。
+ */
 export interface AnalyzeTopSpender {
+  /** 用户昵称。 */
   name: string
+  /** 累计付费金额（元）。 */
   totalPaid: number
+  /** 付费次数。 */
   payCount: number
+  /** 最近一次付费时间戳。 */
   lastTime: number
 }

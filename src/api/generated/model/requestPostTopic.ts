@@ -7,11 +7,20 @@
  */
 import type { ForumTopicTypes } from './forumTopicTypes'
 
+/**
+ * 发布讨论区话题的请求参数。
+ */
 export interface RequestPostTopic {
+  /** 讨论区拥有者的用户 ID。 */
   owner: number
+  /** 话题标题，最长 50 个字符。 */
   title: string
+  /** 话题正文内容，最长 30000 个字符。 */
   content: string
-  /** @nullable */
+  /**
+   * 分区 ID，可选。
+   * @nullable
+   */
   section?: number | null
   type: ForumTopicTypes
 }

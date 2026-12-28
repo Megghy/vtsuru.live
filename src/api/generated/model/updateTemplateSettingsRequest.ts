@@ -6,11 +6,22 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 更新展示模板设置的请求体。
+ */
 export interface UpdateTemplateSettingsRequest {
-  /** @nullable */
+  /**
+   * 歌单展示页模板标识。
+   * @nullable
+   */
   songListTemplate?: string | null
+  /** 是否更新歌单模板。 */
   updateSongListTemplate: boolean
-  /** @nullable */
+  /**
+   * 直播日程展示模板标识。
+   * @nullable
+   */
   scheduleTemplate?: string | null
+  /** 是否更新日程模板。 */
   updateScheduleTemplate: boolean
 }

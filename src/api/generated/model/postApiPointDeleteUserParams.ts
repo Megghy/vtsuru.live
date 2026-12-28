@@ -7,7 +7,16 @@
  */
 
 export type PostApiPointDeleteUserParams = {
+  /**
+   * 已认证观众 AuthId
+   */
   authId?: number
+  /**
+   * 观众 OpenId
+   */
   oId?: string
+  /**
+   * 观众 B 站 UID
+   */
   uId?: number
 }

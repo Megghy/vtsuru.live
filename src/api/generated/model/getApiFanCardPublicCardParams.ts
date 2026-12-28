@@ -7,7 +7,16 @@
  */
 
 export type GetApiFanCardPublicCardParams = {
+  /**
+   * 主播用户名或站内 ID。
+   */
   target?: string
+  /**
+   * 观众 OUID（与 uid 二选一）。
+   */
   ouid?: string
+  /**
+   * 观众 B 站 UID（与 ouid 二选一）。
+   */
   uid?: number
 }

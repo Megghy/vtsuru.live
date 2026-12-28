@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 吊销 API 密钥请求。
+ */
 export interface RevokeRequest {
+  /** 目标密钥 ID。 */
   id: number
 }

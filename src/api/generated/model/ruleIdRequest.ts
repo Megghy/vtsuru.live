@@ -6,6 +6,10 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发放规则 ID 请求模型
+ */
 export interface RuleIdRequest {
+  /** 发放规则 ID */
   id: number
 }

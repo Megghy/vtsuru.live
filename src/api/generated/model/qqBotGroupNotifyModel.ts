@@ -6,13 +6,24 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * QQ 群通知开关配置。
+ */
 export interface QqBotGroupNotifyModel {
+  /** 是否推送开播通知。 */
   liveStart: boolean
+  /** 是否推送下播通知。 */
   liveStop: boolean
+  /** 是否推送日程通知。 */
   schedule: boolean
+  /** 是否推送抽奖通知。 */
   lottery: boolean
+  /** 是否推送投票通知。 */
   vote: boolean
+  /** 是否推送醒目留言通知。 */
   superChat: boolean
+  /** 是否推送 B 站动态通知。 */
   biliDynamic: boolean
+  /** 是否推送 B 站视频投稿通知。 */
   biliVideo: boolean
 }

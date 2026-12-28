@@ -7,44 +7,86 @@
  */
 import type { FanAnniversaryItem } from './fanAnniversaryItem'
 
+/**
+ * 工作台展示的单个粉丝档案摘要。
+ */
 export interface FanProfileDashboardItem {
+  /** 档案记录 ID。 */
   profileId: number
+  /** 归一化后的粉丝身份 ID。 */
   canonicalOUId: string
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID（未知时为空）。
+   * @nullable
+   */
   uId?: number | null
+  /** 已合并的历史身份 ID 列表。 */
   aliasOUIds: string[]
+  /** 是否已星标关注。 */
   isStarred: boolean
+  /** 关系阶段标签。 */
   relationStage: string
+  /** 主播备注称呼。 */
   nickname: string
+  /** 称呼读音提示。 */
   pronunciation: string
-  /** @nullable */
+  /**
+   * 生日月份（1 到 12）。
+   * @nullable
+   */
   birthdayMonth?: number | null
-  /** @nullable */
+  /**
+   * 生日日期（1 到 31）。
+   * @nullable
+   */
   birthdayDay?: number | null
   /**
-   * manual | self
+   * 生日来源（manual 或 self）。
    * @nullable
    */
   birthdaySource?: string | null
-  /** @nullable */
+  /**
+   * 主纪念日日期。
+   * @nullable
+   */
   anniversaryDate?: string | null
+  /** 自定义纪念日列表。 */
   anniversaries: FanAnniversaryItem[]
+  /** 档案标签列表。 */
   tags: string[]
+  /** 偏好与喜好备注。 */
   likes: string
+  /** 忌讳与雷区备注。 */
   taboos: string
+  /** 主播手写备注正文。 */
   note: string
+  /** 最近一次观测到的 B 站昵称。 */
   latestKnownName: string
+  /** AI 生成的档案摘要。 */
   aiSummary: string
+  /** AI 总结的互动风格。 */
   aiStyle: string
+  /** 记忆片段条数。 */
   memoryCount: number
+  /** 未完成待办条数。 */
   openTodoCount: number
+  /** 专属曲目数量。 */
   exclusiveSongsCount: number
+  /** 待确认候选情报条数。 */
   pendingFactCount: number
+  /** 是否已提交粉丝自填名片。 */
   hasSelfProfile: boolean
+  /** 累计参与直播场次数。 */
   liveCount: number
+  /** 累计消费金额（元）。 */
   totalPrice: number
-  /** @nullable */
+  /**
+   * 最近一次互动时间。
+   * @nullable
+   */
   lastActiveAt?: string | null
+  /** 当前或历史大航海等级（1 总督、2 提督、3 舰长）。 */
   guardLevel: number
+  /** 当前是否仍在舰。 */
   isActiveGuard: boolean
 }

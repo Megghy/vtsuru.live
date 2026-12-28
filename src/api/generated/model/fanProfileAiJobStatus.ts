@@ -8,21 +8,40 @@
 import type { ExtractLiveFactsResponse } from './extractLiveFactsResponse'
 import type { FanDetailResponse } from './fanDetailResponse'
 
+/**
+ * 粉丝档案 AI 异步任务状态。
+ */
 export interface FanProfileAiJobStatus {
+  /** 任务 ID。 */
   jobId: string
+  /** 任务类型标识。 */
   kind: string
+  /** 任务目标键。 */
   targetKey: string
+  /** 任务目标显示名称。 */
   targetLabel: string
+  /** 任务状态。 */
   status: string
+  /** 当前阶段提示文案。 */
   phaseMessage: string
+  /** 当前尝试次数。 */
   attempt: number
+  /** 总计划尝试次数。 */
   totalAttempts: number
+  /** 任务开始时间。 */
   startedAt: string
-  /** @nullable */
+  /**
+   * 任务结束时间。
+   * @nullable
+   */
   finishedAt?: string | null
+  /** 已耗时（毫秒）。 */
   elapsedMs: number
   extractResult?: ExtractLiveFactsResponse
   summarizeResult?: FanDetailResponse
-  /** @nullable */
+  /**
+   * 失败时的错误信息。
+   * @nullable
+   */
   error?: string | null
 }

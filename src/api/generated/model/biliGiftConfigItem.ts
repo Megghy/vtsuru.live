@@ -6,14 +6,26 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站礼物配置项。
+ */
 export interface BiliGiftConfigItem {
+  /** 礼物 ID。 */
   id: number
+  /** 礼物名称。 */
   name: string
+  /** 礼物单价（元，非金瓜子礼物为 0）。 */
   price: number
+  /** 货币类型（如 gold）。 */
   coinType: string
+  /** 静态图标 HTTPS 地址。 */
   imgBasic: string
+  /** GIF 动图 HTTPS 地址。 */
   gif: string
+  /** WebP 动图 HTTPS 地址。 */
   webp: string
+  /** 礼物描述。 */
   desc: string
+  /** 是否为盲盒礼物。 */
   isBlindBox: boolean
 }

@@ -6,10 +6,20 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 删除粉丝记忆片段请求。
+ */
 export interface DeleteFanMemoryRequest {
-  /** @nullable */
+  /**
+   * 粉丝身份 ID。
+   * @nullable
+   */
   ouId?: string | null
-  /** @nullable */
+  /**
+   * 粉丝 B 站 UID。
+   * @nullable
+   */
   uId?: number | null
+  /** 待删除的记忆片段 ID。 */
   memoryId: string
 }

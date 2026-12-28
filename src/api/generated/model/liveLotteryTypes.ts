@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 直播间抽奖状态类型。
+ *
+ * 可选值：0 = Waiting（等待参与者或准备中。）；1 = Result（已开奖并展示结果。）；2 = Drawing（正在抽取中。）
+ */
 export enum LiveLotteryTypes {
   Waiting = 0,
   Result = 1,

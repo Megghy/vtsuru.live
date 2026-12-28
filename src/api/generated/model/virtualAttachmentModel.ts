@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 虚拟商品私有附件元数据
+ */
 export interface VirtualAttachmentModel {
+  /** 文件 ID */
   id: number
+  /** 文件名 */
   name: string
+  /** 文件大小（字节） */
   size: number
 }

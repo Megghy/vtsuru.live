@@ -6,6 +6,11 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 组织签约主播关系状态。
+ *
+ * 可选值：0 = Pending（待主播确认。）；1 = Active（已生效。）；2 = Rejected（主播已拒绝。）；3 = Removed（已移出组织。）
+ */
 export enum OrgStreamerStatuses {
   Pending = 0,
   Active = 1,

@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 用户关注状态与粉丝数。
+ */
 export interface FollowState {
+  /** 目标用户 ID。 */
   id: number
+  /** 当前登录用户是否已关注。 */
   isFollowing: boolean
+  /** 目标用户的关注者数量。 */
   followers: number
 }

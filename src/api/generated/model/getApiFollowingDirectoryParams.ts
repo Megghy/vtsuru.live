@@ -7,6 +7,12 @@
  */
 
 export type GetApiFollowingDirectoryParams = {
+  /**
+   * 是否仅返回当前用户已关注的主播。
+   */
   followingOnly?: boolean
+  /**
+   * 是否仅返回正在直播的主播。
+   */
   liveOnly?: boolean
 }

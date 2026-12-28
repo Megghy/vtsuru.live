@@ -6,6 +6,9 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发布 OBS 场景项目的请求参数。
+ */
 export interface RequestPublishScene {
   /**
    * 可选：直接随发布更新草稿并发布；为空则发布当前已保存草稿
@@ -13,6 +16,7 @@ export interface RequestPublishScene {
    */
   draftJson?: string | null
   /**
+   * 可选更新的项目名称，最长 100 个字符。
    * @maxLength 100
    * @nullable
    */

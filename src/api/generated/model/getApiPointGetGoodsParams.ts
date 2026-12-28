@@ -7,5 +7,8 @@
  */
 
 export type GetApiPointGetGoodsParams = {
+  /**
+   * 主播用户名或 ID
+   */
   id?: string
 }

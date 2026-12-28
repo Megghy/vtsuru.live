@@ -6,31 +6,48 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 发送提问请求数据载荷。
+ */
 export interface RequestSendQuestion {
+  /** 目标主播用户 ID。 */
   target: number
+  /** 是否匿名发送。 */
   isAnonymous: boolean
   /**
+   * 提问正文内容（最多 10000 字）。
    * @minLength 0
    * @maxLength 10000
    */
   message: string
-  /** @nullable */
+  /**
+   * 随附语音的时长（秒）。
+   * @nullable
+   */
   voiceDurationSeconds?: number | null
-  /** @nullable */
+  /**
+   * 所属话题标签。
+   * @nullable
+   */
   tag?: string | null
   /**
+   * 匿名提问者昵称（最多 20 字）。
    * @minLength 0
    * @maxLength 20
    * @nullable
    */
   anonymousName?: string | null
   /**
+   * 匿名提问者接收回复通知的邮箱。
    * @minLength 0
    * @maxLength 100
    * @nullable
    */
   anonymousEmail?: string | null
-  /** @nullable */
+  /**
+   * 提问者是否允许主播公开展示。
+   * @nullable
+   */
   allowPublic?: boolean | null
   /**
    * 追问时指向首条提问, 身份/标签/公开意愿沿用首条

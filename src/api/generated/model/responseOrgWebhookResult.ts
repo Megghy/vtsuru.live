@@ -6,8 +6,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * Webhook 推送调用结果。
+ */
 export interface ResponseOrgWebhookResult {
+  /** 推送是否成功。 */
   ok: boolean
+  /** 目标端点返回的 HTTP 状态码。 */
   statusCode: number
+  /** 结果说明或错误信息。 */
   message: string
 }

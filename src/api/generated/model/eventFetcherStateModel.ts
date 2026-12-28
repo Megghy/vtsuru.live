@@ -8,12 +8,22 @@
 import type { EventFetcherStateModelStatus } from './eventFetcherStateModelStatus'
 import type { EventFetcherType } from './eventFetcherType'
 
+/**
+ * 事件采集端在线状态模型。
+ */
 export interface EventFetcherStateModel {
+  /** 采集端是否在线。 */
   online: boolean
+  /** 采集端错误或状态明细字典。 */
   status: EventFetcherStateModelStatus
-  /** @nullable */
+  /**
+   * 采集端版本号。
+   * @nullable
+   */
   version?: string | null
+  /** 今日累计接收事件数。 */
   todayReceive: number
+  /** 采集端是否启用 Cookie 模式。 */
   useCookie: boolean
   type?: EventFetcherType
 }

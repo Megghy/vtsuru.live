@@ -8,7 +8,7 @@
 
 export type GetApiBiliGiftConfigParams = {
   /**
-   * 可选：指定直播间房间号获取房间限定礼物
+   * 可选直播间房间号，用于获取房间限定礼物。
    */
   roomId?: number
 }

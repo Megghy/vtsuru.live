@@ -6,38 +6,75 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 自动点歌机设置。
+ */
 export interface SettingMusicRequest {
+  /** 是否启用自动点歌机。 */
   enabled: boolean
+  /** 点歌触发弹幕前缀。 */
   orderPrefix: string
+  /** 默认搜歌音乐平台。 */
   platform: string
+  /** 主平台无版权时是否自动跨源回退。 */
   autoFallbackPlatform: boolean
+  /** 观众点歌冷却秒数。 */
   orderCooldown: number
+  /** 是否优先播放观众点歌队列。 */
   orderMusicFirst: boolean
+  /** 点歌队列空闲时是否自动播放空闲歌单。 */
   playMusicWhenFree: boolean
+  /** 空闲播放循环模式。 */
   repeat: string
+  /** 空闲播放是否随机打乱顺序。 */
   shuffle: boolean
+  /** 默认播放器音量（0 到 1）。 */
   volume: number
+  /** 禁止点播的关键词黑名单。 */
   blacklist: string[]
-  /** @nullable */
+  /**
+   * OBS 点歌机组件标题。
+   * @nullable
+   */
   obsTitle?: string | null
+  /** OBS 点歌队列为空时是否隐藏。 */
   hideWhenEmpty: boolean
+  /** OBS 最多显示待播条数，0 表示不限制。 */
   obsMaxDisplayCount: number
+  /** OBS 在无点歌时是否显示空闲播放曲目。 */
   showIdlePlaybackInObs: boolean
+  /** 待播队列最大容量，0 表示不限制。 */
   maxWaitingSize: number
+  /** 单人同时待播上限，0 表示不限制。 */
   maxSongsPerUser: number
+  /** 是否禁止重复点播已在队列中的歌曲。 */
   preventDuplicateInQueue: boolean
+  /** 是否仅允许点播空闲曲库内的歌曲。 */
   onlyAllowLibrary: boolean
+  /** 点歌是否要求佩戴粉丝勋章。 */
   requireFansMedal: boolean
+  /** 点歌要求的最低粉丝勋章等级。 */
   minFansMedalLevel: number
+  /** 舰队成员是否无视点歌冷却。 */
   guardIgnoreCooldown: boolean
+  /** 舰队成员点歌是否自动置顶。 */
   guardAutoPin: boolean
+  /** 是否允许弹幕指令切歌。 */
   allowSkipCommand: boolean
+  /** 弹幕切歌指令前缀。 */
   skipPrefix: string
+  /** 是否允许点歌人弹幕撤回自己的点歌。 */
   allowCancelCommand: boolean
+  /** 弹幕撤回点歌指令前缀。 */
   cancelPrefix: string
+  /** 点播伴奏台播放伴奏时是否自动暂停点歌机。 */
   pauseOnLiveRequestKaraoke: boolean
+  /** 点播有曲目处于正在演唱状态时是否自动暂停点歌机。 */
   pauseOnLiveRequestSinging: boolean
+  /** 点播空闲后的自动恢复策略。 */
   liveRequestIdleAction: string
+  /** 点播空闲后自动恢复点歌机的延迟秒数（0 到 60）。 */
   liveRequestResumeDelaySec: number
+  /** 与点播联动自动暂停或恢复时的淡入淡出时长（毫秒，0 到 3000）。 */
   liveRequestFadeMs: number
 }

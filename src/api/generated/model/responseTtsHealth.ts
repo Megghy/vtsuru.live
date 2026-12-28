@@ -7,7 +7,12 @@
  */
 import type { TtsProviderInfo } from './ttsProviderInfo'
 
+/**
+ * TTS 服务健康状态响应。
+ */
 export interface ResponseTtsHealth {
+  /** 服务状态。 */
   status: string
+  /** 已注册的语音提供商列表。 */
   providers: TtsProviderInfo[]
 }

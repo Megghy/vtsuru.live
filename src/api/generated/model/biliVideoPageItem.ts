@@ -6,9 +6,16 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * B 站视频分 P 信息。
+ */
 export interface BiliVideoPageItem {
+  /** 分 P 序号（从 1 开始）。 */
   page: number
+  /** 分 P 的 CID。 */
   cid: number
+  /** 分 P 标题。 */
   part: string
+  /** 分 P 时长（秒）。 */
   duration: number
 }
