@@ -16,6 +16,8 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
@@ -152,7 +154,7 @@ const { open: openImportBundle } = useFilePicker({
           : `已合并导入 ${importedRules} 条规则`,
       )
     } catch (err) {
-      toast.error(`导入失败：${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatClientError('导入失败', err))
     }
   },
 })
@@ -215,7 +217,7 @@ function handleResetSessionStats() {
     >
       <Card>
         <CardHeader class="p-3 border-b flex flex-row items-center justify-between space-y-0">
-          <CardTitle class="text-xs font-semibold">默认 B 站发送账号路由</CardTitle>
+          <CardTitle class="text-xs font-semibold">默认 B站发送账号路由</CardTitle>
           <Button
             type="button"
             variant="outline"
@@ -233,7 +235,7 @@ function handleResetSessionStats() {
             size="sm"
             variant="warning"
           >
-            <AlertTitle>尚未添加任何 B 站账号</AlertTitle>
+            <AlertTitle>尚未添加任何 B站账号</AlertTitle>
             <AlertDescription class="mt-0.5">
               请前往【账号与凭据】添加主账号或房管小号后再配置发送路由。
             </AlertDescription>

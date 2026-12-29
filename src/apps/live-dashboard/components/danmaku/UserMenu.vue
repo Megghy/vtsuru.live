@@ -440,7 +440,7 @@ onUnmounted(() => {
           v-else
           class="text-[11px] text-muted-foreground"
         >
-          尚未生成 AI 画像，点击右侧即可基于本直播间历史弹幕与互动自动总结。
+          尚未生成 AI 画像，可基于本直播间历史弹幕与互动生成。
         </p>
       </div>
 

@@ -3,6 +3,8 @@ import { Play } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { executeObsWidgetAutoAction } from '@/apps/client/store/autoAction/modules/obsWidget'
 import type { ActionStep } from '@/apps/client/store/autoAction/types'
 import {
@@ -73,7 +75,7 @@ async function testRun() {
     const res = await executeObsWidgetAutoAction(props.step.config)
     toast.success(res.summary)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '执行 OBS 组件动作失败'))
   } finally {
     testing.value = false
   }

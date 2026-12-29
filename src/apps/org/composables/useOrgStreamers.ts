@@ -8,7 +8,7 @@ import {
   postApiOrgOrgIdStreamerUpdate,
 } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { postOrgStreamerUpdate } from '../api'
 import type { OrgStreamerDetailModel, OrgStreamerItem, StreamerOption } from '../types'
@@ -68,7 +68,7 @@ export function useOrgStreamers(ctx: OrgContext) {
         '加载主播失败',
       )
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '加载主播失败'
+      const msg = getUserErrorMessage(err, '加载主播失败')
       error.value = msg
       toast.error(msg)
     } finally {
@@ -101,7 +101,7 @@ export function useOrgStreamers(ctx: OrgContext) {
       toast.success('已移除该主播')
       await load()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '移除失败')
+      toast.error(getUserErrorMessage(err, '移除失败'))
     }
   }
 
@@ -189,7 +189,7 @@ export function useStreamerDetail(ctx: OrgContext) {
       }
       editNote.value = data.note || ''
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载失败')
+      toast.error(getUserErrorMessage(err, '加载失败'))
     } finally {
       loading.value = false
     }
@@ -217,7 +217,7 @@ export function useStreamerDetail(ctx: OrgContext) {
       await onSaved?.()
       await load(true)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存失败')
+      toast.error(getUserErrorMessage(err, '保存失败'))
     } finally {
       saving.value = false
     }
@@ -237,7 +237,7 @@ export function useStreamerDetail(ctx: OrgContext) {
       await onSaved?.()
       await load(true)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '移除失败')
+      toast.error(getUserErrorMessage(err, '移除失败'))
     } finally {
       saving.value = false
     }

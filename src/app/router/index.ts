@@ -30,7 +30,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'index',
     component: async () => import('@/apps/web/pages/IndexView.vue'),
     meta: {
-      title: 'B 站主播工具与互动工作台',
+      title: 'B站主播工具与互动工作台',
     },
   },
   {
@@ -165,7 +165,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'bili-auth',
     component: async () => import('@/apps/web/pages/auth/BiliAuthView.vue'),
     meta: {
-      title: 'B 站账户认证',
+      title: 'B站账号认证',
     },
   },
   {

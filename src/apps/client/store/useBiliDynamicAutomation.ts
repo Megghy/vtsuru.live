@@ -2,6 +2,7 @@ import { acceptHMRUpdate, defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 import {
@@ -104,7 +105,7 @@ export const useBiliDynamicAutomation = defineStore('biliDynamicAutomation', () 
       })
       toast.success('已自动发布开播动态', { description: `动态 ID: ${dynId}` })
     } catch (err) {
-      toast.error('自动发布开播动态失败', { description: err instanceof Error ? err.message : String(err) })
+      toast.error('自动发布开播动态失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
     }
   }
 
@@ -118,7 +119,7 @@ export const useBiliDynamicAutomation = defineStore('biliDynamicAutomation', () 
         })
       }
     } catch (err) {
-      toast.error('自动清理开播动态失败', { description: err instanceof Error ? err.message : String(err) })
+      toast.error('自动清理开播动态失败', { description: getClientErrorMessage(err, '请稍后手动清理', 'bili') })
     }
   }
 

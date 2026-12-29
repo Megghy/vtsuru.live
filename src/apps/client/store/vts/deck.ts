@@ -7,6 +7,7 @@ import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import { isTauri } from '@/shared/config'
 import { GLOBAL_SHORTCUT_MIN_CLIENT_VERSION, isClientAtLeast } from '@/shared/config/clientVersion'
 import { createOwnedShortcuts } from '@/apps/client/helpers/ownedShortcuts'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import type { VtsConfig } from './config'
 import type { VtsConnection } from './connection'
@@ -94,13 +95,13 @@ export function createVtsDeck(config: VtsConfig, conn: VtsConnection, ops: VtsOp
             shortcut: tile.shortcut,
             handler: (event: ShortcutEvent) => {
               if (event.state !== 'Pressed') return
-              runDeckTile(tile).catch((err) => toast.error(err instanceof Error ? err.message : String(err)))
+              runDeckTile(tile).catch((err) => toast.error(getClientErrorMessage(err, '执行 VTS 快捷操作失败', 'vts')))
             },
           })),
       )
       deckShortcutError.value = failed.length > 0 ? `以下快捷键注册失败：${failed.join('、')}` : null
     } catch (err) {
-      deckShortcutError.value = err instanceof Error ? err.message : String(err)
+      deckShortcutError.value = getClientErrorMessage(err, '注册操作台快捷键失败', 'shortcut')
     }
   }
 

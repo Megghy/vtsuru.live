@@ -77,7 +77,7 @@ function handleKeydown(event: KeyboardEvent) {
       @keydown="handleKeydown"
     >
       <DialogTitle class="sr-only">搜索使用文档</DialogTitle>
-      <DialogDescription class="sr-only">输入功能名称、OBS 挂件或配置关键词检索文档</DialogDescription>
+      <DialogDescription class="sr-only">输入功能名称、OBS 组件或配置关键词检索文档</DialogDescription>
 
       <div
         ref="inputWrapperRef"
@@ -86,7 +86,7 @@ function handleKeydown(event: KeyboardEvent) {
         <Search class="size-4 shrink-0 text-muted-foreground" />
         <Input
           v-model="query"
-          placeholder="搜索功能说明、OBS 挂件、设置项或关键词..."
+          placeholder="搜索功能说明、OBS 组件、设置项或关键词..."
           class="border-0 bg-transparent shadow-none focus-visible:ring-0 px-0"
         />
       </div>

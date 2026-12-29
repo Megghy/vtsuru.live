@@ -10,7 +10,7 @@ import { currentAPIKey, setSelectedAPIKey } from '@/shared/config'
 import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import VtsuruLogo from '@/assets/svgs/ic_vtuber.svg?component'
@@ -62,7 +62,7 @@ async function handleEnterDemo() {
   try {
     const res = await enterDemoMode()
     if (!res.ok) {
-      toast.error(res.message || '暂时无法进入体验模式')
+      toast.error(getUserErrorMessage(res.message, '暂时无法进入体验模式'))
     }
   } finally {
     enteringDemo.value = false
@@ -93,8 +93,8 @@ async function handleEnterDemo() {
         <p class="mt-2 mb-0 text-muted-foreground text-sm leading-relaxed text-center">
           {{
             isUserWorkspace
-              ? '用 Bilibili 发一条弹幕即可一键登录，查看积分、订单、棉花糖、投稿与点播记录。'
-              : '主播使用本站账号管理直播工具，观众可直接用 B 站弹幕一键登录。'
+              ? '用B站发一条弹幕即可一键登录，查看积分、订单、提问箱、投稿与点播记录。'
+              : '主播使用本站账号管理直播工具，观众可直接用B站弹幕一键登录。'
           }}
         </p>
       </header>
@@ -109,7 +109,7 @@ async function handleEnterDemo() {
           class="font-semibold"
           @click="router.push(buildBiliAuthRoute(route.fullPath))"
         >
-          B 站弹幕一键登录
+          B站弹幕一键登录
         </Button>
         <Button
           v-if="!showSiteLogin"
@@ -137,7 +137,7 @@ async function handleEnterDemo() {
           <span>想先看看后台功能？</span>
         </AlertTitle>
         <AlertDescription class="text-muted-foreground mt-1 space-y-2">
-          <p>免注册进入只读演示后台，完整浏览歌单、日程、提问箱、积分商城、OBS 场景与数据分析等全部模块。</p>
+          <p>免注册进入只读体验后台，完整浏览歌单、日程、提问箱、积分商城、OBS 场景与数据分析等全部模块。</p>
           <div>
             <Button
               size="xs"
@@ -157,14 +157,14 @@ async function handleEnterDemo() {
       >
         <AlertTitle>不是主播？</AlertTitle>
         <AlertDescription class="text-muted-foreground mt-1 space-y-2">
-          <p>查积分、订单、棉花糖和投稿记录，用 Bilibili 发一条弹幕即可一键登录。</p>
+          <p>查积分、订单、提问箱和投稿记录，用B站发一条弹幕即可一键登录。</p>
           <div>
             <Button
               size="xs"
               variant="outline"
               @click="router.push(buildBiliAuthRoute('/manage/user/points'))"
             >
-              B 站弹幕一键登录
+              B站弹幕一键登录
             </Button>
           </div>
         </AlertDescription>
@@ -197,7 +197,7 @@ async function handleEnterDemo() {
       >
         <AlertTitle>加载时间较长</AlertTitle>
         <AlertDescription class="text-muted-foreground mt-1 space-y-2.5">
-          <p>当前 API 响应较慢，是否切换到备用 API？</p>
+          <p>当前服务响应较慢，是否切换到备用线路？</p>
           <div class="flex justify-end gap-2">
             <Button
               size="xs"
@@ -211,7 +211,7 @@ async function handleEnterDemo() {
               variant="brand"
               @click="switchToBackupAPI"
             >
-              切换到备用 API
+              切换到备用线路
             </Button>
           </div>
         </AlertDescription>

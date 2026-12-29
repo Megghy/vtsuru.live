@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { hasServerAuth, ServerToolError, transcodeVideoServer } from '@/api/ai-tools'
 import { formatDuration } from '@/apps/manage/composables/formatters'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 import { buildCommands, canStreamCopy, type ConvertSettings, defaultSettings, formatMap, positive, presets } from '../mediaConvert'
 import {
@@ -320,7 +320,7 @@ export function useMediaConversion() {
         message[failed ? 'warning' : 'success'](failed ? `处理完成，${failed} 个文件失败` : '全部处理完成')
       }
     } catch (error) {
-      if (!canceled) message.error(`处理失败：${error instanceof Error ? error.message : error}`)
+      if (!canceled) message.error(formatUserError('处理失败', error))
     } finally {
       processing.value = false
       currentItem.value = null

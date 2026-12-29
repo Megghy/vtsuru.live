@@ -89,7 +89,7 @@ function formatTime(sec: number) {
     >
       <div>
         <h1 class="text-2xl font-bold tracking-tight">直播与关注</h1>
-        <p class="text-sm text-muted-foreground mt-1">看看主播们在播什么，也可以在这里查看你的关注。</p>
+        <p class="text-sm text-muted-foreground mt-1">查看正在开播的主播与个人关注列表。</p>
       </div>
       <Button
         variant="outline"

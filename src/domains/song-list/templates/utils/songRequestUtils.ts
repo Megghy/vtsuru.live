@@ -21,16 +21,16 @@ export interface SongRequestCheckResult {
 }
 
 const COPY_REASONS = {
-  webDisabled: '主播不允许从网页点歌, 点歌弹幕已复制到剪切板',
-  anonymousDisabled: '主播不允许匿名点歌, 需要从网页点歌的话请注册登录, 点歌弹幕已复制到剪切板',
-  biliAuthRequired: '此歌曲有大航海要求, 请先绑定 B 站账号后再网页点歌, 点歌弹幕已复制到剪切板',
+  webDisabled: '当前未开放网页点歌，点歌弹幕已复制到剪贴板',
+  anonymousDisabled: '需先登录或绑定B站账号才能网页点歌，点歌弹幕已复制到剪贴板',
+  biliAuthRequired: '此歌曲有大航海要求，请先绑定B站账号后再网页点歌，点歌弹幕已复制到剪贴板',
 } as const
 
 const TOOLTIP_REASONS = {
   disabled: '暂不接歌',
-  webDisabled: '点歌 | 主播不允许从网页点歌, 点击后将复制点歌内容到剪切板',
-  anonymousDisabled: '点歌 | 主播不允许匿名点歌, 需要从网页点歌的话请注册登录, 点击后将复制点歌内容到剪切板',
-  biliAuthRequired: '点歌 | 此歌曲有大航海要求, 需先绑定 B 站账号验证身份, 点击将复制弹幕到剪切板',
+  webDisabled: '未开放网页点歌，复制点歌弹幕',
+  anonymousDisabled: '登录或绑定B站账号后可网页点歌，当前仅复制弹幕',
+  biliAuthRequired: '有大航海要求，绑定B站账号后可网页点歌，当前仅复制弹幕',
 } as const
 
 function describeGuardTiers(options?: SongRequestOption): string {
@@ -80,10 +80,10 @@ export function getCopyOnlyReason(
   authState: SongRequestAuthState,
 ) {
   if (hasScRequirement(song.options)) {
-    return `此歌曲要求在直播间发送至少 ¥${song.options?.scMinPrice} 的 SC 醒目留言, 点歌弹幕已复制到剪切板`
+    return `此歌曲要求在直播间发送至少 ¥${song.options?.scMinPrice} 的 SC 醒目留言，点歌弹幕已复制到剪贴板`
   }
   if (hasFanMedalRequirement(song.options)) {
-    return `此歌曲要求粉丝牌 ≥ ${song.options?.fanMedalMinLevel} 级，请在直播间发送弹幕点播，点歌弹幕已复制到剪切板`
+    return `此歌曲要求粉丝牌 ≥ ${song.options?.fanMedalMinLevel} 级，请在直播间发送弹幕点播，点歌弹幕已复制到剪贴板`
   }
   if (!liveRequestSettings?.allowFromWeb) return COPY_REASONS.webDisabled
   if (hasGuardRequirement(song.options) && !authState.isBiliAuthed) {
@@ -103,10 +103,10 @@ export function getSongRequestTooltip(
 ): string {
   if (song.isDisabled) return TOOLTIP_REASONS.disabled
   if (hasScRequirement(song.options)) {
-    return `点歌 | 需直播间 SC ≥ ¥${song.options?.scMinPrice}, 点击后将复制点歌内容到剪切板`
+    return `需直播间 SC ≥ ¥${song.options?.scMinPrice}，复制点歌弹幕`
   }
   if (hasFanMedalRequirement(song.options)) {
-    return `点歌 | 需直播间粉丝牌 ≥ ${song.options?.fanMedalMinLevel} 级, 点击后将复制点歌内容到剪切板`
+    return `需直播间粉丝牌 ≥ ${song.options?.fanMedalMinLevel} 级，复制点歌弹幕`
   }
   if (!liveRequestSettings?.allowFromWeb) return TOOLTIP_REASONS.webDisabled
   if (hasGuardRequirement(song.options) && !authState.isBiliAuthed) {
@@ -204,5 +204,5 @@ export function formatSongRequestCommand(
  * 生成点歌的提示文本
  */
 export function getSongRequestConfirmText(song: ResponseSongModel): string {
-  return `确定要点 ${song.name} 么`
+  return `确认点播《${song.name}》？`
 }

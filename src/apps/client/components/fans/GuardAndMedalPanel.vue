@@ -17,6 +17,8 @@ import {
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useAccount } from '@/api/account'
 import { syncFanMedalsToProfiles } from '@/api/bili-extra'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
@@ -78,7 +80,7 @@ async function loadGuards() {
     guards.value = res.items.toSorted((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999))
     guardTotal.value = res.total
   } catch (err) {
-    toast.error('拉取大航海列表失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('拉取大航海列表失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     loadingGuard.value = false
   }
@@ -101,7 +103,7 @@ async function loadMedals() {
     medals.value = all
     medalTotal.value = total
   } catch (err) {
-    toast.error('拉取粉丝团列表失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('拉取粉丝团列表失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     loadingMedals.value = false
   }
@@ -124,7 +126,7 @@ async function handleSyncMedalsToProfiles() {
     broadcastFanProfileSync('batch')
     toast.success(`已同步粉丝团至粉丝档案（新增 ${res.created} / 更新 ${res.updated}）`)
   } catch (err) {
-    toast.error('同步至粉丝档案失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('同步至粉丝档案失败', { description: getClientErrorMessage(err, '请稍后重试') })
   } finally {
     syncingMedals.value = false
   }
@@ -174,7 +176,7 @@ async function handleStartQueue() {
     await pmQueue.start()
     toast.success(`批量私信队列执行结束（成功 ${pmQueue.stats.sent} / 失败 ${pmQueue.stats.failed}）`)
   } catch (err) {
-    toast.error('启动私信队列失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('启动私信队列失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -433,7 +435,7 @@ onMounted(() => {
     >
       <Alert>
         <AlertDescription class="text-xs">
-          B 站对未互关账号私信有严格条数与频率限制，本队列强制 ≥ 3 秒安全间隔，建议仅用于舰长福利发货、中奖通知与续舰关怀。
+          B站对未互关账号私信有严格条数与频率限制，本队列强制 ≥ 3 秒安全间隔，建议仅用于舰长福利发货、中奖通知与续舰关怀。
         </AlertDescription>
       </Alert>
 
@@ -593,6 +595,7 @@ onMounted(() => {
                     variant="ghost"
                     size="icon-xs"
                     class="text-muted-foreground hover:text-destructive"
+                    aria-label="移除该收件人"
                     @click="pmQueue.removeRecipient(r.id)"
                   >
                     <Trash2 class="size-3" />

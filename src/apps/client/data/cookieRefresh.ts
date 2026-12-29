@@ -1,4 +1,5 @@
 import { QueryBiliAPI } from './utils'
+import { formatClientError } from '../utils/clientError'
 
 const BILI_REFRESH_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDLgd2OAkcGVtoE3ThUREbio0Eg
@@ -134,7 +135,7 @@ export async function checkNeedRefresh(
 }
 
 /**
- * 完整的 B 站 Cookie 自动续期与换票闭环
+ * B站登录凭据自动续期流程
  * - 纯本地在客户端内执行，避免服务器异地 IP 风控
  * - 先检查是否需要刷新，无需刷新则直接返回原状态
  * - 刷新成功后自动确认更新并注销旧凭证
@@ -154,7 +155,7 @@ export async function refreshBiliCookieAsync(
   const cookieMap = parseCookie(cookie)
   const csrf = cookieMap.get('bili_jct')
   if (!csrf) {
-    return { success: false, refreshed: false, message: 'Cookie 中缺少 bili_jct (CSRF)，无法执行续期' }
+    return { success: false, refreshed: false, message: 'B站登录凭据不完整或已过期，请重新扫码登录' }
   }
 
   try {
@@ -288,7 +289,7 @@ export async function refreshBiliCookieAsync(
     return {
       success: false,
       refreshed: false,
-      message: `自动续期流程异常: ${String(err)}`,
+      message: formatClientError('自动续期失败', err, 'bili'),
     }
   }
 }

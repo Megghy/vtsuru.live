@@ -52,7 +52,7 @@ const emit = defineEmits<{
           size="icon-sm"
           variant="ghost"
           class="shrink-0 text-muted-foreground hover:text-foreground"
-          title="热键选项与详情"
+          aria-label="热键选项与详情"
         >
           <MoreHorizontal class="size-3.5" />
         </Button>

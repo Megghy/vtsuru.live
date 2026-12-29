@@ -68,7 +68,7 @@ const descriptionText = computed(() => {
           v-else
           class="w-full rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground bg-muted/40 leading-relaxed"
         >
-          B 站未返回人脸认证二维码，请打开哔哩哔哩手机客户端或官方直播姬完成人脸验证后重试开播。
+          B站未返回人脸认证二维码，请打开哔哩哔哩手机客户端或官方直播姬完成人脸验证后重试开播。
         </div>
 
         <div
@@ -96,7 +96,7 @@ const descriptionText = computed(() => {
         </div>
 
         <p class="text-xs text-center text-muted-foreground">
-          认证完成后，点击下方按钮重试开播
+          完成认证后即可重试开播
         </p>
       </div>
 

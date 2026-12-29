@@ -7,6 +7,7 @@ import { fetchPublicLiveStatsOverview, type PublicLiveStatsOverview } from '@/ap
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Empty } from '@/shared/ui/empty'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import BlockCard from '../../BlockCard.vue'
 
@@ -56,7 +57,7 @@ watch(
     try {
       data.value = await fetchPublicLiveStatsOverview(uid, days)
     } catch (err) {
-      errorText.value = err instanceof Error ? err.message : '加载直播统计失败'
+      errorText.value = getUserErrorMessage(err, '加载直播统计失败')
     } finally {
       loading.value = false
     }

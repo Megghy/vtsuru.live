@@ -19,6 +19,7 @@ import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
@@ -277,8 +278,8 @@ async function finalizeAuthenticatedSession(tokenValue: string, successMessage: 
     emit('close')
   } catch (error) {
     console.error('[Auth] 账号同步失败:', error)
-    setFeedback('error', 'warning', '账号已登录，但同步当前账户信息失败。你可以关闭窗口继续，或稍后刷新页面。')
-    toast.warning('账号已登录，但同步账户信息失败，请稍后刷新页面。')
+    setFeedback('error', 'warning', '账号已登录，但同步当前账户信息失败，可关闭窗口继续或稍后刷新页面')
+    toast.warning('账号已登录，但同步账户信息失败，请稍后刷新页面')
   }
 }
 
@@ -287,18 +288,19 @@ function handleRequestError(actionLabel: string, error: unknown) {
     error instanceof QueryRequestError ? error : new QueryRequestError('network', `${actionLabel}失败`, error)
 
   if (requestError.kind === 'aborted') {
-    setFeedback('idle', 'warning', `${actionLabel}已取消，你可以立即重试。`, 4000)
+    setFeedback('idle', 'warning', `${actionLabel}已取消，可重新提交`, 4000)
     return
   }
 
   if (requestError.kind === 'timeout') {
-    setFeedback('timeout', 'error', `${actionLabel}等待超时，系统已切换到备用节点，请重试。`)
-    toast.error(`${actionLabel}超时，请重试。`)
+    setFeedback('timeout', 'error', `${actionLabel}等待超时，请重试`)
+    toast.error(`${actionLabel}超时，请重试`)
     return
   }
 
-  setFeedback('error', 'error', `${actionLabel}失败，请检查网络连接后重试。`)
-  toast.error(requestError.message || `${actionLabel}失败`)
+  const userMsg = getUserErrorMessage(error, `${actionLabel}失败，请检查网络连接后重试`)
+  setFeedback('error', 'error', userMsg)
+  toast.error(userMsg)
 }
 
 async function onRegisterButtonClick() {
@@ -348,7 +350,7 @@ async function onRegisterButtonClick() {
     })
 
     if (data.code !== 200) {
-      const failureMessage = data.message || '注册失败'
+      const failureMessage = getUserErrorMessage(data.message, '注册失败')
       setFeedback('error', 'error', `无法完成注册：${failureMessage}`)
       toast.error(failureMessage)
       return
@@ -394,8 +396,9 @@ async function onLoginButtonClick() {
     )
 
     if (data.code !== 200) {
-      setFeedback('error', 'error', data.message || '登录失败')
-      toast.error(data.message || '登录失败')
+      const failureMessage = getUserErrorMessage(data.message, '登录失败')
+      setFeedback('error', 'error', failureMessage)
+      toast.error(failureMessage)
       return
     }
 
@@ -442,8 +445,9 @@ async function onForgetPassword() {
     })
 
     if (data.code !== 200) {
-      setFeedback('error', 'error', data.message || '发送失败')
-      toast.error(data.message || '发送失败')
+      const failureMessage = getUserErrorMessage(data.message, '发送失败')
+      setFeedback('error', 'error', failureMessage)
+      toast.error(failureMessage)
       return
     }
 
@@ -456,8 +460,8 @@ async function onForgetPassword() {
         canSendForgetPassword.value = true
       }
     }, 1000)
-    setFeedback('success', 'success', '重置链接已发送到邮箱，请检查收件箱或垃圾箱。')
-    toast.success('已发送密码重置链接到你的邮箱，请检查。')
+    setFeedback('success', 'success', '重置链接已发送到邮箱，请查收收件箱或垃圾箱')
+    toast.success('已发送密码重置链接到你的邮箱，请查收')
   } catch (error) {
     handleRequestError('重置密码', error)
   } finally {
@@ -693,7 +697,7 @@ onUnmounted(() => {
           class="pt-3 space-y-3"
         >
           <p class="text-xs text-muted-foreground leading-relaxed m-0">
-            已关联 B 站的账号，可直接通过弹幕一键登录后在账户设置中重设密码。
+            已关联B站的账号，可直接通过弹幕登录后在账号设置中重设密码。
           </p>
 
           <Button
@@ -702,7 +706,7 @@ onUnmounted(() => {
             @click="goBiliOneClickLogin"
           >
             <BilibiliIcon class="size-4 text-[#fb7299]" />
-            通过 B 站弹幕一键登录
+            通过B站弹幕登录
           </Button>
 
           <FormField label="注册邮箱">

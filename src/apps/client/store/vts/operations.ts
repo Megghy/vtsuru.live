@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { VtsAvailableItemFile, VtsItemInstance } from '@/apps/client/api/vts/messages'
 import { resolveAudioPlayUrl } from '@/apps/client/store/autoAction/modules/audioPlayer'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import type { VtsConfig } from './config'
 import type { VtsConnection } from './connection'
 import type { VtsHistory, VtsOpKind } from './history'
@@ -162,7 +163,7 @@ export function createVtsOperations(config: VtsConfig, conn: VtsConnection, hist
       } catch (err) {
         stopParamHold(slotId)
         if (slot.hold) void config.upsertParamSlot({ ...slot, hold: false })
-        conn.lastError.value = err instanceof Error ? err.message : String(err)
+        conn.lastError.value = getClientErrorMessage(err, '持续注入 VTube Studio 参数失败', 'vts')
       }
     }, PARAM_HOLD_INTERVAL_MS)
     holdTimers.set(slotId, timer)

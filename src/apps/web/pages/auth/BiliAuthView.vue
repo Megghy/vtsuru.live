@@ -127,8 +127,8 @@ async function finishWithExchange(key: string) {
       response.data.action === 'created'
         ? '认证成功，已自动创建并登录账号'
         : response.data.action === 'bound'
-          ? '已成功绑定 B 站账号'
-          : 'B 站一键登录成功'
+          ? '已成功绑定B站账号'
+          : 'B站登录成功'
     toast.success(tip)
 
     await router.replace(redirectTarget.value)
@@ -261,11 +261,11 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="my-[58px] max-[840px]:my-8">
-          <p class="m-0 mb-3 text-[#fb7299] text-xs font-bold">弹幕一键认证</p>
+          <p class="m-0 mb-3 text-[#fb7299] text-xs font-bold">弹幕认证</p>
           <h1 class="m-0 text-foreground text-[38px] leading-tight max-[840px]:text-[32px] max-[520px]:text-[28px]">
             {{ isBindingExistingAccount ? '绑定你的' : '连接你的' }}<br class="max-[840px]:hidden" /><span
               class="text-[#fb7299]"
-              >B 站账号</span
+              >B站账号</span
             >
           </h1>
           <p
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
           >
             {{
               isBindingExistingAccount
-                ? '发一条认证弹幕即可将 B 站身份绑定到当前账号，绑定后自动返回原页面。'
+                ? '发一条认证弹幕即可将B站身份绑定到当前账号，绑定后自动返回原页面。'
                 : '发送一条直播间弹幕即可自动登录或创建账号，无需额外设置密码，完成后自动返回。'
             }}
           </p>
@@ -310,9 +310,9 @@ onBeforeUnmount(() => {
         >
           <ShieldCheck class="size-5 shrink-0" />
           <p class="flex flex-col gap-[3px] m-0">
-            <strong class="text-foreground text-[13px]">无需 B 站密码或 Cookie</strong
+            <strong class="text-foreground text-[13px]">无需B站密码或 Cookie</strong
             ><span class="text-muted-foreground text-xs leading-[1.55] max-[520px]:hidden"
-              >认证码仅用于确认 B 站账号归属，登录密码与邮箱可在日后按需补充。</span
+              >认证码仅用于确认B站账号归属，登录密码与邮箱可在日后按需补充。</span
             >
           </p>
         </div>
@@ -335,13 +335,13 @@ onBeforeUnmount(() => {
             </div>
             <p class="m-0 mb-3 text-[#fb7299] text-xs font-bold">准备认证</p>
             <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">
-              {{ isBindingExistingAccount ? '绑定到当前站内账号' : '用弹幕一键登录' }}
+              {{ isBindingExistingAccount ? '绑定到当前站内账号' : '通过弹幕登录' }}
             </h2>
             <p class="mt-3.5 mb-7 text-muted-foreground text-sm leading-[1.75]">
               {{
                 isBindingExistingAccount
-                  ? `当前已登录「${account.name}」，发完认证码后会自动绑定你的 B 站身份。`
-                  : '开始后会生成一个 5 分钟有效的一次性认证码，用你的 B 站账号发送后将自动登录。'
+                  ? `当前已登录「${account.name}」，发完认证码后会自动绑定你的B站身份。`
+                  : '开始后会生成一个 5 分钟有效的一次性认证码，用你的B站账号发送后将自动登录。'
               }}
             </p>
 
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
             </div>
             <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">发送这条认证码</h2>
             <p class="mt-3.5 mb-7 text-muted-foreground text-sm leading-[1.75]">
-              复制认证码，用你的 B 站账号发送到指定直播间，收到后会自动完成登录。
+              复制认证码，用你的B站账号发送到指定直播间，收到后会自动完成登录。
             </p>
 
             <div class="flex-between py-[13px] text-muted-foreground text-[13px] border-y border-border">
@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
           >
             <Spin size="large" />
             <h2 class="m-0 text-foreground text-xl font-semibold">正在完成登录...</h2>
-            <p class="m-0 text-xs text-muted-foreground">已确认你的 B 站身份，正在自动进入页面。</p>
+            <p class="m-0 text-xs text-muted-foreground">已确认你的B站身份，正在自动进入页面。</p>
           </div>
 
           <div
@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
             </div>
             <p class="m-0 mb-3 text-emerald-600 dark:text-emerald-400 text-xs font-bold">身份已连接</p>
             <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">
-              {{ completedAction ? '已完成登录' : '当前账号已绑定 Bilibili' }}
+              {{ completedAction ? '已完成登录' : '当前账号已绑定B站' }}
             </h2>
             <p class="mt-3.5 mb-6 text-muted-foreground text-sm leading-[1.75]">
               已连接 <strong class="text-foreground">{{ account.biliUserAuthInfo?.name || account.name }}</strong>
@@ -517,7 +517,7 @@ onBeforeUnmount(() => {
                 v-if="account.biliUserAuthInfo?.userId"
                 class="font-mono ml-1"
                 >(UID {{ account.biliUserAuthInfo.userId }})</span
-              >，随时可以在用户中心查看你的积分、棉花糖、投稿与点播记录。
+              >，随时可以在用户中心查看你的积分、提问、投稿与点播记录。
             </p>
 
             <div class="flex flex-col gap-2">
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
               <Popconfirm
                 positive-text="退出并切换"
                 negative-text="取消"
-                title="切换其他 Bilibili 账号？"
+                title="切换其他B站账号？"
                 @positive-click="switchAndLogout"
               >
                 <template #trigger>
@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
                     切换其他账号
                   </Button>
                 </template>
-                这会退出当前登录状态，之后可用另一个 B 站账号发弹幕一键登录。
+                这会退出当前登录状态，之后可用另一个B站账号发弹幕登录。
               </Popconfirm>
             </div>
           </div>

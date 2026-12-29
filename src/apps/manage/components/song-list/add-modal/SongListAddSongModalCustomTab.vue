@@ -14,7 +14,7 @@ import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 interface OptionItem {
   label: string
@@ -121,7 +121,7 @@ async function handleMatchNetease() {
       neteaseCandidates.value = searchResult.data
     }
   } catch (err) {
-    message.error(`匹配失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('匹配失败', err))
   } finally {
     isMatchingNetease.value = false
   }
@@ -143,7 +143,7 @@ async function addCustomSong() {
   try {
     const result = await addSongsToSongList([{ ...addSongModel.value, name }], SongPlatform.Custom)
     if (result.code !== 200) {
-      message.error(`添加失败: ${result.message}`)
+      message.error(formatUserError('添加失败', result.message))
       return
     }
 

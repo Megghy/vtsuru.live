@@ -57,7 +57,7 @@ async function saveTitle() {
       if (roomInfo.value) roomInfo.value.title = title
       toast.success('直播标题已更新')
     } else {
-      toast.error(res.message || '修改标题失败')
+      toast.error(getUserErrorMessage(res.message, '修改标题失败'))
     }
   } catch (err) {
     toast.error(getUserErrorMessage(err, '修改标题失败'))

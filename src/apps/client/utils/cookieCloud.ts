@@ -32,7 +32,7 @@ export const DEFAULT_COOKIE_CLOUD_HOST = 'https://cookie.vtsuru.live'
 
 /**
  * 规范化 HTTP Cookie 请求头：清除首尾空白、尾部分号与空段，
- * 避免违反 RFC 6265 触发 B 站边缘 WAF `-412`。
+ * 避免违反 RFC 6265 触发 B站边缘 WAF `-412`。
  */
 export function normalizeBiliCookie(rawCookie?: string | null): string {
   if (!rawCookie) return ''

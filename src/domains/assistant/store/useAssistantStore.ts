@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 
 import { GetSelfAccount } from '@/api/account'
 import { QueryRequestError } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import type {
   AssistantContext,
@@ -388,7 +388,7 @@ export const useAssistantStore = defineStore('assistant', () => {
         assistantMsg.text = assistantMsg.text || '已取消'
       } else {
         assistantMsg.status = 'error'
-        assistantMsg.error = e instanceof Error ? e.message : String(e)
+        assistantMsg.error = getUserErrorMessage(e, '生成回复失败，请稍后重试')
       }
     } finally {
       assistantMsg.reasoningDone = true
@@ -497,7 +497,7 @@ export const useAssistantStore = defineStore('assistant', () => {
           toast.success(`已导入本地自动操作规则「${imported.name || '未命名规则'}」`)
         } catch (err) {
           console.warn('[assistant] 导入自动操作规则失败', err)
-          toast.error('写入本地自动操作规则失败，可复制规则 JSON 手动导入')
+          toast.error('写入本地自动操作规则失败，请稍后重试或手动导入')
         }
       }
     }
@@ -540,7 +540,7 @@ export const useAssistantStore = defineStore('assistant', () => {
       return true
     } catch (e) {
       action.proposal.status = 'failed'
-      action.proposal.error = e instanceof Error ? e.message : String(e)
+      action.proposal.error = getUserErrorMessage(e, '操作执行失败，请稍后重试')
       return false
     }
   }
@@ -615,8 +615,7 @@ export const useAssistantStore = defineStore('assistant', () => {
       toast.success('已回滚到执行前状态')
     } catch (e) {
       action.proposal.status = 'completed'
-      const msg = e instanceof Error ? e.message : String(e)
-      toast.error(msg)
+      toast.error(getUserErrorMessage(e, '撤销回滚失败'))
     }
   }
 
@@ -633,8 +632,7 @@ export const useAssistantStore = defineStore('assistant', () => {
       action.proposal = await scheduleAction(action.proposal.id, scheduledTime)
       toast.success('已设定定时执行')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      toast.error(msg)
+      toast.error(getUserErrorMessage(e, '设定定时失败'))
     }
   }
 
@@ -645,8 +643,7 @@ export const useAssistantStore = defineStore('assistant', () => {
       action.proposal = await cancelScheduleAction(action.proposal.id)
       toast.info('已取消定时执行')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      toast.error(msg)
+      toast.error(getUserErrorMessage(e, '取消定时失败'))
     }
   }
 

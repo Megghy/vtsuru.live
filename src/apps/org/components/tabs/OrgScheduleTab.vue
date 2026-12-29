@@ -15,7 +15,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgSchedules, postOrgScheduleUpdate } from '../../api'
 import { useOrgContext } from '../../composables/useOrgContext'
@@ -121,7 +121,7 @@ async function load() {
       '加载联合日程失败',
     )
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载联合日程失败'
+    const msg = getUserErrorMessage(err, '加载联合日程失败')
     error.value = msg
     toast.error(msg)
   } finally {
@@ -202,7 +202,7 @@ async function saveDayEdit() {
     editRow.value = null
     await load()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存日程失败')
+    toast.error(getUserErrorMessage(err, '保存日程失败'))
   } finally {
     savingEdit.value = false
   }

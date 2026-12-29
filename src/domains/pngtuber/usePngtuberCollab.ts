@@ -4,6 +4,7 @@ import { useAccount } from '@/api/account'
 import { QueryPostAPI } from '@/api/query'
 import { OBS_STORE_API_URL } from '@/shared/config/endpoints'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { normalizePngtuberState } from './normalize'
 import type { PngtuberRuntime, PngtuberState } from './types'
@@ -219,8 +220,7 @@ export function usePngtuberCollab() {
       await joinRoom(code, true, currentConfig, passcode)
       return code
     } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : String(cause)
-      collabError.value = msg
+      collabError.value = getUserErrorMessage(cause, '创建组队房间失败')
       throw cause
     }
   }
@@ -291,7 +291,7 @@ export function usePngtuberCollab() {
       await publishFn?.('join', joinPayload)
     } catch (cause) {
       if (activeScope !== scope) return
-      const msg = cause instanceof Error ? cause.message : String(cause)
+      const msg = getUserErrorMessage(cause, '加入组队房间失败')
       leaveRoom()
       collabError.value = msg
       throw cause

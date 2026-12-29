@@ -311,7 +311,7 @@ onUnmounted(() => {
       >
         <div class="flex items-center gap-2 min-w-0">
           <AlertTriangle class="size-4 shrink-0" />
-          <span>尚未绑定 B 站主播身份码，实时直播间弹幕与互动事件暂不会推送至此中控台。</span>
+          <span>尚未绑定 B站主播身份码，实时直播间弹幕与互动事件暂不会推送至此中控台。</span>
         </div>
         <Button
           size="xs"

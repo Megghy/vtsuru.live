@@ -17,6 +17,7 @@ import { usePngtuberRuntime } from '@/domains/pngtuber/usePngtuberRuntime'
 import { useRealtimeTopic } from '@/shared/realtime'
 
 import { useOBSStore } from './useOBSStore'
+import { getClientErrorMessage } from '../utils/clientError'
 
 /** One explicitly started session per Pinia, independent of route/component lifetime. */
 export const usePngtuberDriver = defineStore('pngtuber-driver', () => {
@@ -105,20 +106,20 @@ export const usePngtuberDriver = defineStore('pngtuber-driver', () => {
     cleanup = Promise.all([cleanup, stoppingSession, stoppingAudio, oldShortcuts?.dispose()])
       .then(() => {})
       .catch((cause) => {
-        error.value = String(cause)
+        error.value = getClientErrorMessage(cause, '停止 PNGTuber 驱动失败')
       })
     return cleanup
   }
 
   async function control(patch: Parameters<ReturnType<typeof usePngtuberRuntime>['control']>[0], durationMs = 0) {
-    if (!running.value || !live.value) throw new Error('请先启动 PNGtuber 驱动')
+    if (!running.value || !live.value) throw new Error('请先启动 PNGTuber 驱动')
     await live.value.control(patch, durationMs)
     if (collab.inRoom.value) collab.broadcastControl(patch, durationMs)
   }
 
   async function switchExpression(expressionId: string, durationMs = 0, targetChannel = 'default') {
     if (targetChannel.trim() !== channel.value)
-      throw new Error(`PNGtuber 驱动当前频道为 ${channel.value}，请启动目标频道 ${targetChannel}`)
+      throw new Error(`PNGTuber 驱动当前频道为 ${channel.value}，请启动目标频道 ${targetChannel}`)
     if (!config.value.expressions.some((expression) => expression.id === expressionId))
       throw new Error(`表情不存在：${expressionId}`)
     if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('持续时间必须为非负毫秒数')

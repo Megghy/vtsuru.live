@@ -113,7 +113,7 @@ async function loadHistories() {
     if (res.code === 200 && res.data) {
       result.value = res.data
     } else {
-      toast.error(res.message || '加载积分流水失败')
+      toast.error(getUserErrorMessage(res.message, '加载积分流水失败'))
     }
   } catch (err) {
     if (seq === requestSeq) {
@@ -159,7 +159,7 @@ async function exportHistoriesCsv() {
         endTime: endMs && Number.isFinite(endMs) ? endMs : undefined,
       })
       if (res.code !== 200 || !res.data) {
-        toast.error(res.message || '导出流水失败')
+        toast.error(getUserErrorMessage(res.message, '导出流水失败'))
         return
       }
       allItems.push(...res.data.items)

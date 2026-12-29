@@ -15,6 +15,7 @@ import {
 import { EventDataTypes } from '@/api/generated/model'
 import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { broadcastFanProfileSync, useFanProfileSyncListener } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { dashboardDB } from '../core/db'
 import type { DashboardEvent } from '../core/types'
@@ -174,7 +175,7 @@ export function useFanProfiles() {
         toast.success(`已同步本地备注到云端：新增 ${res.data.imported}，更新 ${res.data.updated}`)
         await load()
       } else {
-        toast.error(res.message || '同步备注失败')
+        toast.error(getUserErrorMessage(res.message, '同步备注失败'))
       }
     } finally {
       syncingNotes.value = false
@@ -335,7 +336,7 @@ export function useFanProfiles() {
       broadcastFanProfileSync('updated', res.data.canonicalOUId)
       return res.data
     }
-    toast.error(res.message || '保存粉丝档案失败')
+    toast.error(getUserErrorMessage(res.message, '保存粉丝档案失败'))
     return null
   }
 
@@ -367,7 +368,7 @@ export function useFanProfiles() {
       toast.success('已收藏为粉丝记忆片段')
       return true
     }
-    toast.error(res.message || '收藏失败')
+    toast.error(getUserErrorMessage(res.message, '收藏失败'))
     return false
   }
 
@@ -391,7 +392,7 @@ export function useFanProfiles() {
       toast.success(next ? '已设为重点粉丝' : '已取消重点粉丝')
       return true
     }
-    toast.error(res.message || '切换重点粉丝失败')
+    toast.error(getUserErrorMessage(res.message, '切换重点粉丝失败'))
     return false
   }
 
@@ -449,7 +450,7 @@ export function useFanProfiles() {
       latestKnownName: event.uname || undefined,
     })
     if (res.error) {
-      toast.error(res.error)
+      toast.error(getUserErrorMessage(res.error, '生成 AI 画像失败'))
       return null
     }
     if (!res.job) return null

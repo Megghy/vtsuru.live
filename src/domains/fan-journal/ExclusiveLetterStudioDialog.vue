@@ -45,6 +45,7 @@ import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { toast } from '@/shared/utils'
 
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { extractPaletteFromImage } from './colorExtract'
 import { renderLetterFrame, type LetterRenderAssets } from './letterRenderer'
 import {
@@ -420,7 +421,7 @@ async function handleImageUpload(evt: Event, kind: 'avatar' | 'portrait') {
     redrawPreview()
   } catch (err) {
     if (!isStale()) {
-      toast.error(err instanceof Error ? err.message : '读取图片失败')
+      toast.error(getUserErrorMessage(err, '读取图片失败'))
     }
   }
 }
@@ -955,7 +956,7 @@ onBeforeUnmount(() => {
                   </FormField>
                 </div>
 
-                <FormField label="尊贵身份徽章">
+                <FormField label="身份徽章">
                   <Select
                     :model-value="config.identity"
                     @update:model-value="config.identity = $event as LetterIdentityBadge"

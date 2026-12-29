@@ -6,6 +6,7 @@ import type { VoiceOption } from '@/apps/open-live/voice-providers'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Slider } from '@/shared/ui/slider'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
@@ -29,7 +30,7 @@ async function loadVoices() {
   try {
     voices.value = await speechService.getCurrentProvider()!.getVoices()
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '获取音色失败')
+    toast.error(getUserErrorMessage(error, '获取音色失败'))
   } finally {
     loading.value = false
   }

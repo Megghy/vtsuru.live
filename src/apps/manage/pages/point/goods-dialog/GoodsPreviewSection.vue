@@ -33,7 +33,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -162,7 +162,7 @@ async function handleDirectFileChange(event: Event) {
       toast.success(`已上传 ${successCount} 个预览媒体`)
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '预览媒体上传失败')
+    toast.error(getUserErrorMessage(err, '预览媒体上传失败'))
   } finally {
     uploading.value = false
   }
@@ -191,7 +191,7 @@ async function handleClipConfirm(result: MediaClipResult) {
     await uploadMediaPreview(result.file, result.durationSec)
     toast.success('片段裁剪并上传成功')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '上传裁剪片段失败')
+    toast.error(getUserErrorMessage(err, '上传裁剪片段失败'))
   } finally {
     uploading.value = false
   }
@@ -219,7 +219,7 @@ async function handleAddBilibili() {
       ]
       biliInputText.value = ''
       showBiliInput.value = false
-      toast.success(`已添加 B 站试看 ${data.bvid}`)
+      toast.success(`已添加 B站试看 ${data.bvid}`)
       return
     }
 
@@ -238,11 +238,11 @@ async function handleAddBilibili() {
       ]
       biliInputText.value = ''
       showBiliInput.value = false
-      toast.success(`已添加 B 站试看 ${fallback.bvid}`)
+      toast.success(`已添加 B站试看 ${fallback.bvid}`)
       return
     }
 
-    toast.error(res.message || '未能解析 B 站视频链接或 BV 号')
+    toast.error(getUserErrorMessage(res.message, '未能解析B站视频链接或 BV 号'))
   } catch {
     const fallback = parseBiliPreviewInput(raw)
     if (fallback) {
@@ -259,9 +259,9 @@ async function handleAddBilibili() {
       ]
       biliInputText.value = ''
       showBiliInput.value = false
-      toast.success(`已添加 B 站试看 ${fallback.bvid}`)
+      toast.success(`已添加 B站试看 ${fallback.bvid}`)
     } else {
-      toast.error('解析 B 站视频链接失败，请检查链接或直接输入 BV 号')
+      toast.error('解析 B站视频链接失败，请检查链接或直接输入 BV 号')
     }
   } finally {
     resolvingBili.value = false
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
           @click="showBiliInput = !showBiliInput"
         >
           <Link2 class="size-3.5 mr-1" />
-          B 站视频
+          B站视频
         </Button>
       </div>
       <span class="text-[11px] text-muted-foreground tabular-nums">
@@ -369,14 +369,14 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <!-- B 站链接添加框 -->
+    <!-- B站链接添加框 -->
     <div
       v-if="showBiliInput && canAddMore"
       class="flex items-center gap-2 p-2.5 rounded-lg border border-border/80 bg-muted/25"
     >
       <Input
         v-model="biliInputText"
-        placeholder="粘贴 B 站视频链接、b23.tv 短链或 BV 号（支持 ?p=分P&t=空降秒数）"
+        placeholder="粘贴 B站视频链接、b23.tv 短链或 BV 号（支持 ?p=分P&t=空降秒数）"
         class="flex-1"
         @keydown.enter.prevent="handleAddBilibili"
       />
@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
       v-else-if="!compact"
       class="text-[11px] text-muted-foreground m-0"
     >
-      可上传公开试听音频、试看视频，或直接关联 B 站视频；若正片较大，点击「选片裁剪」可在本地框选高潮片段并自动淡入淡出压缩上传。
+      可上传公开试听音频、试看视频，或直接关联 B站视频；若正片较大，点击「选片裁剪」可在本地框选高潮片段并自动淡入淡出压缩上传。
     </p>
 
     <!-- 现代波形/胶片裁剪弹窗 -->
@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
       </DialogContent>
     </Dialog>
 
-    <!-- B 站视频预览弹窗 -->
+    <!-- B站视频预览弹窗 -->
     <BiliVideoPreviewDialog
       v-model:open="biliPreviewOpen"
       :bvid="biliPreviewTarget?.bvid ?? ''"

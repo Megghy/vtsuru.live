@@ -21,6 +21,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { formatBiliLiveReserveInterval, formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
+import { formatUserError } from '@/shared/utils/userError'
 
 const props = defineProps<{
   items: ResponseBiliLiveReserveItem[]
@@ -82,11 +83,11 @@ async function handleCreateReserve() {
   try {
     const { createBiliLiveReserve } = await import('@/domains/live-reserve/biliReserveApi')
     await createBiliLiveReserve(title, Math.floor(tsMs / 1000), { dynamic: reserveWithDynamic.value })
-    toast.success('B 站直播预约创建成功')
+    toast.success('B站直播预约创建成功')
     createDialogOpen.value = false
     emit('refresh')
   } catch (err) {
-    toast.error('创建直播预约失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('创建直播预约失败', err))
   } finally {
     submitting.value = false
   }
@@ -101,7 +102,7 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
     toast.success(`已撤销直播预约「${item.title}」`)
     emit('refresh')
   } catch (err) {
-    toast.error('撤销预约失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('撤销预约失败', err))
   } finally {
     cancellingSid.value = null
   }
@@ -124,7 +125,7 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
           :is="CalendarLtr20Regular"
           class="size-4 shrink-0 text-[#fb7299]"
         />
-        <strong class="text-xs font-semibold text-foreground">B 站直播预约</strong>
+        <strong class="text-xs font-semibold text-foreground">B站直播预约</strong>
         <span class="text-xs text-muted-foreground">
           {{ upcoming.length ? `${upcoming.length} 条即将开始` : '暂无即将开始预约' }} · {{ fetchedLabel }}
         </span>
@@ -186,7 +187,7 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
           class="size-5 shrink-0 text-[#fb7299] mt-0.5"
         />
         <div>
-          <strong class="block text-sm font-semibold text-foreground">B 站直播预约</strong>
+          <strong class="block text-sm font-semibold text-foreground">B站直播预约</strong>
           <p class="text-xs text-muted-foreground mt-0.5 leading-[1.45]">
             {{ fetchedLabel }} · {{ formatBiliLiveReserveInterval(intervalMinutes) }}
           </p>
@@ -245,14 +246,14 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
 
         <SimpleTooltip
           v-if="manage && inTauri && item.sid > 0"
-          content="撤销此 B 站直播预约"
+          content="撤销此B站直播预约"
         >
           <Button
             variant="ghost"
             size="icon-xs"
             class="text-muted-foreground hover:text-destructive shrink-0"
             :disabled="cancellingSid === item.sid"
-            aria-label="撤销此 B 站直播预约"
+            aria-label="撤销此B站直播预约"
             @click="handleCancelReserve(item)"
           >
             <Trash2 class="size-3.5" />
@@ -264,8 +265,8 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
     <Dialog v-model:open="createDialogOpen">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>新建 B 站直播预约</DialogTitle>
-          <DialogDescription>使用客户端主账号 Cookie 在 B 站空间创建直播预约，完成后自动同步回日程表</DialogDescription>
+          <DialogTitle>新建B站直播预约</DialogTitle>
+          <DialogDescription>使用桌面客户端已登录的B站账号创建直播预约，完成后自动同步到日程表</DialogDescription>
         </DialogHeader>
         <div class="space-y-3 py-2">
           <FormField

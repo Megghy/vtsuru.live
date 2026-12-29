@@ -28,6 +28,7 @@ import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { notifyLiveRequestSingingChanged } from '@/domains/music/audioCoordinator'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 import { getGuardColor, getSCColor, normalizeTimestampMs, sortByQueueType } from '@/shared/utils/queue'
 
 export const useLiveRequest = defineStore('songRequest', () => {
@@ -165,7 +166,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
           data: [...(data.data ?? [])].toSorted((a, b) => b.createAt - a.createAt),
         }
       }
-      window.$message.error(`无法获取点播数据: ${data.message}`)
+      window.$message.error(formatUserError('无法获取点播数据', data.message))
     } catch (err) {
       console.error('[SONG-REQUEST] 无法获取数据', err)
       window.$message.error('无法获取点播数据')
@@ -302,7 +303,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
           originSongs.value.unshift(data.data)
           newSongName.value = ''
         } else {
-          window.$message.error(`手动添加失败: ${data.message}`)
+          window.$message.error(formatUserError('手动添加失败', data.message))
         }
       } catch (err) {
         console.error('[SONG-REQUEST] 手动添加失败', err)
@@ -367,7 +368,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
             : `已更新状态为: ${STATUS_MAP[status]}`,
         )
       } else {
-        window.$message.error(`更新状态失败: ${res.message}`)
+        window.$message.error(formatUserError('更新状态失败', res.message))
       }
     } catch (err) {
       console.error('[SONG-REQUEST] 更新状态失败', err)
@@ -416,7 +417,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         }
         return true
       }
-      window.$message.error(`切歌失败: ${res.message}`)
+      window.$message.error(formatUserError('切歌失败', res.message))
     } catch {
       // 兼容尚未升级的线上后端：降级为串行调用 finish + singing
       if (currentSinging) {
@@ -463,7 +464,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         window.$message.success(`已更新为《${res.data.songName}》`)
         return true
       }
-      window.$message.error(`更新失败: ${res.message}`)
+      window.$message.error(formatUserError('更新失败', res.message))
     } catch (err) {
       console.error('[SONG-REQUEST] 更新条目失败', err)
       window.$message.error('更新点播记录失败')
@@ -510,7 +511,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         }
         return true
       }
-      window.$message.error(res.message || '收入歌单失败')
+      window.$message.error(getUserErrorMessage(res.message, '收入歌单失败'))
     } catch (err) {
       console.error('[SONG-REQUEST] 收入歌单失败', err)
       window.$message.error('收入歌单失败')
@@ -548,7 +549,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         window.$message.success(`已批量更新 ${res.data.length} 条点播状态为「${STATUS_MAP[status]}」`)
         return true
       }
-      window.$message.error(`批量更新失败: ${res.message}`)
+      window.$message.error(formatUserError('批量更新失败', res.message))
     } catch (err) {
       console.error('[SONG-REQUEST] 批量更新失败', err)
       window.$message.error('批量更新失败')
@@ -581,7 +582,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         for (const snapshot of snapshots) {
           snapshot.item.sortOrder = snapshot.prevOrder
         }
-        window.$message.error(`保存排序失败: ${res.message}`)
+        window.$message.error(formatUserError('保存排序失败', res.message))
         return false
       }
       return true
@@ -642,7 +643,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         return true
       }
       song.isPinned = prevPinned
-      window.$message.error(`${nextPinned ? '置顶' : '取消置顶'}失败: ${res.message}`)
+      window.$message.error(formatUserError(`${nextPinned ? '置顶' : '取消置顶'}失败`, res.message))
     } catch (err) {
       song.isPinned = prevPinned
       console.error('[SONG-REQUEST] 切换置顶状态失败', err)
@@ -677,7 +678,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
       for (const snapshot of snapshots) {
         snapshot.item.sortOrder = snapshot.prevOrder
       }
-      window.$message.error(`恢复排序失败: ${res.message}`)
+      window.$message.error(formatUserError('恢复排序失败', res.message))
     } catch (err) {
       for (const snapshot of snapshots) {
         snapshot.item.sortOrder = snapshot.prevOrder
@@ -707,7 +708,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         originSongs.value = originSongs.value.filter((s) => !idSet.has(s.id))
         return true
       }
-      window.$message.error(`删除失败: ${data.message}`)
+      window.$message.error(formatUserError('删除失败', data.message))
     } catch (err) {
       console.error('[SONG-REQUEST] 删除请求失败', err)
       window.$message.error('删除失败')
@@ -741,7 +742,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         }
         window.$message.success(refundPoint ? '已全部取消并退回已消费积分' : '已全部取消')
       } else {
-        window.$message.error(`取消失败: ${data.message}`)
+        window.$message.error(formatUserError('取消失败', data.message))
       }
     } catch (err) {
       console.error('[SONG-REQUEST] 取消全部失败', err)
@@ -797,7 +798,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
           }
         }
       } else {
-        window.$message.error(`无法获取点播队列: ${data.message}`)
+        window.$message.error(formatUserError('无法获取点播队列', data.message))
       }
     } catch (err) {
       console.error('[SONG-REQUEST] 更新活跃歌曲失败', err)
@@ -821,7 +822,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
       return
     }
     if (!item.user || (!item.user.uid && !item.user.oid)) {
-      window.$message.error(`用户 [${item.user?.name || '该记录'}] 没有有效的 UID 或 OpenID，无法拉黑`)
+      window.$message.error(`观众「${item.user?.name || '该记录'}」缺少可识别的账号信息，无法拉黑`)
       return
     }
 
@@ -832,7 +833,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
         window.$message.success(`[${item.user.name}] 已添加到黑名单`)
         await updateSongStatus(item, SongRequestStatus.Cancel)
       } else {
-        window.$message.error(data.message)
+        window.$message.error(getUserErrorMessage(data.message, '添加黑名单失败'))
       }
     } catch (err) {
       console.error('[SONG-REQUEST] 添加黑名单失败', err)

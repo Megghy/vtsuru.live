@@ -180,7 +180,7 @@ onUnmounted(() => {
           <Button variant="outline" as-child>
             <RouterLink :to="{ name: 'obs-store-point-showcase-manage' }">
               <Monitor class="size-3.5" />
-              积分展示挂件
+              积分展示组件
             </RouterLink>
           </Button>
           <EventFetcherStatusCard class="w-full sm:w-auto" />

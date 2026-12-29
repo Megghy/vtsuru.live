@@ -247,7 +247,7 @@ watch(
         await danmakuClient.ensureOpenlive()
         if (prev === false) toast.success('已开启小猫直播间事件联动')
       } catch {
-        if (prev === false) toast.warning('直播事件监听已挂起（请先在弹幕姬或中控台连接直播间）')
+        if (prev === false) toast.warning('直播事件监听已挂起（请先在弹幕机或中控台连接直播间）')
       }
     } else {
       danmakuClient.offEvent('all', handleIncomingLiveEvent)
@@ -463,6 +463,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (workbench) workbench.simulate = undefined
   danmakuClient.offEvent('all', handleIncomingLiveEvent)
   releaseAllCaptured()
   window.removeEventListener('keydown', onWindowKeydown)
@@ -472,6 +473,14 @@ onBeforeUnmount(() => {
 })
 
 const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'danmaku') triggerLiveReaction('danmaku')
+    else if (kind === 'gift') triggerLiveReaction('gift', 10)
+    else if (kind === 'sc' || kind === 'guard') triggerLiveReaction('guard', kind === 'guard' ? 198 : 30)
+    else return false
+  }
+}
 </script>
 
 <template>

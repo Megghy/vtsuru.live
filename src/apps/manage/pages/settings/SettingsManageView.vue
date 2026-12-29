@@ -9,12 +9,13 @@ import {
   useAccount,
 } from '@/api/account'
 import { FunctionTypes, type SettingSendEmail, type UserSetting } from '@/api/generated/model'
+import { DemoReadOnlyError } from '@/api/query'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const accountInfo = useAccount()
 const message = useMessage()
@@ -23,11 +24,11 @@ const isSaving = ref(false)
 
 const functionList = [
   { type: FunctionTypes.SongList, label: '公开歌单', description: '在主页展示可搜索的歌单' },
-  { type: FunctionTypes.QuestionBox, label: '提问箱（棉花糖）', description: '接收观众的匿名或实名提问' },
+  { type: FunctionTypes.QuestionBox, label: '提问箱', description: '接收观众的匿名或实名提问' },
   { type: FunctionTypes.Schedule, label: '直播日程', description: '公开每周排班与开播预告' },
   { type: FunctionTypes.SongRequest, label: '弹幕点播', description: '接收弹幕点歌并管理点播队列' },
   { type: FunctionTypes.Queue, label: '弹幕排队', description: '管理水友赛与连麦的排队顺序' },
-  { type: FunctionTypes.Point, label: '积分和礼物', description: '让观众积累积分并兑换礼物' },
+  { type: FunctionTypes.Point, label: '积分商城', description: '让观众积累积分并兑换礼物' },
   { type: FunctionTypes.VideoCollect, label: '视频征集', description: '征集并审核观众的视频投稿' },
   { type: FunctionTypes.CheckInRanking, label: '签到排行', description: '展示直播间观众的签到排名' },
 ]
@@ -53,7 +54,8 @@ async function toggleFunction(fn: FunctionTypes, checked: boolean) {
       message.error('修改失败')
     }
   } catch (err) {
-    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('修改失败', err))
   } finally {
     isSaving.value = false
   }
@@ -68,7 +70,7 @@ const publicStatsOptions: ReadonlyArray<{
   {
     key: 'enableLiveSummary',
     label: '公开直播统计概览',
-    description: '允许在展示页「直播统计概览」区块展示近期开播场次、时长与弹幕总量（默认关闭）',
+    description: '允许在个人主页「直播统计概览」区块展示近期开播场次、时长与弹幕总量（默认关闭）',
   },
   {
     key: 'enableIncomeStats',
@@ -99,7 +101,7 @@ const publicStatsOptions: ReadonlyArray<{
   {
     key: 'enableGiftCatalog',
     label: '公开礼物目录',
-    description: '允许在展示页渲染直播间可用礼物配置目录（默认开启）',
+    description: '允许在个人主页渲染直播间可用礼物配置目录（默认开启）',
   },
 ]
 
@@ -120,7 +122,8 @@ async function updatePublicStatsFlag(key: keyof SettingPublicStats, checked: boo
     await PatchSetting('PublicStats', patch)
     message.success('已保存')
   } catch (err) {
-    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('修改失败', err))
   } finally {
     isSaving.value = false
   }
@@ -133,7 +136,8 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
     await PatchSetting('SendEmail', { [key]: checked })
     message.success('已保存')
   } catch (err) {
-    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('修改失败', err))
   } finally {
     isSaving.value = false
   }
@@ -200,9 +204,9 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
 
     <Card v-reveal="'section'">
       <CardHeader>
-        <CardTitle>展示页公开统计隐私开关</CardTitle>
+        <CardTitle>个人主页公开统计隐私开关</CardTitle>
         <p class="text-[11px] text-muted-foreground">
-          控制公开统计区块及自定义页面 SDK 能否读取对应统计，敏感收益需单独二次开启。
+          控制个人主页统计区块能否展示对应数据；收益统计需在开启直播统计概览后单独开启。
         </p>
       </CardHeader>
       <CardContent class="grid gap-2 sm:grid-cols-2">

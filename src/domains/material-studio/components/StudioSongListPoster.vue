@@ -343,7 +343,7 @@ async function syncFromStation(
 
 async function restoreStationSongs() {
   if (!accountInfo.value?.id) {
-    toast.warning('当前未登录，无法拉取站内歌单')
+    toast.warning('当前未登录，无法同步站内歌单')
     return
   }
   const ok = await syncFromStation(false)

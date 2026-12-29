@@ -18,7 +18,7 @@ const { debug, error, info } = safeTauriLog
 
 export interface BiliAccountItem {
   id: string // 唯一标识，通常为字符串 UID: `${mid}`
-  mid: number // B 站 UID
+  mid: number // B站 UID
   name: string // 昵称
   face: string // 头像 URL
   cookie: string // 完整 Cookie 字符串
@@ -62,13 +62,13 @@ export function resolveDanmakuCredentialIssue(params: {
       return 'Cookie 未就绪或无效'
     }
     const cookie = normalizeBiliCookie(danmakuAccount.cookie)
-    if (!cookie) return 'Cookie 未就绪或无效'
-    if (!extractBiliCsrf(cookie)) return 'B 站 Cookie 缺少 bili_jct (CSRF)，请重新扫码登录'
+    if (!cookie) return 'B站登录凭据未就绪或已失效，请重新扫码登录'
+    if (!extractBiliCsrf(cookie)) return 'B站登录凭据不完整或已过期，请重新扫码登录'
     return null
   }
   const cookie = normalizeBiliCookie(fallbackCookie)
-  if (!cookie || !fallbackCookieValid) return 'Cookie 未就绪或无效'
-  if (!extractBiliCsrf(cookie)) return 'B 站 Cookie 缺少 bili_jct (CSRF)，请重新扫码登录'
+  if (!cookie || !fallbackCookieValid) return 'B站登录凭据未就绪或已失效，请重新扫码登录'
+  if (!extractBiliCsrf(cookie)) return 'B站登录凭据不完整或已过期，请重新扫码登录'
   return null
 }
 
@@ -171,7 +171,7 @@ export const useBiliAccountManager = defineStore('biliAccountManager', () => {
     info('[AccountManager] 正在验证并添加新账号...')
     const { valid, data } = await checkCookieValidity(cookie)
     if (valid !== true || !data) {
-      throw new Error('该 Cookie 无法通过 B 站 API 验证')
+      throw new Error('该 Cookie 无法通过 B站 API 验证')
     }
 
     const accountId = `${data.mid}`
@@ -378,7 +378,7 @@ export const useBiliAccountManager = defineStore('biliAccountManager', () => {
       routing.value.mainAccountId = accounts.value[0].id
     }
 
-    // 首次启动及定时轮询仅在 Tauri 桌面环境中自动触发 B 站接口检查
+    // 首次启动及定时轮询仅在 Tauri 桌面环境中自动触发 B站接口检查
     if (isTauri()) {
       void checkAllAccounts()
 

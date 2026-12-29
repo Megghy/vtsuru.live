@@ -114,7 +114,7 @@ const headerLinks = computed<LiveConsoleHeaderLink[]>(() => {
       label: '观众网页自助排队页',
       value: publicQueueUrl.value,
       openable: true,
-      description: '观众可在浏览器登录 B 站直接加入排队或积分插队',
+      description: '观众可在浏览器登录 B站直接加入排队或积分插队',
     })
   }
   return links

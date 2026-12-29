@@ -48,7 +48,7 @@ import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import {
   getOrgPointGoodsAll,
@@ -201,7 +201,7 @@ async function loadGoods() {
     pointGoods.value = Array.isArray(list) ? list : []
     goodsTotal.value = typeof resp.total === 'number' ? resp.total : pointGoods.value.length
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载积分商品失败')
+    toast.error(getUserErrorMessage(err, '加载积分商品失败'))
   } finally {
     goodsLoading.value = false
   }
@@ -221,7 +221,7 @@ async function loadUsers() {
     pointUsers.value = Array.isArray(list) ? list : []
     usersTotal.value = typeof resp.total === 'number' ? resp.total : pointUsers.value.length
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载观众积分失败')
+    toast.error(getUserErrorMessage(err, '加载观众积分失败'))
   } finally {
     usersLoading.value = false
   }
@@ -238,7 +238,7 @@ async function loadAll() {
       activeSubTab.value === 'users' ? loadUsers() : Promise.resolve(),
     ])
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载积分数据失败'
+    const msg = getUserErrorMessage(err, '加载积分数据失败')
     loadError.value = msg
     toast.error(msg)
   } finally {
@@ -308,7 +308,7 @@ async function saveGoods() {
     showGoodsModal.value = false
     await loadGoods()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存商品失败')
+    toast.error(getUserErrorMessage(err, '保存商品失败'))
   } finally {
     savingGoods.value = false
   }
@@ -320,7 +320,7 @@ async function setGoodsStatus(goods: OrgPointGoodsItem, status: number) {
     toast.success('商品状态已更新')
     await loadGoods()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '更新商品状态失败')
+    toast.error(getUserErrorMessage(err, '更新商品状态失败'))
   }
 }
 
@@ -365,7 +365,7 @@ async function submitAdjust() {
   }
   const manualUid = Number(adjUIdInput.value.trim())
   if (!adjAuthId.value && !adjOId.value && !(manualUid > 0)) {
-    toast.warning('请从列表中选择观众或填写目标 B 站 UID')
+    toast.warning('请从列表中选择观众或填写目标B站 UID')
     return
   }
   savingAdjust.value = true
@@ -385,7 +385,7 @@ async function submitAdjust() {
     showAdjustModal.value = false
     await Promise.all([loadStats(), loadUsers()])
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '调整积分失败')
+    toast.error(getUserErrorMessage(err, '调整积分失败'))
   } finally {
     savingAdjust.value = false
   }
@@ -1021,7 +1021,7 @@ onMounted(loadAll)
           </div>
           <FormField
             v-else
-            label="目标观众 B 站 UID"
+            label="目标观众B站 UID"
             required
           >
             <Input

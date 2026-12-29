@@ -65,7 +65,7 @@ async function handleFallbackToggle(val: boolean) {
       <SettingRow
         variant="compact"
         title="弹幕客户端模式"
-        description="开放平台无需 B 站 Cookie 即可使用；直接连接依赖主账号凭据，可采集更完整的互动事件"
+        description="开放平台无需 B站 Cookie 即可使用；直接连接依赖主账号凭据，可采集更完整的互动事件"
       >
         <ToggleGroup
           type="single"
@@ -95,7 +95,7 @@ async function handleFallbackToggle(val: boolean) {
                   </ToggleGroupItem>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>请先在「账号与凭据」登录有效 B 站主凭据</TooltipContent>
+              <TooltipContent>请先在「账号与凭据」登录有效 B站主凭据</TooltipContent>
             </Tooltip>
             <ToggleGroupItem
               v-else
@@ -111,7 +111,7 @@ async function handleFallbackToggle(val: boolean) {
       <SettingRow
         variant="compact"
         title="无凭据时自动回退开放平台"
-        description="启动初始化检测到未配置有效 B 站 Cookie 时，自动切换为开放平台模式避免采集失败"
+        description="启动初始化检测到未配置有效 B站 Cookie 时，自动切换为开放平台模式避免采集失败"
       >
         <Switch
           :checked="settings.settings.fallbackToOpenLive"

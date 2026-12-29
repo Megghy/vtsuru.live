@@ -7,6 +7,7 @@ import type { EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 import { createVoiceProvider, hasVoiceProvider } from '@/apps/open-live/voice-providers'
 import { usePersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
+import { formatUserError } from '@/shared/utils/userError'
 import { useMessage } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
@@ -169,7 +170,7 @@ function createSpeechService() {
       .catch((error) => {
         if (runId !== speechRunId) return
         console.error('[TTS] 音频播放失败:', error)
-        message.error(`音频播放失败: ${error instanceof Error ? error.message : '未知错误'}`)
+        message.error(formatUserError('音频播放失败', error))
         cancelSpeech()
       })
   }
@@ -302,7 +303,7 @@ function createSpeechService() {
   function buildApiUrl(text: string): string | null {
     const provider = getCurrentProvider()
     if (!provider || !provider.buildAudioUrl) {
-      message.error('当前语音提供商不支持音频 URL 构建')
+      message.error('当前语音服务不支持生成音频地址')
       return null
     }
 
@@ -315,7 +316,7 @@ function createSpeechService() {
       if (tempURL.hostname.toLowerCase().includes('voice.vtsuru.live')) {
         tempURL.searchParams.set('vtsuruId', accountInfo.value?.id.toString() ?? '-1')
         if ([...segmenter.segment(tempURL.searchParams.get('text') ?? '')].length > 100) {
-          message.error('本站提供的测试接口字数不允许超过 100 字')
+          message.error('内置测试语音单次最多支持 100 字')
           return null
         }
         return tempURL.toString()
@@ -353,7 +354,7 @@ function createSpeechService() {
       loadingTimeoutTimer = setTimeout(() => {
         if (runId === speechRunId && speechState.isApiAudioLoading) {
           console.error('[TTS] 音频加载超时 (25秒)')
-          message.error('音频加载超时，请检查网络连接或API状态')
+          message.error('音频加载超时，请检查网络连接或语音服务配置')
           cancelSpeech()
         }
       }, 25000)
@@ -371,7 +372,7 @@ function createSpeechService() {
           .catch((error) => {
             if (runId !== speechRunId) return
             console.error('[TTS] 获取音频失败:', error)
-            message.error(`语音合成失败: ${error instanceof Error ? error.message : '未知错误'}`)
+            message.error(formatUserError('语音合成失败', error))
             cancelSpeech()
           })
       } else if (provider.buildAudioUrl) {
@@ -393,7 +394,7 @@ function createSpeechService() {
         .catch((error) => {
           if (runId !== speechRunId) return
           console.error('[TTS] 播放错误:', error)
-          message.error(`无法播放语音: ${error instanceof Error ? error.message : '未知错误'}`)
+          message.error(formatUserError('无法播放语音', error))
           cancelSpeech()
         })
     }
@@ -807,11 +808,11 @@ function createSpeechService() {
       } else if (result.status === 'notfound') {
         message.error('未上传配置文件')
       } else {
-        message.error(`获取失败: ${result.msg}`)
+        message.error(formatUserError('获取配置失败', result.msg))
       }
     } catch (error) {
       console.error('[TTS] 下载配置失败:', error)
-      message.error(`获取失败: ${error instanceof Error ? error.message : '未知错误'}`)
+      message.error(formatUserError('获取配置失败', error))
     }
   }
 
@@ -833,7 +834,7 @@ function createSpeechService() {
       try {
         await provider.speak(text)
       } catch (error) {
-        message.error(`试听失败: ${error instanceof Error ? error.message : '未知错误'}`)
+        message.error(formatUserError('试听失败', error))
       }
       return
     }
@@ -861,7 +862,7 @@ function createSpeechService() {
     } catch (error) {
       if (createdObjectUrl && audioUrl) URL.revokeObjectURL(audioUrl)
       console.error('[TTS] 试听失败:', error)
-      message.error(`试听失败: ${error instanceof Error ? error.message : '未知错误'}`)
+      message.error(formatUserError('试听失败', error))
     }
   }
 

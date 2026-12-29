@@ -112,7 +112,7 @@ async function quickAdd(actionType: ClientShortcutActionType, label: string) {
           <div class="text-xs font-semibold text-foreground">已配置的音频相关全局热键</div>
           <Empty
             v-if="audioShortcuts.length === 0"
-            description="暂未绑定音频全局热键，可点击上方预设一键添加。"
+            description="暂未绑定音频全局热键，可从常用预设中添加。"
           />
           <div
             v-for="item in audioShortcuts"

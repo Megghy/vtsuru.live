@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
-import { appDialog, shiftAppDialog, toast } from '@/shared/utils'
+import { appDialog, getUserErrorMessage, shiftAppDialog, toast } from '@/shared/utils'
 
 const isSubmitting = ref(false)
 
@@ -36,7 +36,7 @@ async function close(reason: 'positive' | 'negative' | 'dismiss') {
       const result = await current.onPositiveClick()
       if (result === false) return
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      toast.error(getUserErrorMessage(err, '操作失败，请稍后重试'))
       return
     } finally {
       isSubmitting.value = false

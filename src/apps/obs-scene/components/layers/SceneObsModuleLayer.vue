@@ -131,9 +131,9 @@ const danmujiLiveUrl = computed(() => {
 })
 
 const mockDanmujiMessages = [
-  { id: 1, name: '星月旅人', role: 'guard', badge: '舰长', text: '晚上好呀！今天背景排版好好看！', color: '#38bdf8' },
+  { id: 1, name: '星月旅人', role: 'guard', badge: '舰长', text: '晚上好呀，今天背景排版很好看', color: '#38bdf8' },
   { id: 2, name: '小橘子', role: 'normal', badge: '', text: '前排打卡，今天唱什么歌~', color: '#cbd5e1' },
-  { id: 3, name: '云端守望者', role: 'sc', badge: 'SC ¥50', text: '加油加油，祝今天直播顺利开心！', color: '#fbbf24' },
+  { id: 3, name: '云端守望者', role: 'sc', badge: 'SC ¥50', text: '加油，祝今天直播顺利', color: '#fbbf24' },
   { id: 4, name: '白露未晞', role: 'normal', badge: '', text: '666666 这个弹幕机位置刚刚好', color: '#cbd5e1' },
 ]
 
@@ -267,7 +267,7 @@ const danmujiPreviewMessages = computed(() => {
         v-else
         class="w-full h-full flex-center bg-black/40 text-white/80 text-xs px-4 text-center"
       >
-        弹幕机需要账号 token，请使用编辑器复制的完整 OBS 播放链接
+        缺少访问凭证，请使用场景编辑器复制的完整 OBS 源链接
       </div>
     </template>
 
@@ -290,7 +290,7 @@ const danmujiPreviewMessages = computed(() => {
       v-else
       class="w-full h-full flex-center bg-muted/60 text-muted-foreground text-xs border border-dashed border-border"
     >
-      未知站内组件: {{ layer.module.moduleId }}
+      {{ mode === 'edit' ? `未知站内组件：${layer.module.moduleId}` : '组件暂不可用' }}
     </div>
   </div>
 </template>

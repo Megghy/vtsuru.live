@@ -13,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ImagePreview } from '@/shared/ui/image-preview'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   item: ResponseQAInfo
@@ -53,12 +53,12 @@ async function toggleLike() {
     } else {
       liked.value = prevLiked
       likeCount.value = prevCount
-      message.error(resp.message || '点赞失败')
+      message.error(getUserErrorMessage(resp.message, '点赞失败'))
     }
-  } catch {
+  } catch (err) {
     liked.value = prevLiked
     likeCount.value = prevCount
-    message.error('网络异常，点赞失败')
+    message.error(getUserErrorMessage(err, '点赞失败，请稍后重试'))
   } finally {
     isLiking.value = false
   }

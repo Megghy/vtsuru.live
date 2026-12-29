@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 import { getApiAnalyzeAll } from '@/api/generated/analyze/analyze'
 import type { BackendAnalyzeData } from '@/apps/manage/composables/analyzeRange'
+import { getUserErrorMessage } from '@/shared/utils'
 
 export const useAnalyzeStore = defineStore('manage-analyze', () => {
   const analyzeData = ref<BackendAnalyzeData | null>(null)
@@ -46,7 +47,7 @@ export const useAnalyzeStore = defineStore('manage-analyze', () => {
         throw new Error(response.message || '获取分析数据失败')
       }
     } catch (err: any) {
-      error.value = err?.message || '获取分析数据失败'
+      error.value = getUserErrorMessage(err, '获取分析数据失败')
       throw err
     } finally {
       loading.value = false

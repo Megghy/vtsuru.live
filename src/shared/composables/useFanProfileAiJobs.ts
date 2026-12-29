@@ -12,6 +12,7 @@ import {
 } from '@/api/fanProfile'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
 import { useRealtimeTopic } from '@/shared/realtime'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 export type FanProfileAiJobKind = FanProfileAiJobStatus['kind']
 
@@ -96,7 +97,7 @@ function initSharedScope() {
 
 function emitFinishedToast(job: FanProfileAiJobStatus) {
   if (job.status === 'failed') {
-    toast.error(job.error || 'AI 分析失败，请稍后重试')
+    toast.error(getUserErrorMessage(job.error, 'AI 分析失败，请稍后重试'))
     return
   }
 

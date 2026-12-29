@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { executePngtuberConfig } from '@/apps/client/store/autoAction/modules/pngtuber'
 import type { ActionStep } from '@/apps/client/store/autoAction/types'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { usePngtuberDriver } from '@/apps/client/store/usePngtuberDriver'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
@@ -31,7 +32,7 @@ async function testSwitch() {
     await executePngtuberConfig(props.step.config)
     toast.success('表情已切换')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换 PNGTuber 表情失败'))
   } finally {
     testing.value = false
   }

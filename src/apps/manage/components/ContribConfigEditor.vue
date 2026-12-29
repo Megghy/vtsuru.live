@@ -15,7 +15,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   config: ConfigItemDefinition[]
@@ -91,7 +91,7 @@ function triggerUpload(item: TemplateConfigFileItem<any>) {
         arr.push(...results)
         message.success('已上传')
       } catch (err) {
-        message.error((err as Error).message || String(err))
+        message.error(getUserErrorMessage(err, '上传失败'))
       }
     },
   })
@@ -106,7 +106,7 @@ function removeUploadedFile(key: string, idx: number) {
 <template>
   <Alert size="sm">
     <AlertDescription>
-      此处仅编辑 <code>contrib.config</code>（跟随“保存草稿/发布”写入 user-pages），不会单独提交到其他配置接口。
+      此处的扩展页配置会随「保存草稿 / 发布」一并保存，不会单独生效。
     </AlertDescription>
   </Alert>
 

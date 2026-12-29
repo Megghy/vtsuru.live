@@ -4,6 +4,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { publishBiliDynamicWithBlobs, setTopBiliDynamic } from '@/apps/client/api/bili-dynamic'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
@@ -63,11 +64,11 @@ async function handleSubmit() {
     if (pin.value) {
       await setTopBiliDynamic(dynId).catch(() => {})
     }
-    toast.success('已发布到 B 站动态', { description: `动态 ID: ${dynId}` })
+    toast.success('已发布到 B站动态', { description: `动态 ID: ${dynId}` })
     emit('published', dynId)
     emit('update:open', false)
   } catch (err) {
-    toast.error('发布 B 站动态失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('发布 B站动态失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     publishing.value = false
     progress.value = ''
@@ -82,8 +83,8 @@ async function handleSubmit() {
   >
     <DialogContent class="sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>{{ title || '一键发布到 B 站动态' }}</DialogTitle>
-        <DialogDescription>将使用客户端主账号 Cookie 上传 {{ countLabel }}并发布图文动态</DialogDescription>
+        <DialogTitle>{{ title || '发布到 B站动态' }}</DialogTitle>
+        <DialogDescription>将使用客户端主账号上传 {{ countLabel }}并发布图文动态</DialogDescription>
       </DialogHeader>
       <div class="space-y-3 py-1">
         <FormField label="动态正文">

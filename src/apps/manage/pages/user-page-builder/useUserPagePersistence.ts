@@ -11,6 +11,7 @@ import {
 import type { BlockPageProject } from '@/domains/user-page/block/schema'
 import { reportUserPageError } from '@/domains/user-page/runtime/observability'
 import type { UserPagesSettings } from '@/domains/user-page/types'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { deepCloneJson, estimateUtf8Bytes, pruneHiddenEmptyBlocks, stableStringify } from './editorHelpers'
 import type { UserPagesLocalDraftSnapshot } from './useUserPagesLocalDraftStorage'
@@ -135,7 +136,7 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
     publishCheckBytes.value = estimateUtf8Bytes(json)
     if (publishCheckBytes.value > opts.maxConfigBytes) {
       publishCheckIssues.value.push({
-        message: `配置过大：${publishCheckBytes.value} bytes，后端上限 ${opts.maxConfigBytes} bytes`,
+        message: '页面配置超过 2 MB 上限，请精简内容后再发布',
         severity: 'error',
         scope: 'settings',
         pageKey: null,
@@ -155,7 +156,7 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
 
   function handleFailure(error: unknown, silent = false) {
     if (error instanceof PageVersionConflict) opts.conflict.value = true
-    if (!silent || opts.conflict.value) opts.notify.error((error as Error).message)
+    if (!silent || opts.conflict.value) opts.notify.error(getUserErrorMessage(error, '操作失败，请稍后重试'))
   }
 
   async function saveDraftInternal(silent: boolean) {
@@ -235,7 +236,7 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
       opts.notify.success('已放弃本地修改')
     } catch (e) {
       reportUserPageError(e, 'discard-local-changes')
-      opts.notify.error((e as Error).message || String(e))
+      opts.notify.error(getUserErrorMessage(e, '放弃本地修改失败'))
     }
   }
 

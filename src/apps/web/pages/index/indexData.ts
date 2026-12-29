@@ -166,7 +166,7 @@ export const FEATURE_GROUPS: readonly FeatureGroupMeta[] = [
   {
     key: 'page',
     title: '个人主页与社区',
-    subtitle: `${BLOCK_TYPE_COUNT} 种积木区块、日程歌单模板、棉花糖提问箱与粉丝讨论区`,
+    subtitle: `${BLOCK_TYPE_COUNT} 种积木区块、日程歌单模板、提问箱与粉丝讨论区`,
     accent: 'sakura',
   },
   {
@@ -178,7 +178,7 @@ export const FEATURE_GROUPS: readonly FeatureGroupMeta[] = [
   {
     key: 'efficiency',
     title: 'AI 助手与效率工具',
-    subtitle: '页面上下文 AI 助手、11 合一直播工具箱与动态抽奖',
+    subtitle: '页面上下文 AI 助手、直播实用工具箱与动态抽奖',
     accent: 'emerald',
   },
 ]
@@ -254,7 +254,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'live-queue',
     name: '弹幕排队',
-    desc: '联机、上麦、水友赛一键排队，灵活配置牌子、礼物、舰长等入队门槛与公开队列状态页。',
+    desc: '支持联机、上麦与水友赛排队，可配置粉丝牌、礼物与舰长等入队条件及公开队列页。',
     category: 'live',
     route: 'manage-liveQueue',
     icon: Users,
@@ -293,7 +293,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'song-list',
     name: '公开歌单',
-    desc: '6 套歌单展示模板与在线试听播放，观众可随时检索曲目并一键复制点歌口令。',
+    desc: '6 套歌单展示模板并支持在线试听，观众可检索曲目并快速复制点歌口令。',
     category: 'page',
     route: 'manage-songList',
     icon: ListMusic,
@@ -301,7 +301,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   },
   {
     id: 'question-box',
-    name: '棉花糖（提问箱）',
+    name: '提问箱',
     desc: '支持匿名与实名提问、追问互动、公开展示分享图以及专用 OBS 直播提问展示屏。',
     category: 'page',
     route: 'manage-questionBox',
@@ -311,7 +311,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'video-collect',
     name: '视频征集',
-    desc: '创建主题征集页收集观众投稿的 B 站视频，支持前置审核筛选与结果公示。',
+    desc: '创建主题征集页收集观众投稿的B站视频，支持前置审核筛选与结果公示。',
     category: 'page',
     route: 'manage-videoCollect',
     icon: Film,
@@ -397,7 +397,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   },
   {
     id: 'tools-dashboard',
-    name: '直播实用工具箱（11 合一）',
+    name: '直播实用工具箱',
     desc: '常用创作者工具集合：AI 去背景、封面生成、动态九图、图片拼接压缩、OCR、音视频转换与翻译。',
     category: 'efficiency',
     route: 'manage-tools-dashboard',
@@ -407,7 +407,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'dynamic-lottery',
     name: '动态评论转发抽奖',
-    desc: '粘贴 B 站动态即可拉取评论与转发名单，支持条件过滤、去重与开奖记录留存。',
+    desc: '粘贴B站动态即可拉取评论与转发名单，支持条件过滤、去重与开奖记录留存。',
     category: 'efficiency',
     route: 'manage-lottery',
     icon: Gift,
@@ -418,7 +418,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
 export const CLIENT_CAPABILITIES: readonly ClientCapabilityItem[] = [
   {
     id: 'live-manage',
-    title: '一键开播与 OBS 推流',
+    title: '开播管理与 OBS 推流',
     desc: '直接修改标题、分区、封面并获取推流码用 OBS 推流，无需开启官方直播姬。',
     icon: Radio,
   },
@@ -431,13 +431,13 @@ export const CLIENT_CAPABILITIES: readonly ClientCapabilityItem[] = [
   {
     id: 'floating-window',
     title: '桌面透明浮窗',
-    desc: '独立置顶的弹幕机浮窗与礼物/舰队排行浮窗，单屏游戏也能轻松看互动。',
+    desc: '独立置顶的弹幕与礼物排行浮窗，单屏游戏时也能直接查看实时互动。',
     icon: MessageSquareText,
   },
   {
     id: 'avatar-bridge',
-    title: 'VTube Studio & PNGtuber 联动',
-    desc: '直连 VTS 触发热键、表情与动作，同时内置本地 PNGtuber 驱动。',
+    title: 'VTube Studio & PNGTuber 联动',
+    desc: '直连 VTS 触发热键、表情与动作，同时内置本地 PNGTuber 驱动。',
     icon: Smile,
   },
   {
@@ -449,7 +449,7 @@ export const CLIENT_CAPABILITIES: readonly ClientCapabilityItem[] = [
   {
     id: 'rpc-fans',
     title: '本地设备连接与粉丝筛选',
-    desc: '为 OBS 场景编辑器与中控台提供本地安全连接，支持按粉丝量排查大V关注。',
+    desc: '为 OBS 场景编辑器与中控台提供本地连接，支持按粉丝量筛选关注用户。',
     icon: PlugZap,
   },
 ]

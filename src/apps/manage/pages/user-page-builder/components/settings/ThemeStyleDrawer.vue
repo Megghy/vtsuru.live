@@ -22,7 +22,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../../constants'
 import BackgroundSettingsEditor, { type BackgroundSettingsTarget } from './BackgroundSettingsEditor.vue'
@@ -415,9 +415,9 @@ async function runExtractFromUrl(url: string, label: string) {
   try {
     const res = await extractThemeFromImage(url)
     extractedResult.value = res
-    message.success(`已从${label}分析提取到主题配色！`)
+    message.success(`已从${label}分析提取到主题配色`)
   } catch (error: any) {
-    message.error(error.message || '色彩分析失败')
+    message.error(getUserErrorMessage(error, '色彩分析失败'))
   } finally {
     isExtracting.value = false
   }

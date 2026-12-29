@@ -373,8 +373,8 @@ onMounted(async () => {
       v-if="accountInfo?.isBiliVerified !== true"
       variant="default"
     >
-      <AlertTitle>尚未进行 Bilibili 认证</AlertTitle>
-      <AlertDescription>完成 Bilibili 账号绑定认证后即可查看历史趋势。</AlertDescription>
+      <AlertTitle>尚未进行B站认证</AlertTitle>
+      <AlertDescription>完成B站账号绑定认证后即可查看历史趋势。</AlertDescription>
     </Alert>
 
     <div

@@ -455,7 +455,6 @@ function applyTemplate(tpl: ChecklistTemplate) {
         />
         <SettingRow
           title="隐藏已完成项"
-          description="OBS 仅聚焦展示未完成事项"
           variant="compact"
           type="switch"
           :model-value="state.hideCompleted"
@@ -463,7 +462,6 @@ function applyTemplate(tpl: ChecklistTemplate) {
         />
         <SettingRow
           title="显示完成进度条"
-          description="标题下方展示实时完成占比"
           variant="compact"
           type="switch"
           :model-value="state.showProgress"

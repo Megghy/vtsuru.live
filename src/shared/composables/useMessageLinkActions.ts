@@ -6,7 +6,7 @@ import {
   resolveBiliVideo,
 } from '@/api/bili-extra'
 import { openExternalUrl } from '@/shared/platform'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 import {
   type ExtractedLink,
   isPreviewableBiliLink,
@@ -141,7 +141,7 @@ export async function resolveLinkVideoInfo(
     return info
   } catch (err) {
     if (!options.silent) {
-      toast.error(err instanceof Error ? err.message : '获取视频信息失败')
+      toast.error(getUserErrorMessage(err, '获取视频信息失败'))
     }
     return null
   } finally {
@@ -199,12 +199,12 @@ export async function openLinkInPreview(link: ExtractedLink): Promise<void> {
   }
 
   if (link.kind === 'bili-short') {
-    toast.info('该短链不是 B 站视频，已为你打开原链接')
+    toast.info('该短链不是B站视频，已为你打开原链接')
     await openLinkExternal(link.href)
     return
   }
 
-  toast.error('未能解析该视频编号，正在尝试在 B 站打开')
+  toast.error('未能解析该视频编号，正在尝试在B站打开')
   await openLinkExternal(link.href)
 }
 

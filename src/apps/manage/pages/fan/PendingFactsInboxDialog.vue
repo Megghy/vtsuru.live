@@ -11,6 +11,7 @@ import {
 } from '@/api/fanProfile'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -65,7 +66,7 @@ async function loadInbox() {
       items.value = res.data
       selectedKeys.value = new Set()
     } else {
-      toast.error(res.message || '加载待确认线索失败')
+      toast.error(getUserErrorMessage(res.message, '加载待确认线索失败'))
     }
   } finally {
     loading.value = false
@@ -120,7 +121,7 @@ async function handleSingleResolve(item: PendingFactInboxItem, accept: boolean) 
       broadcastFanProfileSync('updated', item.canonicalOUId)
       toast.success(accept ? '已采纳并写入档案' : '已忽略该线索')
     } else {
-      toast.error(res.message || '处理失败')
+      toast.error(getUserErrorMessage(res.message, '处理失败'))
     }
   } finally {
     submitting.value = false
@@ -144,7 +145,7 @@ async function handleBatchResolve(accept: boolean) {
       broadcastFanProfileSync('batch')
       toast.success(accept ? `已批量采纳 ${res.data ?? targets.length} 条线索` : `已批量忽略 ${res.data ?? targets.length} 条线索`)
     } else {
-      toast.error(res.message || '批量处理失败')
+      toast.error(getUserErrorMessage(res.message, '批量处理失败'))
     }
   } finally {
     submitting.value = false

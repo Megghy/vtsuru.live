@@ -3,6 +3,7 @@ import { Check, Eye, EyeOff, Info, Loader2, Mic, Settings, ShieldBan, Trash2 } f
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { PatchSetting, SaveSetting, useAccount } from '@/api/account'
+import { DemoReadOnlyError } from '@/api/query'
 import { SaftyLevels, ViolationTypes } from '@/api/generated/model'
 import type { ResponseQABlockedSenders, SettingQuestionBox, SettingSendEmail } from '@/api/generated/model'
 import {
@@ -25,7 +26,7 @@ import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 function normalizeQuestionBoxSetting(raw?: Partial<SettingQuestionBox> | null): SettingQuestionBox {
@@ -114,9 +115,9 @@ watch(
 
 const levels = [
   { level: 0, label: '无', desc: '完全关闭内容审查' },
-  { level: 1, label: '宽松', desc: '仅拦截极端内容 (得分 ≤ 30)' },
-  { level: 2, label: '一般', desc: '拦截潜在冒犯性内容 (得分 ≤ 60)' },
-  { level: 3, label: '严格', desc: '拦截所有可能不适内容 (得分 ≤ 90)' },
+  { level: 1, label: '宽松', desc: '仅拦截极端违规内容' },
+  { level: 2, label: '一般', desc: '拦截明显冒犯性内容' },
+  { level: 3, label: '严格', desc: '拦截可能引起不适的内容' },
 ]
 
 const selectedSaftyLevel = computed({
@@ -190,6 +191,7 @@ function scheduleSaveQuestionBoxSettings(delayMs = 350) {
   window.clearTimeout(saveTimer)
   saveState.value = 'saving'
   saveTimer = window.setTimeout(() => {
+    saveTimer = undefined
     void persistQuestionBoxDraft()
   }, delayMs)
 }
@@ -212,7 +214,8 @@ async function persistQuestionBoxDraft() {
   } catch (err) {
     saveState.value = 'idle'
     resetDraft()
-    message.error(`保存设置时出错: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('保存设置失败', err))
   }
 }
 
@@ -223,7 +226,8 @@ async function updateNotificationFlag(key: keyof SettingSendEmail, checked: bool
     await PatchSetting('SendEmail', { [key]: checked })
     message.success('通知设置已保存')
   } catch (err) {
-    message.error(`修改通知设置失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('修改通知设置失败', err))
   } finally {
     isSavingEmail.value = false
   }
@@ -250,10 +254,11 @@ async function removeBlockedBiliUid(uid: number) {
       blockedSenders.value = res.data
       message.success(`已解除 UID ${uid} 的拉黑`)
     } else {
-      message.error(res.message || '解除拉黑失败')
+      message.error(getUserErrorMessage(res.message, '解除拉黑失败'))
     }
   } catch (err) {
-    message.error(`解除拉黑失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('解除拉黑失败', err))
   } finally {
     isUpdatingBlocked.value = false
   }
@@ -268,10 +273,11 @@ async function clearBlockedSenderHashes() {
       blockedSenders.value = res.data
       message.success('已清空匿名来源拉黑名单')
     } else {
-      message.error(res.message || '清空失败')
+      message.error(getUserErrorMessage(res.message, '清空失败'))
     }
   } catch (err) {
-    message.error(`清空失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    message.error(formatUserError('清空失败', err))
   } finally {
     isUpdatingBlocked.value = false
   }
@@ -288,7 +294,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(saveTimer)
+  if (saveTimer !== undefined) {
+    window.clearTimeout(saveTimer)
+    saveTimer = undefined
+    void persistQuestionBoxDraft()
+  }
   window.clearTimeout(savedHintTimer)
 })
 </script>
@@ -313,7 +323,7 @@ onBeforeUnmount(() => {
               class="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400"
             >
               <Check class="size-3" />
-              已自动保存
+              已保存
             </span>
           </div>
           <Settings class="size-4 text-muted-foreground" />
@@ -439,7 +449,7 @@ onBeforeUnmount(() => {
               type="switch"
               variant="compact"
               title="允许未登录用户发送语音"
-              description="关闭时仅已登录或已完成 B 站认证的用户可录语音"
+              description="关闭时仅已登录或已完成 B站认证的用户可录语音"
               @change="scheduleSaveQuestionBoxSettings(100)"
             />
             <SettingRow
@@ -624,8 +634,8 @@ onBeforeUnmount(() => {
           </div>
 
           <FormField
-            label="自定义屏蔽词（本地优先拦截）"
-            description="每行一个关键词，支持 /正则/ 语法，命中后直接移入已过滤且不触发通知"
+            label="自定义屏蔽词"
+            description="每行一个关键词，支持 /正则/，优先于 AI 审查直接移入已过滤且不发通知"
           >
             <Textarea
               v-model="blockedKeywordsText"
@@ -804,7 +814,7 @@ onBeforeUnmount(() => {
             v-if="blockedSenders.blockedBiliUids.length"
             class="space-y-1.5 pt-2 border-t border-border/60"
           >
-            <div class="text-[11px] text-muted-foreground">已拉黑的 B 站 UID</div>
+            <div class="text-[11px] text-muted-foreground">已拉黑的 B站 UID</div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <Badge
                 v-for="uid in blockedSenders.blockedBiliUids"

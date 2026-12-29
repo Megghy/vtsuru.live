@@ -63,7 +63,7 @@ export function isSameUser(a: UserIdentityLike, b: UserIdentityLike): boolean {
   const uidB = extractUid(b.id, b.uid)
   if (uidA > 0 && uidB > 0) return uidA === uidB
 
-  // OpenLive 仅提供 open_id（uid=0），高能榜仅提供数字 uid；单侧缺 uid 时以 B 站全局唯一的昵称归并
+  // OpenLive 仅提供 open_id（uid=0），高能榜仅提供数字 uid；单侧缺 uid 时以 B站全局唯一的昵称归并
   const nameA = normalizeUname(a.uname, a.id, uidA)
   const nameB = normalizeUname(b.uname, b.id, uidB)
   return Boolean(nameA && nameB && nameA === nameB)

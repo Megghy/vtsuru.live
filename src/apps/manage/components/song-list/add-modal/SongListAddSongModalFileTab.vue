@@ -19,7 +19,7 @@ import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { Transfer, type TransferOption } from '@/shared/ui/transfer'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 interface ParsedFileSongRow {
   rowKey: string
@@ -263,7 +263,7 @@ async function addUploadFileSong() {
     for (const [platform, list] of groups) {
       const data = await addSongsToSongList(list, platform)
       if (data.code !== 200) {
-        message.error(`添加失败: ${data.message}`)
+        message.error(formatUserError('添加失败', data.message))
         return
       }
       if (data.data?.length) {
@@ -275,7 +275,7 @@ async function addUploadFileSong() {
     selecteduploadSongs.value = []
     emit('added', added)
   } catch (err) {
-    message.error(`添加失败: ${err}`)
+    message.error(formatUserError('添加失败', err))
     console.error(err)
   } finally {
     emit('loadingChange', false)

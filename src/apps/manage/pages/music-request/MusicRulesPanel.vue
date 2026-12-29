@@ -310,7 +310,7 @@ onMounted(() => {
             v-model="draft.autoFallbackPlatform"
             type="switch"
             variant="none"
-            title="主平台无结果时自动回退备用平台"
+            title="主平台无结果时自动尝试其他平台"
             description="优先使用主平台，无版权或搜不到时自动按顺序尝试其他可用平台"
           />
 
@@ -337,7 +337,7 @@ onMounted(() => {
             type="switch"
             variant="none"
             title="闲置曲库轮播同步至 OBS"
-            description="开启后空闲播放本地/曲库BGM时也会在 OBS 挂件展示歌名与实时歌词"
+            description="开启后空闲播放本地/曲库 BGM 时也会在 OBS 组件展示歌名与实时歌词"
           />
 
           <Separator />
@@ -407,7 +407,7 @@ onMounted(() => {
             type="number"
             variant="none"
             title="最低粉丝牌等级"
-            description="设为 0 表示不限制牌子等级"
+            description="大于 0 时需佩戴达标粉丝牌方可点歌（大航海默认放行），设为 0 不限等级"
             :min="0"
             :max="40"
           />
@@ -471,7 +471,7 @@ onMounted(() => {
       <!-- 卡片 3：防刷限频、OBS 展示与冷却监控 -->
       <Card v-reveal="'section'">
         <CardHeader class="p-3.5 pb-2">
-          <CardTitle class="text-xs font-semibold">防刷限频与 OBS 展示</CardTitle>
+          <CardTitle class="text-xs font-semibold">点歌限制与 OBS 展示</CardTitle>
         </CardHeader>
         <CardContent class="p-3.5 pt-1 space-y-3">
           <SettingRow
@@ -595,7 +595,7 @@ onMounted(() => {
         <CardContent class="p-3.5 pt-1 space-y-3">
           <FormField
             label="添加屏蔽关键词"
-            description="命中歌名或歌手关键词的弹幕点歌将被拦截；观众拉黑可在待播列表屏蔽菜单或 B 站黑名单中管理"
+            description="命中歌名或歌手关键词的弹幕点歌将被拦截；观众拉黑可在待播列表屏蔽菜单或 B站黑名单中管理"
           >
             <div class="flex items-center gap-2">
               <Input

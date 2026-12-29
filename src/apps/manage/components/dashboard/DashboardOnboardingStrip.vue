@@ -109,7 +109,7 @@ function openClientDownload() {
               :class="step1Done ? 'text-emerald-500' : 'text-brand'"
             />
             <div class="min-w-0 space-y-0.5">
-              <div class="text-xs font-medium text-foreground">1. 绑定 B 站身份码</div>
+              <div class="text-xs font-medium text-foreground">1. 绑定B站身份码</div>
               <div class="text-[11px] text-muted-foreground">
                 {{ step1Done ? '已接入直播间' : '解锁弹幕点播、排队、投票与中控台' }}
               </div>
@@ -189,8 +189,8 @@ function openClientDownload() {
                   accountInfo.eventFetcherState?.online
                     ? '桌面客户端已连接'
                     : step3Done
-                      ? '已了解 OBS 挂件与客户端'
-                      : '网页与 OBS 直接可用，客户端可选后台常驻'
+                      ? '已了解 OBS 组件与桌面客户端'
+                      : '网页与 OBS 直接可用，桌面客户端可选后台常驻'
                 }}
               </div>
             </div>

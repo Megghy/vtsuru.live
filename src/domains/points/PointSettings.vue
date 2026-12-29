@@ -25,6 +25,7 @@ import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 import PointCustomGiftSection from './PointCustomGiftSection.vue'
 
@@ -148,7 +149,7 @@ async function loadOrgSetting() {
   } catch (err) {
     if (seq === orgLoadSeq) {
       orgRemoteSetting.value = null
-      toast.error(err instanceof Error ? err.message : `加载失败: ${err}`)
+      toast.error(formatUserError('加载失败', err))
     }
   } finally {
     if (seq === orgLoadSeq) {
@@ -199,7 +200,7 @@ async function saveAllSettings(): Promise<boolean> {
       toast.success('积分规则已保存')
       return true
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : `保存失败: ${err}`)
+      toast.error(formatUserError('保存失败', err))
       return false
     } finally {
       isSavingExtra.value = false
@@ -221,7 +222,7 @@ async function saveAllSettings(): Promise<boolean> {
     toast.success('积分规则已保存')
     return true
   } catch (err) {
-    toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('保存失败', err))
     return false
   } finally {
     isSavingExtra.value = false
@@ -268,7 +269,7 @@ async function toggleCheckInRankingPublic(enabled: boolean) {
     }
     toast.success(enabled ? '已开启公开签到排行榜' : '已关闭公开签到排行榜')
   } catch (err) {
-    toast.error(`切换失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('切换失败', err))
   } finally {
     isSavingPublicRanking.value = false
   }
@@ -356,7 +357,7 @@ defineExpose({ isDirty })
             <AssistantTriggerButton
               v-if="!orgId && canEdit"
               label="AI 配积分规则"
-              tooltip="用自然语言配置签到积分、连签奖励、礼物/SC 积分倍率或赛季重置参数"
+              tooltip="用自然语言配置签到积分、连签奖励、礼物/SC 积分倍率或赛季结算规则"
               prompt="请先读取我当前的积分规则（point），我想按下面的需求批量修改："
               entity-type="setting"
               entity-id="point"

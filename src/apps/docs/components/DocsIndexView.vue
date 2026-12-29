@@ -36,13 +36,13 @@ const categoryIcons: Record<DocCategoryId, Component> = {
       >
         <div class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand">
           <BookOpen class="size-3.5" />
-          VTsuru 使用说明书
+          VTsuru 文档中心
         </div>
         <h1 class="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          从第一次开播到全套直播间与小窝搭建
+          从账号接入到直播间与个人主页配置
         </h1>
         <p class="mt-2 max-w-2xl text-xs sm:text-sm leading-relaxed text-muted-foreground">
-          站点越做越大，功能多到有时候连我自己都快记不住开关藏在哪了——于是干脆写了这份说明书。重点功能都有示意图或可点击的小演示，遇到实在没看懂的地方随时去工单或群里戳我。
+          按使用流程整理 VTsuru 的功能说明与配置路径，重点章节附流程图与交互演示。未覆盖的问题可通过工单或交流群反馈。
         </p>
 
         <div class="mt-5 flex flex-wrap items-center gap-2.5">
@@ -74,7 +74,7 @@ const categoryIcons: Record<DocCategoryId, Component> = {
         <CommunityGroupBadge
           class="mt-5"
           variant="banner"
-          hint="文档里没覆盖的细节可以直接进群交流，问题排查请提交工单；个人势 / 小 V 也可查看免费技术支持说明。"
+          hint="未覆盖的细节可在交流群咨询，问题排查请提交工单；个人势主播也可查看免费技术支持说明。"
           show-feedback-action
           show-support-action
         />
@@ -130,7 +130,7 @@ const categoryIcons: Record<DocCategoryId, Component> = {
               </div>
 
               <div class="mt-3 flex items-center gap-1 text-[11px] font-medium text-brand">
-                <span>阅读说明</span>
+                <span>查看</span>
                 <ArrowRight class="size-3 transition-transform duration-150 group-hover:translate-x-0.5" />
               </div>
             </RouterLink>

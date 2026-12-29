@@ -370,7 +370,7 @@ function updateSubItemInheritFlag(
                 <FormField
                   v-if="sub.id != null"
                   label="款式试听 / 试看预览"
-                  extra="独立于主礼物，最多 3 个（支持音频、视频或 B 站链接）"
+                  extra="独立于主礼物，最多 3 个（支持音频、视频或 B站链接）"
                 >
                   <GoodsPreviewSection
                     :model-value="getSubPreviews(sub.id)"

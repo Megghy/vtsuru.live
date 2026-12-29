@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 type IconStyle = 'common' | 'all' | 'outline' | 'filled' | 'sharp' | 'logo'
 
@@ -87,7 +88,7 @@ async function loadCatalog() {
     const { USER_PAGE_NAV_ICON_NAMES } = await import('@/domains/user-page/pageIconLoaders')
     iconNames.value = USER_PAGE_NAV_ICON_NAMES
   } catch (error) {
-    loadError.value = (error as Error).message || String(error)
+    loadError.value = getUserErrorMessage(error, '加载图标列表失败，请重试')
   } finally {
     loading.value = false
   }

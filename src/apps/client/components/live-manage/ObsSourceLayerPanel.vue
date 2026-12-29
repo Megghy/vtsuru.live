@@ -3,6 +3,8 @@ import { ChevronDown, ChevronRight, Eye, EyeOff, Image as ImageIcon, Layers, Ref
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import type { RpcObsSceneItemRef } from '@/shared/rpc/contract'
 import { Badge } from '@/shared/ui/badge'
@@ -43,7 +45,7 @@ async function refreshItems() {
     const res = await obs.getSceneItems(effectiveScene.value)
     items.value = res.items
   } catch (err) {
-    toast.error(`读取 OBS 图层失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('读取 OBS 图层失败', err, 'obs'))
   } finally {
     loading.value = false
   }
@@ -56,7 +58,7 @@ async function toggleItemVisible(item: RpcObsSceneItemRef) {
     await obs.setSceneItemEnabled(effectiveScene.value, item.sceneItemId, next)
     item.enabled = next
   } catch (err) {
-    toast.error(`切换源显隐失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('切换源显隐失败', err, 'obs'))
   }
 }
 
@@ -74,7 +76,7 @@ async function loadFilters(sourceName: string) {
     const list = await obs.getSourceFilters(sourceName)
     filtersBySource.value = { ...filtersBySource.value, [sourceName]: list }
   } catch (err) {
-    toast.error(`读取滤镜失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('读取滤镜失败', err, 'obs'))
   } finally {
     loadingFilters.value = { ...loadingFilters.value, [sourceName]: false }
   }
@@ -85,7 +87,7 @@ async function toggleFilter(sourceName: string, filter: SourceFilterItem, enable
     await obs.setSourceFilterEnabled(sourceName, filter.filterName, enabled)
     filter.filterEnabled = enabled
   } catch (err) {
-    toast.error(`切换滤镜状态失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('切换滤镜状态失败', err, 'obs'))
   }
 }
 
@@ -180,7 +182,7 @@ watch(
           size="icon-xs"
           variant="outline"
           :disabled="loading"
-          title="刷新图层列表"
+          aria-label="刷新图层列表"
           @click="refreshItems"
         >
           <RefreshCw
@@ -213,7 +215,7 @@ watch(
             size="icon-xs"
             variant="ghost"
             class="shrink-0"
-            :title="expandedSources[item.sourceName] ? '收起滤镜' : '展开滤镜'"
+            :aria-label="expandedSources[item.sourceName] ? '收起滤镜' : '展开滤镜'"
             @click="toggleExpandSource(item.sourceName)"
           >
             <ChevronDown
@@ -232,7 +234,7 @@ watch(
             :variant="item.enabled ? 'ghost' : 'secondary'"
             class="shrink-0"
             :class="item.enabled ? 'text-foreground' : 'text-muted-foreground'"
-            :title="item.enabled ? '点击隐藏源' : '点击显示源'"
+            :aria-label="item.enabled ? '隐藏源' : '显示源'"
             @click="toggleItemVisible(item)"
           >
             <Eye
@@ -273,7 +275,7 @@ watch(
             :variant="previewBySource[item.sourceName] ? 'default' : 'ghost'"
             class="shrink-0"
             :disabled="loadingPreview[item.sourceName]"
-            title="预览该源单帧画面"
+            aria-label="预览该源单帧画面"
             @click="snapSourcePreview(item.sourceName)"
           >
             <ImageIcon class="size-3.5" />

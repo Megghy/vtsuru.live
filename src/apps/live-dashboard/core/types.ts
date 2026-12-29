@@ -73,7 +73,7 @@ export const PANEL_META: Record<PanelId, PanelMeta> = {
   vote: { id: 'vote', title: '投票', description: '发起并控制直播间实时投票', category: 'interact' },
   song_request: { id: 'song_request', title: '点歌', description: '管理待唱队列与演唱进度', category: 'interact' },
   queue: { id: 'queue', title: '排队', description: '管理观众连麦/上车排队', category: 'interact' },
-  question_box: { id: 'question_box', title: '提问箱', description: '速览未读棉花糖并投屏 OBS', category: 'interact' },
+  question_box: { id: 'question_box', title: '提问箱', description: '查看未读提问并投屏 OBS', category: 'interact' },
   point_redeem: { id: 'point_redeem', title: '积分核销', description: '实时处理观众积分商城兑换订单', category: 'interact' },
   video_collect: { id: 'video_collect', title: '视频征集', description: '按顺序浏览已通过投稿并标记已看', category: 'interact' },
   lottery: { id: 'lottery', title: '抽奖控台', description: '站内弹幕抽奖与天选时刻合一', category: 'interact' },

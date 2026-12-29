@@ -449,7 +449,7 @@ function isDynamicUserValid(u: LotteryUserInfo) {
 async function fetchDynamicUsers() {
   const dynamicId = inputDynamicId.value
   if (!dynamicId) {
-    message.error('请输入正确的 B 站动态 ID 或链接')
+    message.error('请输入正确的 B站动态 ID 或链接')
     return
   }
   isDynamicLoading.value = true
@@ -581,7 +581,7 @@ onUnmounted(() => {
   <div class="space-y-4 w-full">
     <ManagePageHeader
       title="抽奖管理"
-      subtitle="支持直播间实时抽奖（可同步至 OBS）与 B 站动态评论、转发抽奖"
+      subtitle="支持直播间实时抽奖（可同步至 OBS）与 B站动态评论、转发抽奖"
       :links="activeMainTab === 'live' ? [
         {
           label: 'OBS 浏览器源地址',
@@ -849,7 +849,7 @@ onUnmounted(() => {
               <div class="flex items-center gap-1.5 flex-1 min-w-[280px]">
                 <Input
                   v-model="inputDynamic"
-                  placeholder="输入 B 站动态 ID 或动态链接（如 https://t.bilibili.com/123456）"
+                  placeholder="输入 B站动态 ID 或动态链接（如 https://t.bilibili.com/123456）"
                   class="flex-1"
                 />
                 <Button

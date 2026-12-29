@@ -3,6 +3,7 @@ import { computed, inject, provide, ref } from 'vue'
 
 import { isLoggedIn } from '@/api/account'
 import { getApiOrgOrgId } from '@/api/generated/org/org'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import type { OrgInfoModel } from '../types'
 import { hasOrgPermission, OrgPermissions } from '../types'
@@ -101,13 +102,13 @@ export function provideOrgContext(orgId: Ref<number>): OrgContext {
       }
       orgInfo.value = null
       orgName.value = ''
-      orgError.value = resp.message || '无法加载组织信息或你不是该组织成员'
+      orgError.value = getUserErrorMessage(resp.message, '无法加载组织信息或你不是该组织成员')
       return false
     } catch (err) {
       if (seq !== loadSeq || targetOrgId !== orgId.value) return false
       orgInfo.value = null
       orgName.value = ''
-      orgError.value = err instanceof Error ? err.message : '加载组织信息失败'
+      orgError.value = getUserErrorMessage(err, '加载组织信息失败')
       return false
     } finally {
       if (seq === loadSeq) {

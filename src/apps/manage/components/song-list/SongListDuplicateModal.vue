@@ -16,7 +16,7 @@ import {
 } from '@/shared/ui/dialog'
 import { Empty } from '@/shared/ui/empty'
 import { ScrollArea } from '@/shared/ui/scroll-area'
-import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 
 const props = defineProps<{
   open: boolean
@@ -91,10 +91,10 @@ async function mergeGroup(group: DuplicateGroup) {
       toast.success(`已合并 ${duplicateKeys.length} 首重复曲目至《${res.data.name}》`)
       emit('merged', { primary: res.data, removedKeys: duplicateKeys })
     } else {
-      toast.error(res.message || '合并失败')
+      toast.error(getUserErrorMessage(res.message, '合并失败'))
     }
   } catch (err) {
-    toast.error(`合并失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('合并失败', err))
   } finally {
     mergingGroup.value = null
   }
@@ -119,7 +119,7 @@ async function mergeGroup(group: DuplicateGroup) {
 
       <Empty
         v-if="duplicateGroups.length === 0"
-        description="太棒了，当前曲库未发现重复曲目"
+        description="当前曲库未发现重复曲目"
         class="py-10"
       />
 

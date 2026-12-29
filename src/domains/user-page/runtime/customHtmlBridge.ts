@@ -47,13 +47,13 @@ interface VtsuruGiftItem {id:number;name:string;price:number;coinType:string;img
 interface VtsuruBiliProfile {name?:string;face?:string;sign?:string;top_photo?:string;top_photo_v2?:string;fans?:number;follower?:number;follower_count?:number;attention?:number;friend?:number;archive_count?:number;video?:number;likes?:number;like_num?:number;level?:number;pendant?:{image?:string;image_enhance?:string;image_enhance_frame?:string};nameplate?:{image?:string;name?:string};level_info?:{current_level?:number};official?:{title?:string;desc?:string};Official?:{title?:string;desc?:string};official_verify?:{desc?:string};vip?:{label?:{text?:string}}}
 interface VtsuruPageContext {streamer:{id:number;name:string;biliId:number;roomId:number;faceUrl:string;title:string;bio:string;isStreaming:boolean;enabledFeatures:string[]};bili:VtsuruBiliProfile|null;theme:VtsuruTheme;page:{slug:string|null;mode:'block'|'custom';immersive:boolean}}
 interface VtsuruSandboxSdk {
-/** 当前主播、公开 B 站资料、主题与页面信息。 */
+/** 当前主播、公开B站资料、主题与页面信息。 */
 getContext():Promise<VtsuruPageContext>;
 /** 主播歌单，默认最多 50 首，limit 最大 100。 */
 getSongs(filter?:{keyword?:string;language?:string;tag?:string;scOnly?:boolean;guardOnly?:boolean;offset?:number;limit?:number}):Promise<{total:number;items:VtsuruSong[];languages:string[];tags:string[]}>;
 /** 当前点歌队列及公开点歌设置。 */
 getSongRequestState():Promise<{songs:{id:number;songName:string;song?:VtsuruSong;status:number;from:number;createAt:number;finishAt?:number|null;requestBy?:string|null}[];setting:{orderPrefix:string;allowFromWeb:boolean;allowAnonymousFromWeb:boolean;enableOnStreaming:boolean;queueMaxSize:number}|null}>;
-/** 主播日程与 B 站直播预约。 */
+/** 主播日程与B站直播预约。 */
 getSchedule(options?:{year?:number;week?:number}):Promise<{weeks:VtsuruScheduleWeek[];reserves:VtsuruReserve[];liveRoomUrl:string}>;
 /** 签到排行，count 范围 1 至 100。 */
 getCheckInRanking(options?:{count?:number;monthly?:boolean}):Promise<{keyword:string;totalRanking:VtsuruRankingItem[];monthlyRanking:VtsuruRankingItem[]}>;

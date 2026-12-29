@@ -184,10 +184,10 @@ const {
   isLoading,
 })
 const seoTitle = computed(() => {
-  if (loadStatus.value === 'not-found') return '用户页面不存在 · VTSURU'
-  if (loadStatus.value === 'error') return '用户页面加载失败 · VTSURU'
+  if (loadStatus.value === 'not-found') return '用户页面不存在 · VTsuru'
+  if (loadStatus.value === 'error') return '用户页面加载失败 · VTsuru'
   const pageLabel = pageSlugTitle.value || String(route.meta.title || '主页')
-  return userInfo.value ? `${pageLabel} · ${userInfo.value.name} · VTSURU` : `${pageLabel} · VTSURU`
+  return userInfo.value ? `${pageLabel} · ${userInfo.value.name} · VTsuru` : `${pageLabel} · VTsuru`
 })
 
 const pageSlugTitle = computed(() => {
@@ -200,8 +200,8 @@ const pageSlugTitle = computed(() => {
 const seoDescription = computed(() => {
   const pageDescription = currentUserPageConfig.value?.description?.trim()
   if (pageDescription) return pageDescription
-  if (userInfo.value) return `${userInfo.value.name} 的 VTSURU 公开主页`
-  return 'VTSURU 公开用户页面'
+  if (userInfo.value) return `${userInfo.value.name} 的 VTsuru 公开主页`
+  return 'VTsuru 公开主页'
 })
 
 const seoImage = computed(() => {

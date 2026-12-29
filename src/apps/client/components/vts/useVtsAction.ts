@@ -1,3 +1,4 @@
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { useMessage } from '@/shared/utils'
 
 export function useVtsAction() {
@@ -9,7 +10,7 @@ export function useVtsAction() {
       if (successMsg) message.success(successMsg)
       return result
     } catch (err) {
-      message.error(err instanceof Error ? err.message : String(err))
+      message.error(getClientErrorMessage(err, 'VTube Studio 操作失败，请检查连接状态', 'vts'))
     }
   }
 

@@ -63,7 +63,7 @@ async function navigateCheck(target: CheckTarget) {
     <ClientPageHeader
       v-reveal="'section'"
       title="直播管理"
-      description="管理 B 站直播间标题、分区、封面与推流码，联动控制 OBS 本地推流"
+      description="管理 B站直播间标题、分区、封面与推流码，联动控制 OBS 本地推流"
     >
       <template #actions>
         <Badge

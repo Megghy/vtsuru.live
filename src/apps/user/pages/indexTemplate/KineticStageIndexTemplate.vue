@@ -195,7 +195,7 @@ export const Config = defineTemplateConfig([])
                     :is="BilibiliIcon"
                     class="size-4 fill-current"
                   />
-                  <span>B 站空间</span>
+                  <span>B站空间</span>
                 </Button>
                 <Button
                   v-if="isOwner"

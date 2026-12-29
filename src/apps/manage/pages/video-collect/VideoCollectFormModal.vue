@@ -292,7 +292,7 @@ function submit() {
             type="switch"
             variant="compact"
             title="允许游客投稿"
-            description="未绑定 B 站也可提交"
+            description="未绑定 B站也可提交"
             v-model="model.allowUnregisteredUser"
           />
         </div>
@@ -366,7 +366,7 @@ function submit() {
                       {{
                         model.allowedPartitions.length
                           ? `已选择 ${model.allowedPartitions.length} 个分区，点击继续添加或调整`
-                          : '从 B 站新版分区列表选择（留空不限制）'
+                          : '从 B站新版分区列表选择（留空不限制）'
                       }}
                     </span>
                     <ChevronDown class="size-3.5 shrink-0 opacity-60" />
@@ -395,7 +395,7 @@ function submit() {
                       v-else-if="filteredZones.length === 0"
                       class="py-6 text-center text-xs text-muted-foreground"
                     >
-                      未找到匹配的 B 站分区
+                      未找到匹配的 B站分区
                     </div>
                     <div
                       v-for="zone in filteredZones"

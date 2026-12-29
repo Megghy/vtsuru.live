@@ -65,7 +65,7 @@ function removeUsername(index: number) {
       <div class="flex items-center gap-2">
         <Input
           v-model="tempUsername"
-          placeholder="输入 B 站用户昵称后回车添加..."
+          placeholder="输入 B站用户昵称后回车添加..."
           class="flex-1"
           @keyup.enter="addUsername"
         />

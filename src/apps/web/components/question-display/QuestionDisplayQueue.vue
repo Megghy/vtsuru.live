@@ -381,7 +381,7 @@ defineExpose({ scrollToCurrent })
 
         <Empty
           v-else
-          :description="onlyPlaylist ? '待读队列为空，点击左侧列表的加入按钮添加' : '没有符合条件的提问'"
+          :description="onlyPlaylist ? '待读队列为空，可从提问列表加入待读项' : '没有符合条件的提问'"
           class="py-16 px-4"
         />
       </ScrollArea>

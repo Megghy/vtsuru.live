@@ -6,6 +6,7 @@ import { useAccount } from '@/api/account'
 import type { ResponseObsSyncState } from '@/api/generated/model'
 import { getObsSyncState, ObsSyncConflict, updateObsSyncState } from '@/api/obs-store'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useRealtimeTopic } from '@/shared/realtime'
 
@@ -162,7 +163,7 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   }
   function fail(error: unknown) {
     lastSyncError.value = true
-    errorMessage.value = error instanceof Error ? error.message : String(error)
+    errorMessage.value = getUserErrorMessage(error, '状态同步失败，请稍后重试')
   }
   async function poll(epoch = generation) {
     if (

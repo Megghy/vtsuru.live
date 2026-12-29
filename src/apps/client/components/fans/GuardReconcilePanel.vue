@@ -14,6 +14,8 @@ import {
 import { computed, reactive, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import {
   type GuardReconcileEntry,
   type GuardReconcileResponse,
@@ -132,7 +134,7 @@ const totalStreamCount = computed(() => {
 const progressLabel = computed(() => {
   const p = progress.value
   if (!p) return '正在准备拉取...'
-  const waitText = p.waitingReady ? '（B 站后台生成数据中，自动轮询等待）' : ''
+  const waitText = p.waitingReady ? '（B站后台生成数据中，正在等待生成）' : ''
   const pageText = p.totalPage > 0 ? ` 第 ${p.page}/${p.totalPage} 页` : ''
   return `拉取 ${p.monthLabel} (${p.monthIndex}/${p.monthTotal})${pageText} · 已获取 ${p.fetchedCount} 条${waitText}`
 })
@@ -208,7 +210,7 @@ async function runReconcile() {
     resetDecisionsAndSelections(reconcileRes)
 
     if (streamItems.length === 0) {
-      toast.info('所选日期范围内 B 站主播后台无大航海流水')
+      toast.info('所选日期范围内 B站主播后台无大航海流水')
     } else if (reconcileRes.missing.length === 0 && reconcileRes.needsConfirm.length === 0) {
       toast.success(`核对完成：${streamItems.length} 条大航海流水已全部记录在库`)
     } else {
@@ -222,7 +224,7 @@ async function runReconcile() {
       return
     }
     toast.error('拉取或对账失败', {
-      description: err instanceof Error ? err.message : String(err),
+      description: getClientErrorMessage(err, '请检查 B站账号登录状态和网络后重试', 'bili'),
     })
   } finally {
     fetching.value = false
@@ -289,7 +291,7 @@ async function handleSyncSelected() {
     await runReconcile()
   } catch (err) {
     toast.error('同步舰长事件失败', {
-      description: err instanceof Error ? err.message : String(err),
+      description: getClientErrorMessage(err, '请稍后重试'),
     })
   } finally {
     syncing.value = false
@@ -339,7 +341,7 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
               主播后台大航海流水对账与补录
             </CardTitle>
             <CardDescription class="text-[11px]">
-              直连 B 站主播中心收礼流水，逐笔核对站内舰长事件；若遇改名且时间相近将单独列出供手动确认
+              直连 B站主播中心收礼流水，逐笔核对站内舰长事件；若遇改名且时间相近将单独列出供手动确认
             </CardDescription>
           </div>
           <div class="flex items-center gap-1.5">
@@ -421,7 +423,7 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
         <!-- 尚未对账的空态 -->
         <Empty
           v-else-if="!result"
-          description="选择日期范围后点击「拉取并对账」，自动比对 B 站主播后台流水与站内舰长事件"
+          description="选择日期范围后点击「拉取并对账」，自动比对 B站主播后台流水与站内舰长事件"
         />
 
         <template v-else>
@@ -431,7 +433,7 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
               variant="outline"
               class="tabular-nums"
             >
-              B 站后台流水 {{ totalStreamCount }} 笔
+              B站后台流水 {{ totalStreamCount }} 笔
             </Badge>
             <Badge
               variant="outline"
@@ -533,9 +535,9 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                   class="rounded-md border border-amber-500/40 bg-amber-500/5 p-2.5 space-y-2"
                 >
                   <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2 items-center">
-                    <!-- 左侧：B 站后台记录 -->
+                    <!-- 左侧：B站后台记录 -->
                     <div class="rounded-md border border-border bg-card p-2 min-w-0">
-                      <div class="text-[11px] text-muted-foreground mb-1">B 站主播后台流水</div>
+                      <div class="text-[11px] text-muted-foreground mb-1">B站主播后台流水</div>
                       <div class="flex items-center gap-2 min-w-0">
                         <img
                           :src="entry.streamItem.face || AVATAR_URL + entry.streamItem.uid"
@@ -718,14 +720,14 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                     variant="compact"
                     type="switch"
                     title="同步补发上舰积分"
-                    description="按积分设置中的舰长/提督/总督分值补发（自动幂等防重）"
+                    description="按积分设置中的舰长/提督/总督分值补发（已发放记录不会重复补发）"
                   />
                   <SettingRow
                     v-model="grantRewards"
                     variant="compact"
                     type="switch"
                     title="同步触发上舰自动发放权益"
-                    description="按已启用的上舰发放规则补发商品权益（受规则频次与幂等保护）"
+                    description="按已启用的上舰发放规则补发商品权益（按规则频次上限发放，不重复补发）"
                   />
                 </div>
 

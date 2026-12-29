@@ -61,8 +61,8 @@ const roomAreaText = computed(() => {
 })
 
 const cookieWarning = computed(() => {
-  if (!biliCookie.hasBiliCookie) return '尚未同步 B 站 Cookie，可能无法修改标题、开播或发送弹幕'
-  if (!biliCookie.isCookieValid) return 'B 站 Cookie 已失效，建议先前往「账号与凭据」重新扫码'
+  if (!biliCookie.hasBiliCookie) return '尚未同步 B站 Cookie，可能无法修改标题、开播或发送弹幕'
+  if (!biliCookie.isCookieValid) return 'B站 Cookie 已失效，建议先前往「账号与凭据」重新扫码'
   return ''
 })
 
@@ -325,7 +325,7 @@ function navigateTo(target: RouteLocationRaw) {
           <button
             type="button"
             class="group text-left rounded-md border border-border bg-card p-2 space-y-1 transition-colors hover:border-primary/60 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            title="前往 EventFetcher 采集配置"
+            aria-label="前往事件采集配置"
             @click="navigateTo({ name: 'client-fetcher' })"
           >
             <div class="flex-between gap-1">

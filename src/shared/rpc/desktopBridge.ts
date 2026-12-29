@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 
 import { isTauri } from '@/shared/platform'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import type { RpcClient, RpcHealth } from '@/shared/rpc/client'
 import { connectLocalFetcher, probeLocalFetcher } from '@/shared/rpc/client'
 import type {
@@ -110,7 +111,7 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
         health = await probeLocalFetcher(force ? 1000 : 450)
       } catch (err) {
         lastFailedProbeAt = Date.now()
-        clearRpcConnection(err instanceof Error ? err.message : String(err))
+        clearRpcConnection(getUserErrorMessage(err, '无法连接桌面客户端'))
         return false
       }
       if (!health) {
@@ -160,7 +161,7 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
       return true
     } catch (err) {
       lastFailedProbeAt = Date.now()
-      clearRpcConnection(err instanceof Error ? err.message : String(err))
+      clearRpcConnection(getUserErrorMessage(err, '无法连接桌面客户端'))
       return false
     } finally {
       desktopBridgeProbing.value = false
@@ -171,11 +172,21 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
   return inFlightProbe
 }
 
-async function ensureRpcClient(requireConnectedError = '未连接本地桌面客户端（vtsuru-fetcher-client）'): Promise<RpcClient> {
+const GENERIC_OFFLINE_BRIDGE_ERRORS = new Set([
+  '无法连接桌面客户端',
+  '无法连接本地桌面客户端',
+  '未检测到运行中的桌面客户端',
+])
+
+async function ensureRpcClient(requireConnectedError = '请先在后台启动桌面客户端'): Promise<RpcClient> {
   if (rpcClientRef.value) return rpcClientRef.value
   const ok = await refreshDesktopBridgeAvailability(true)
   if (!ok || !rpcClientRef.value) {
-    throw new Error(desktopBridgeError.value || requireConnectedError)
+    const specificError = desktopBridgeError.value?.trim()
+    if (specificError && !GENERIC_OFFLINE_BRIDGE_ERRORS.has(specificError)) {
+      throw new Error(specificError)
+    }
+    throw new Error(requireConnectedError || '请先在后台启动桌面客户端')
   }
   return rpcClientRef.value
 }
@@ -185,7 +196,7 @@ export async function desktopHttpRequest(req: RpcHttpRequest): Promise<RpcHttpRe
     const reg = await getRegistry()
     return reg.executeHostHttpRequest(req)
   }
-  const client = await ensureRpcClient('httpRequest 需要桌面客户端在本地运行')
+  const client = await ensureRpcClient('请先在后台启动桌面客户端')
   return client.rpc.httpRequest(req)
 }
 
@@ -194,7 +205,7 @@ export async function desktopCreateStreamProxy(req: RpcStreamProxyRequest): Prom
     const reg = await getRegistry()
     return reg.executeHostStreamProxy(req)
   }
-  const client = await ensureRpcClient('createStreamProxy 需要桌面客户端在本地运行')
+  const client = await ensureRpcClient('请先在后台启动桌面客户端')
   return client.rpc.createStreamProxy(req)
 }
 
@@ -209,7 +220,7 @@ export async function desktopInvokeInternal<TResult = unknown>(
       writeAllowed: true,
     })
   }
-  const client = await ensureRpcClient('invokeInternal 需要桌面客户端在本地运行')
+  const client = await ensureRpcClient('请先在后台启动桌面客户端')
   return client.rpc.invokeInternal<TResult>(action, payload)
 }
 

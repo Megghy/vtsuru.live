@@ -3,6 +3,8 @@ import { Filter, History, Megaphone, Monitor, Palette, RefreshCw, RotateCcw, Sen
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { getApiLiveGetAll, getApiLiveRanking } from '@/api/generated/live/live'
 import type { ResponseLiveInfoModel, ResponseLiveRankingEntryModel } from '@/api/generated/model'
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
@@ -144,7 +146,7 @@ async function loadHistory() {
     await loadHistoryRanking()
     isHistoryLoaded.value = true
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '加载历史榜单失败')
+    toast.error(getClientErrorMessage(error, '加载历史榜单失败'))
   } finally {
     isHistoryLoading.value = false
   }
@@ -158,7 +160,7 @@ async function onHistoryLiveChange(val: unknown) {
   try {
     await loadHistoryRanking()
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '加载历史榜单失败')
+    toast.error(getClientErrorMessage(error, '加载历史榜单失败'))
   } finally {
     isRankingLoading.value = false
   }

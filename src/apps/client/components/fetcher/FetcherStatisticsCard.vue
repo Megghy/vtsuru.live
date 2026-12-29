@@ -231,7 +231,7 @@ const formattedSentSize = computed(() => {
 
       <Empty
         v-else
-        description="EventFetcher 未连接，连接后将显示实时速率与会话分布"
+        description="事件采集未连接，连接后将显示实时速率与会话分布"
         class="py-6"
       />
     </CardContent>

@@ -6,6 +6,7 @@ import { type BiliSpaceVideoItem, fetchBiliSpaceVideos } from '@/api/bili-extra'
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import BlockCard from '../../BlockCard.vue'
 
@@ -79,7 +80,7 @@ watch(
         seasonId: seasonId || undefined,
       })
     } catch (err) {
-      errorText.value = err instanceof Error ? err.message : '加载 B 站投稿失败'
+      errorText.value = getUserErrorMessage(err, '加载B站投稿失败')
     } finally {
       loading.value = false
     }
@@ -134,7 +135,7 @@ watch(
         v-else-if="videos.length === 0"
         class="text-xs text-muted-foreground text-center py-6"
       >
-        暂无同步到的 B 站视频投稿
+        暂无同步到的B站视频投稿
       </div>
 
       <div

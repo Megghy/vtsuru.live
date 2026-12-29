@@ -40,7 +40,7 @@ function trackPromoClick(target: 'home' | 'obs-store' | 'create-page') {
           class="size-4 shrink-0"
           decoding="async"
         />
-        <span class="truncate">由 VTsuru 驱动</span>
+        <span class="truncate">由 VTsuru 提供支持</span>
       </RouterLink>
 
       <div
@@ -70,7 +70,7 @@ function trackPromoClick(target: 'home' | 'obs-store' | 'create-page') {
           class="inline-flex items-center gap-1 font-medium text-primary no-underline transition-opacity hover:opacity-80"
           @click="trackPromoClick('create-page')"
         >
-          <span>{{ isLoggedIn ? '管理我的主页' : '免费创建同款主播主页' }}</span>
+          <span>{{ isLoggedIn ? '管理我的主页' : '创建我的主播主页' }}</span>
           <ArrowUpRight class="size-3.5 shrink-0" />
         </RouterLink>
       </div>

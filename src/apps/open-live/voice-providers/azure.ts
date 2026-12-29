@@ -49,7 +49,7 @@ export class AzureVoiceProvider implements VoiceProvider {
           const gender = v.Gender || v.gender || ''
           const isMultilingual = shortName.toLowerCase().includes('multilingual')
           return {
-            label: `[${localeName}] ${localName} (${gender === 'Male' ? '男' : '女'})${isMultilingual ? ' 🌍' : ''}`,
+            label: `[${localeName}] ${localName} (${gender === 'Male' ? '男' : '女'})${isMultilingual ? ' · 多语种' : ''}`,
             value: shortName,
             meta: { locale: v.Locale || v.locale || '' },
           }

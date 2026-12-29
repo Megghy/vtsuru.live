@@ -182,7 +182,7 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
   )
   const voiceDisabledReason = computed(() => {
     if (!allowUploadVoice.value) return '未开启语音留言'
-    if (!allowUnregistedVoice.value && !isIdentified.value) return '仅已登录或 B 站认证用户可发送语音'
+    if (!allowUnregistedVoice.value && !isIdentified.value) return '仅已登录或B站认证用户可发送语音'
     if (voiceRestrictToTags.value && !isVoiceAllowedForCurrentTag.value) {
       if (voiceAllowedTags.value.length === 0) return '当前没有开放语音留言的话题'
       return draft.value.tag ? '当前话题不支持语音留言' : '请先选择支持语音的话题'
@@ -244,7 +244,7 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     if (isSelf.value || isSending.value || cooldownSeconds.value > 0) return ''
     if (isPaused.value) return '当前暂停接收新提问'
     if (isVoiceRecording.value) return '请先完成或取消录音'
-    if (!allowUnregistedUser.value && !isIdentified.value) return '需先登录或完成 B 站认证'
+    if (!allowUnregistedUser.value && !isIdentified.value) return '需先登录或完成B站认证'
     if (mustUseRealName.value && draft.value.isAnonymous) return '需以当前身份实名提交'
     if (hasInvalidAttachedVoice.value) return voiceDisabledReason.value || '当前无法附带语音留言'
     if (!isIdentified.value && !isValidEmail(draft.value.anonymousEmail)) return '邮箱格式不正确'
@@ -363,7 +363,7 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
       })
       if (response.code !== 200) throw new Error(response.message)
 
-      // 未登录站内账号（含纯 B 站认证访客）写入本地提问历史
+      // 未登录站内账号（含纯B站认证访客）写入本地提问历史
       if (!isUserLoggedIn.value) {
         history.add({
           id: `local-${Date.now()}-${crypto.randomUUID()}`,

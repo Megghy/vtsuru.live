@@ -158,7 +158,7 @@ function submit() {
             >
               <UserAutocompleteSelect
                 v-model:value="targetUserId"
-                :placeholder="`输入 B 站 UID / 用户名搜索${kind === 'member' ? '成员' : '主播'}`"
+                :placeholder="`输入B站 UID / 用户名搜索${kind === 'member' ? '成员' : '主播'}`"
               />
             </FormField>
 

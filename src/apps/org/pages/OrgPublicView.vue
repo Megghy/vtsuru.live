@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { unwrapOk } from '@/api/query'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -84,7 +85,7 @@ async function load() {
     }
   } catch (err) {
     page.value = null
-    error.value = err instanceof Error ? err.message : '公开页面不存在或未开启对外展示'
+    error.value = getUserErrorMessage(err, '公开页面不存在或未开启对外展示')
   } finally {
     loading.value = false
   }

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import type { CookieCloudConfig } from '@/apps/client/utils/cookieCloud'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { fetchNeteaseCookieFromCloud } from '@/apps/client/utils/cookieCloud'
 import { isTauri } from '@/shared/config/api'
 import { clientCapabilities, initClientVersion } from '@/shared/config/clientVersion'
@@ -94,7 +95,7 @@ export const useNeteaseAccount = defineStore('client.neteaseAccount', () => {
       if (msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('unknown command')) {
         isSupported.value = false
       }
-      lastError.value = msg
+      lastError.value = getClientErrorMessage(err, '检查网易云账号状态失败')
       return status.value
     } finally {
       isChecking.value = false

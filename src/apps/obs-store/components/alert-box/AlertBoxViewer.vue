@@ -50,6 +50,9 @@ import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { formatUserError } from '@/shared/utils'
+
+import { useObsWorkbench } from '../../sync/previewContext'
 
 import AlertBoxDisplay from './AlertBoxDisplay.vue'
 import {
@@ -217,10 +220,10 @@ async function uploadMediaAsset(file: File, kind: 'image' | 'audio', tag: string
       toast.success(kind === 'image' ? '动图/立绘已上传' : '感谢语音已上传')
       return uploadedUrl
     }
-    toast.error(res.message || '上传失败')
+    toast.error(formatUserError('上传失败', res.message))
     return null
   } catch (err) {
-    toast.error(`上传失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('上传失败', err))
     return null
   } finally {
     uploadingKind.value = null
@@ -717,7 +720,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('站内事件监听已开启；直播间事件需先在弹幕姬或中控台连接')
+        toast.warning('站内事件监听已开启；直播间事件需先在弹幕机或中控台连接')
       }
     } else {
       unbindDanmaku()
@@ -734,7 +737,17 @@ onMounted(() => {
   document.addEventListener('visibilitychange', handleVisibilityCelebrationCheck)
 })
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'gift' || kind === 'sc' || kind === 'guard' || kind === 'follow') {
+      handleSimulate(kind)
+    }
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   celebrationSyncSeq++
   unbindDanmaku()
   if (midnightTimer) {
@@ -883,7 +896,7 @@ onUnmounted(() => {
               <div class="flex items-center gap-1.5">
                 <Input
                   :model-value="mediaUrlDraft"
-                  placeholder="https://... 或点击右侧上传"
+                  placeholder="输入图片链接或上传"
                   :aria-invalid="Boolean(mediaUrlError)"
                   class="flex-1 min-w-0"
                   @update:model-value="handleMediaUrlInput"

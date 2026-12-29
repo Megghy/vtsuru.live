@@ -42,7 +42,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import {
   getMyAuthorizedOrgs,
@@ -99,7 +99,7 @@ async function loadMyOrgs() {
   try {
     orgs.value = unwrapOk((await getApiOrgMy()) as any, '加载组织列表失败')
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载组织列表失败'
+    const msg = getUserErrorMessage(err, '加载组织列表失败')
     loadError.value = msg
     toast.error(msg)
   } finally {
@@ -153,7 +153,7 @@ async function createOrg() {
     showCreateModal.value = false
     await loadMyOrgs()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '创建失败')
+    toast.error(getUserErrorMessage(err, '创建失败'))
   } finally {
     creating.value = false
   }
@@ -170,7 +170,7 @@ async function togglePointManage(item: MyAuthorizedOrgItem, nextVal: boolean) {
     item.allowPointManage = nextVal
     toast.success(nextVal ? '已允许该组织代管积分与订单' : '已关闭该组织的积分与订单代管权限')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '更新权限失败')
+    toast.error(getUserErrorMessage(err, '更新权限失败'))
   } finally {
     updatingPermOrgId.value = null
   }
@@ -187,7 +187,7 @@ async function toggleScheduleManage(item: MyAuthorizedOrgItem, nextVal: boolean)
     item.allowScheduleManage = nextVal
     toast.success(nextVal ? '已允许该组织代编辑周日程' : '已关闭该组织的周日程代编辑权限')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '更新权限失败')
+    toast.error(getUserErrorMessage(err, '更新权限失败'))
   } finally {
     updatingPermOrgId.value = null
   }
@@ -202,7 +202,7 @@ async function confirmRevokeAuth() {
     revokingOrg.value = null
     await loadAuthorizedOrgs()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '撤销授权失败')
+    toast.error(getUserErrorMessage(err, '撤销授权失败'))
   } finally {
     revokingBusy.value = false
   }

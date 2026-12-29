@@ -30,7 +30,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { Tag } from '@/shared/ui/tag'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { isDarkMode, useMessage } from '@/shared/utils'
+import { formatUserError, isDarkMode, useMessage } from '@/shared/utils'
 
 import '@/domains/song-list/templates/songListTheme.css'
 import { schedulePreviewData, songListPreviewData } from './templatePreviewData'
@@ -73,7 +73,7 @@ const workspaceHeight = computed(() => {
   return height > 320 ? `${height}px` : '320px'
 })
 
-// 预览头部展示用的 B 站用户信息
+// 预览头部展示用的 B站用户信息
 const biliUserInfo = ref()
 onMounted(async () => {
   if (!accountInfo.value?.biliId) return
@@ -94,7 +94,7 @@ onMounted(async () => {
     userPageSettings.value = await fetchUserPagesSettingsByUserId(accountInfo.value.id)
   } catch (err) {
     console.error('加载展示页主题失败:', err)
-    message.warning('展示页主题加载失败，当前预览使用默认主题')
+    message.warning('个人主页主题加载失败，当前预览使用默认主题')
   }
 })
 
@@ -239,10 +239,10 @@ async function loadConfig(name: string, defaults: Record<string, unknown>) {
     } else if (response.code === 404) {
       configDataCache.value[name] = { ...defaults }
     } else {
-      message.error(`获取模板配置失败: ${response.message}`)
+      message.error(formatUserError('获取模板配置失败', response.message))
     }
   } catch (err) {
-    message.error(`获取模板配置失败: ${err}`)
+    message.error(formatUserError('获取模板配置失败', err))
   }
 }
 
@@ -277,7 +277,7 @@ async function setAsDisplayTemplate() {
       message.success('已设为展示模板')
     }
   } catch (err) {
-    message.error(`保存失败: ${err}`)
+    message.error(formatUserError('保存失败', err))
   } finally {
     isSaving.value = false
   }

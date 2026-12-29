@@ -62,7 +62,7 @@ async function loadAnalytics() {
     if (res.code === 200 && res.data) {
       analytics.value = res.data
     } else {
-      toast.error(res.message || '加载积分统计失败')
+      toast.error(getUserErrorMessage(res.message, '加载积分统计失败'))
     }
   } catch (err) {
     if (seq === reqSeq) {

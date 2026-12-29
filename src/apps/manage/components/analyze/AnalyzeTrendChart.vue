@@ -219,7 +219,7 @@ function updateChartOption() {
         const params = rawParams as TooltipSeriesParam[]
         const dateStr = params[0]?.name ?? ''
         const rawPoint = chartData.find((p) => p.date === dateStr)
-        let html = `<div style="font-weight: 600; margin-bottom: 6px; border-bottom: 1px solid ${dividerColor}; padding-bottom: 4px;">📅 ${dateStr}</div>`
+        let html = `<div style="font-weight: 600; margin-bottom: 6px; border-bottom: 1px solid ${dividerColor}; padding-bottom: 4px;">${dateStr}</div>`
         for (const param of params) {
           const cfg = CHART_METRICS.find((m) => m.label === param.seriesName)
           const unit = cfg?.unit ?? ''

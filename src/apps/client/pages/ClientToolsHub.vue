@@ -67,7 +67,7 @@ const featureMatrix = computed(() =>
 )
 
 const rpcMethodsSummary = [
-  { name: 'getCapabilities / invokeInternal', desc: '能力探测与热更新内部动作总线（含 B 站认证接口、扩展能力免发版直调）' },
+  { name: 'getCapabilities / invokeInternal', desc: '能力探测与热更新内部动作总线（含 B站认证接口、扩展能力免发版直调）' },
   { name: 'httpRequest / createStreamProxy', desc: '防 SSRF 通用 HTTP 请求原语与 CORS + Range 流媒体代理' },
   { name: 'fsGetAuthorizedDirs / fsScanAuthorizedDirs / fsResolveFileUrl', desc: '分作用域本机目录授权、文件索引扫描与受控播放链接解析' },
   { name: 'obsGetStatus / obsSwitchScene / obsSyncSceneLayout', desc: 'OBS 状态、切场与多图层布局同步' },

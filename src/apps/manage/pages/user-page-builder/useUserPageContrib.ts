@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { getContribPageImporter, listContribPageRefs } from '@/domains/user-page/contrib/registry'
 import type { ContribPageRef, UserPageConfig } from '@/domains/user-page/types'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { deepCloneJson } from './editorHelpers'
 import { createDefaultProject } from './editorPageConfig'
@@ -134,7 +135,7 @@ function watchContribConfig(
           contrib.config = deepCloneJson(state.defaults.value)
         }
       } catch (error) {
-        state.error.value = (error as Error).message || String(error)
+        state.error.value = getUserErrorMessage(error, '加载扩展页配置失败')
       } finally {
         state.loading.value = false
       }

@@ -21,6 +21,7 @@ import {
 import { applySongOrder, moveSongInOrder } from '@/domains/song-list/songListCsv'
 import { persistLoaded, usePersistedStorage } from '@/shared/storage/persist'
 import { toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 export type SongListOptionFilter = 'all' | 'free' | 'any' | 'guard' | 'sc' | 'medal'
 export type SongListStatusFilter = 'all' | 'pinned' | 'disabled' | 'active' | 'incomplete'
@@ -325,12 +326,12 @@ export function useSongList(
       }
       songOrderKeys.value = prevOrderKeys
       songsInternal.value = prevSongs
-      toast.error(`保存歌单排序失败: ${res.message}`)
+      toast.error(formatUserError('保存歌单排序失败', res.message))
       return false
     } catch (err) {
       songOrderKeys.value = prevOrderKeys
       songsInternal.value = prevSongs
-      toast.error(`保存歌单排序失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('保存歌单排序失败', err))
       return false
     }
   }
@@ -407,10 +408,10 @@ export function useSongList(
         toast.success('已更新歌曲信息')
         return true
       }
-      toast.error(`未能更新: ${err}`)
+      toast.error(formatUserError('未能更新', err))
       return false
     } catch (err) {
-      toast.error(`未能更新: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('未能更新', err))
       return false
     } finally {
       isLoading.value = false
@@ -441,10 +442,10 @@ export function useSongList(
         toast.success(`已为 ${data.length} 首歌曲更新${label}`)
         return true
       }
-      toast.error(`批量更新失败: ${err}`)
+      toast.error(formatUserError('批量更新失败', err))
       return false
     } catch (err) {
-      toast.error(`批量更新失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('批量更新失败', err))
       return false
     } finally {
       isLoading.value = false
@@ -462,10 +463,10 @@ export function useSongList(
         emitChange()
         return true
       }
-      toast.error(`未能删除: ${err}`)
+      toast.error(formatUserError('未能删除', err))
       return false
     } catch (err) {
-      toast.error(`未能删除: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('未能删除', err))
       return false
     } finally {
       isLoading.value = false
@@ -490,10 +491,10 @@ export function useSongList(
         emitChange()
         return true
       }
-      toast.error(`批量删除失败: ${err}`)
+      toast.error(formatUserError('批量删除失败', err))
       return false
     } catch (err) {
-      toast.error(`批量删除失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('批量删除失败', err))
       return false
     } finally {
       isLoading.value = false
@@ -515,7 +516,7 @@ export function useSongList(
     }
     const fn = batchEndpointMap[endpoint as keyof typeof batchEndpointMap]
     if (!fn) {
-      toast.error(`未知批量更新操作: ${endpoint}`)
+      toast.error('不支持的批量更新操作')
       return false
     }
     isLoading.value = true
@@ -531,10 +532,10 @@ export function useSongList(
         emitChange()
         return true
       }
-      toast.error(`更新失败: ${err}`)
+      toast.error(formatUserError('更新失败', err))
       return false
     } catch (err) {
-      toast.error(`更新失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('更新失败', err))
       return false
     } finally {
       isLoading.value = false
@@ -559,10 +560,10 @@ export function useSongList(
         toast.success(pinned ? `已置顶 ${targetKeys.length} 首歌曲` : `已取消置顶 ${targetKeys.length} 首歌曲`)
         return true
       }
-      toast.error(`操作失败: ${err}`)
+      toast.error(formatUserError('操作失败', err))
       return false
     } catch (err) {
-      toast.error(`操作失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('操作失败', err))
       return false
     } finally {
       isLoading.value = false
@@ -587,10 +588,10 @@ export function useSongList(
         toast.success(disabled ? `已将 ${targetKeys.length} 首设为暂不接歌` : `已恢复 ${targetKeys.length} 首可点歌`)
         return true
       }
-      toast.error(`操作失败: ${err}`)
+      toast.error(formatUserError('操作失败', err))
       return false
     } catch (err) {
-      toast.error(`操作失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('操作失败', err))
       return false
     } finally {
       isLoading.value = false

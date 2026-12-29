@@ -119,9 +119,9 @@ const heroScenes: readonly HeroScenePreset[] = [
     widgetValue: '新歌试唱 64%',
     widgetProgress: 64,
     danmaku: [
-      { user: '星屑砂糖', role: 'guard', text: '今天这个主页的 OC 色卡太好看了！' },
-      { user: '晴空小雨', text: '投一票新歌试唱，想听抒情曲！' },
-      { user: '夜航船长', role: 'sc', text: 'SC ￥30：祝开播顺利，已去约稿页填单啦' },
+      { user: '星屑砂糖', role: 'guard', text: '今天这个主页的 OC 色卡很耐看' },
+      { user: '晴空小雨', text: '投一票新歌试唱，想听抒情曲' },
+      { user: '夜航船长', role: 'sc', text: 'SC ￥30：祝开播顺利，已去约稿页填单' },
     ],
   },
   {
@@ -133,9 +133,9 @@ const heroScenes: readonly HeroScenePreset[] = [
     widgetValue: '02:14 / 04:08',
     widgetProgress: 54,
     danmaku: [
-      { user: '风铃草', role: 'guard', text: '点歌 富士山下，终于抢到麦位了！' },
-      { user: '柠檬气泡', text: 'OBS 歌词和歌单卡片同步好方便' },
-      { user: '白昼梦', role: 'sc', text: 'SC ￥50：这首高音太稳了，再来一首！' },
+      { user: '风铃草', role: 'guard', text: '点歌 富士山下，抢到麦位了' },
+      { user: '柠檬气泡', text: 'OBS 歌词和歌单卡片同步很方便' },
+      { user: '白昼梦', role: 'sc', text: 'SC ￥50：这首高音很稳，再来一首' },
     ],
   },
   {
@@ -147,9 +147,9 @@ const heroScenes: readonly HeroScenePreset[] = [
     widgetValue: '82 / 100 舰',
     widgetProgress: 82,
     danmaku: [
-      { user: '手柄达人', text: '左下角手柄投屏能看到操作细节哈哈' },
-      { user: '可可豆', role: 'guard', text: '刚用积分换了签名语音包！' },
-      { user: '小橘猫', text: '加钟了加钟了，今晚不睡啦' },
+      { user: '手柄达人', text: '左下角手柄投屏能看到操作细节' },
+      { user: '可可豆', role: 'guard', text: '刚用积分换了签名语音包' },
+      { user: '小橘猫', text: '又加钟了，今晚继续冲' },
     ],
   },
 ]
@@ -252,7 +252,7 @@ const formattedElapsed = computed(() => {
               正在同步实时开播与平台数据…
             </template>
             <template v-else>
-              B 站主播与虚拟主播直播工作台
+              B站主播与虚拟主播直播工作台
             </template>
           </span>
         </div>
@@ -269,7 +269,7 @@ const formattedElapsed = computed(() => {
           class="mt-5 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]"
           :class="{ 'hero-enter hero-enter--2': !isReduced }"
         >
-          面向 B 站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可使用。
+          面向B站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可使用。
         </p>
 
         <!-- 主次分明的双角色入口：主播为首屏唯一高对比主操作，观众退为次级描边操作 -->
@@ -310,13 +310,13 @@ const formattedElapsed = computed(() => {
                   <Coins class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                   <span class="min-w-0">
                     <span class="block text-sm font-semibold text-foreground leading-tight">我是观众</span>
-                    <span class="mt-0.5 block text-[11px] text-muted-foreground truncate">B 站认证查积分</span>
+                    <span class="mt-0.5 block text-[11px] text-muted-foreground truncate">B站认证查积分</span>
                   </span>
                 </span>
                 <ArrowRight class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground" />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">使用 B 站认证查看积分余额与兑换订单，无需注册</TooltipContent>
+            <TooltipContent side="bottom">使用B站认证查看积分余额与兑换订单，无需注册</TooltipContent>
           </Tooltip>
         </div>
 

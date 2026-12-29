@@ -447,7 +447,7 @@ onBeforeUnmount(() => {
             OBS 组件库：{{ readyObsCount }} 款实时直播组件
           </h2>
           <p class="mt-2 text-sm text-muted-foreground sm:text-base">
-            下方为真实组件交互演示，可直接点击试用；在组件库调好样式后复制 OBS 源链接即可使用。
+            以下为真实组件交互演示；调好样式后复制链接或直接推送到 OBS 即可使用。
           </p>
         </div>
 
@@ -554,7 +554,7 @@ onBeforeUnmount(() => {
                     v-else
                     class="text-sm font-normal text-zinc-500"
                   >
-                    点击下方开始抽取
+                    待抽取
                   </span>
                 </div>
                 <button

@@ -90,7 +90,7 @@ function goPanel() {
     <Alert size="sm" v-if="needsBind" variant="warning" class="flex-between">
       <div class="flex items-center gap-2 text-xs">
         <AlertTriangle class="size-4 shrink-0" />
-        <AlertDescription class="m-0">弹幕相关功能需要先绑定 Bilibili 主播账号。</AlertDescription>
+        <AlertDescription class="m-0">弹幕相关功能需要先绑定B站主播账号。</AlertDescription>
       </div>
       <Button size="xs" variant="outline" class="border-amber-500/30 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300" @click="goPanel">
         前往面板绑定
@@ -133,13 +133,16 @@ function goPanel() {
       >
         重连 {{ client.reconnectCount }} 次
       </span>
-      <span class="text-[11px] text-muted-foreground/80">
+      <span
+        v-if="!inTauri"
+        class="text-[11px] text-muted-foreground/80"
+      >
         后台标签页可能被浏览器休眠导致断连，建议保持页面前台或使用桌面客户端（<Button
           variant="link"
           size="xs"
           class="h-auto p-0 text-[11px] text-brand align-baseline"
           @click="router.push({ name: 'client-download' })"
-        >下载客户端</Button>）。
+        >下载桌面客户端</Button>）。
       </span>
 
       <template v-if="!inTauri">

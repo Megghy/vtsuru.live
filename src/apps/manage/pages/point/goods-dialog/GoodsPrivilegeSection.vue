@@ -77,7 +77,7 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
         type="switch"
         variant="compact"
         title="在公开礼物页展示（不可兑换）"
-        description="开启后将在公开礼物页、个人主页精选礼物及 OBS 展示挂件中陈列该礼物，观众仅可浏览详情，无法自助兑换"
+        description="开启后将在公开礼物页、个人主页精选礼物及 OBS 展示组件中陈列该礼物，观众仅可浏览详情，无法自助兑换"
       />
 
       <div

@@ -36,7 +36,7 @@ import {
   OBS_WIDGET_ACTION_CATALOG,
   type ObsWidgetActionId,
 } from '@/apps/obs-store/actions/obsWidgetActions'
-import { getUserErrorMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -80,7 +80,7 @@ const ACTION_TYPE_LABELS: Record<DeckActionType, string> = {
   vts_hotkey: '触发 VTS 热键',
   vts_expression: '切换 VTS 表情',
   vts_clear_expr: '清除 VTS 表情',
-  pngtuber_expr: '切换 PNGtuber 表情',
+  pngtuber_expr: '切换 PNGTuber 表情',
   obs_widget: '执行 OBS 组件动作',
   room_silent: '切换发言门槛/慢速',
   danmaku: '发送快捷弹幕',
@@ -227,7 +227,7 @@ async function runSlot(slot: StreamDeckSlot) {
       case 'obs_replay': {
         const res = await obs.saveReplayBuffer()
         if (res.ok) toast.success('已保存 OBS 回放缓存')
-        else toast.warning(res.message || '保存 OBS 回放失败')
+        else toast.warning(getUserErrorMessage(res.message, '保存 OBS 回放失败'))
         return
       }
       case 'obs_scene': {
@@ -265,9 +265,9 @@ async function runSlot(slot: StreamDeckSlot) {
         return
       }
       case 'pngtuber_expr': {
-        if (!slot.target) return toast.warning('未配置 PNGtuber 表情')
+        if (!slot.target) return toast.warning('未配置 PNGTuber 表情')
         await pngtuber.switchExpression(slot.target)
-        toast.success(`已切换 PNGtuber 表情：${slot.label}`)
+        toast.success(`已切换 PNGTuber 表情：${slot.label}`)
         return
       }
       case 'obs_widget': {
@@ -290,7 +290,7 @@ async function runSlot(slot: StreamDeckSlot) {
         if (!msg) return toast.warning('未配置弹幕内容')
         const res = await biliFunc.sendLiveDanmakuWithResult(roomId.value, msg)
         if (!res.ok) {
-          toast.error('发送弹幕失败', { description: res.error || '发送失败' })
+          toast.error(formatUserError('发送弹幕失败', res.error))
         }
         return
       }
@@ -564,14 +564,14 @@ function removeSlot(index: number) {
 
           <FormField
             v-else-if="draft.type === 'pngtuber_expr'"
-            label="PNGtuber 表情"
+            label="PNGTuber 表情"
           >
             <Select
               v-if="pngtuber.config.expressions.length"
               v-model="draft.target"
             >
               <SelectTrigger class="w-full">
-                <SelectValue placeholder="选择 PNGtuber 表情" />
+                <SelectValue placeholder="选择 PNGTuber 表情" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem

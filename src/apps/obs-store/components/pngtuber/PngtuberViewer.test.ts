@@ -164,7 +164,7 @@ describe('PNGTuber Viewer integration', () => {
     await flushPromises()
     expect(wrapper.find('.pngtuber-page').classes()).not.toContain('standalone')
     expect(wrapper.find('.pngtuber-page').classes()).toContain('is-manage')
-    expect(wrapper.find('[data-test="manage-page-header"]').text()).toBe('PNGtuber')
+    expect(wrapper.find('[data-test="manage-page-header"]').text()).toBe('PNGTuber')
     expect(wrapper.text()).not.toContain('返回')
   })
   it('defaults to simple mode for basic config and stays in simple mode during edits', async () => {

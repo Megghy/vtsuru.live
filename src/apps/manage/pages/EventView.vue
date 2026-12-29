@@ -147,7 +147,7 @@ async function applyUserFilter() {
     userFilterApplied.value = parseUserFilter(userFilterInput.value)
     await fetchData(true)
   } catch (e) {
-    message.error((e as Error).message)
+    message.error(getUserErrorMessage(e, '筛选条件无效'))
   }
 }
 
@@ -491,7 +491,7 @@ function onTabChange(value: string | number) {
     >
       <div class="space-y-2">
         <p class="text-xs text-muted-foreground leading-relaxed">
-          绑定 B 站身份码并开启桌面客户端后，可在此查看与导出 Superchat 和上舰记录（支持 CSV / JSON）。
+          绑定 B站身份码并开启桌面客户端后，可在此查看与导出 Superchat 和上舰记录（支持 CSV / JSON）。
         </p>
       </div>
 
@@ -631,7 +631,7 @@ function onTabChange(value: string | number) {
                 @click="reconcileSheetOpen = true"
               >
                 <ArrowRightLeft class="size-3.5 mr-1" />
-                从 B 站后台流水对账补录
+                从 B站后台流水对账补录
               </Button>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -1168,7 +1168,7 @@ function onTabChange(value: string | number) {
         <SheetHeader class="mb-3">
           <SheetTitle>舰长事件对账与补录</SheetTitle>
           <SheetDescription>
-            从 B 站主播后台拉取大航海收礼流水，核对缺失与疑似改名记录并同步到事件列表
+            从 B站主播后台拉取大航海收礼流水，核对缺失与疑似改名记录并同步到事件列表
           </SheetDescription>
         </SheetHeader>
         <component

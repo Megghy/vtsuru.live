@@ -460,7 +460,7 @@ export async function executeHostStreamProxy(req: RpcStreamProxyRequest): Promis
   if (!targetUrl && req.biliDash) {
     const resolved = await resolveBiliDashUrlAndHeaders(req.biliDash)
     if (!resolved) {
-      throw new Error('无法解析 B 站 DASH 音轨地址')
+      throw new Error('无法解析 B站 DASH 音轨地址')
     }
     targetUrl = resolved.url
     targetHeaders = { ...resolved.headers, ...req.headers }
@@ -651,15 +651,22 @@ export async function executeHostFsResolveUrl(query: RpcFsResolveQuery): Promise
 
 function unwrapBiliEnvelope<T>(resp: RpcHttpResponse): T {
   if (!resp.ok) {
-    const snippet = resp.bodyText ? `: ${resp.bodyText.slice(0, 120)}` : ''
-    throw new Error(`B 站接口 HTTP ${resp.status}${snippet}`)
+    if (resp.status === 401) throw new Error('B站登录状态已失效，请重新扫码登录')
+    if (resp.status === 403) throw new Error('当前 B站账号无此操作权限')
+    if (resp.status === 412 || resp.status === 429) throw new Error('操作过于频繁或触发 B站安全限制，请稍后重试')
+    if (resp.status >= 500) throw new Error('B站服务暂时不可用，请稍后重试')
+    throw new Error('B站接口请求失败，请检查网络后重试')
   }
   const envelope = resp.json as { code?: number; message?: string; msg?: string; data?: T } | undefined
   if (!envelope || typeof envelope !== 'object') {
-    throw new Error('B 站接口返回内容不是有效 JSON')
+    throw new Error('B站接口返回数据异常，请稍后重试')
   }
   if (envelope.code !== 0) {
-    throw new Error(`${envelope.message || envelope.msg || 'B 站接口返回错误'} (code: ${envelope.code})`)
+    if (envelope.code === -101) throw new Error('B站登录状态已失效，请重新扫码登录')
+    if (envelope.code === -111) throw new Error('B站登录凭据已过期，请重新扫码登录')
+    if (envelope.code === -412 || envelope.code === -352) throw new Error('触发 B站安全限制，请稍后重试或重新登录')
+    const rawMsg = (envelope.message || envelope.msg || '').trim()
+    throw new Error(rawMsg || 'B站接口返回错误，请稍后重试')
   }
   return envelope.data as T
 }

@@ -258,7 +258,7 @@ function scrollToTop() {
         </div>
 
         <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-          <span>面向 B 站主播与虚拟主播的直播工具与主页平台</span>
+          <span>面向B站主播与虚拟主播的直播工具与主页平台</span>
 
           <button
             type="button"

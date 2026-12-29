@@ -13,7 +13,7 @@ export interface LiveEmojiData {
 const STALE_MS = 24 * 60 * 60 * 1000
 const ROOM_STALE_MS = 30 * 60 * 1000
 
-/** B 站直播间通用表情 + 房间专属/大航海表情（`[表情名]` → 图片 URL），弹幕窗口、回放与中控台共用 */
+/** B站直播间通用表情 + 房间专属/大航海表情（`[表情名]` → 图片 URL），弹幕窗口、回放与中控台共用 */
 export const useLiveEmoji = defineStore('LiveEmoji', () => {
   const emojiData = usePersistedStorage<{ updateAt: number; data: LiveEmojiData }>('Data.Emoji', {
     updateAt: 0,

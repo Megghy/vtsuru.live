@@ -16,6 +16,8 @@ import QrcodeVue from 'qrcode.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useNeteaseAccount } from '@/apps/client/store/useNeteaseAccount'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import type { CookieCloudConfig } from '@/apps/client/utils/cookieCloud'
@@ -183,7 +185,7 @@ async function startQrLogin() {
       }
     }, 2000)
   } catch (err) {
-    toast.error(`获取网易云二维码失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('获取网易云二维码失败', err))
     qrStatus.value = 'expired'
   } finally {
     isCreatingQr.value = false
@@ -198,7 +200,7 @@ async function handleReuseBiliCloudConfig() {
     .get()
   const source = mainCfg?.key ? mainCfg : multiCfg?.key ? multiCfg : null
   if (!source?.key) {
-    toast.info('未检测到已保存的 B 站 CookieCloud 配置')
+    toast.info('未检测到已保存的 B站 CookieCloud 配置')
     return
   }
   cloudConfig.value = {
@@ -206,7 +208,7 @@ async function handleReuseBiliCloudConfig() {
     key: source.key,
     password: source.password || '',
   }
-  toast.success('已填充 B 站 CookieCloud 配置')
+  toast.success('已填充 B站 CookieCloud 配置')
 }
 
 async function handleCloudImport() {
@@ -221,7 +223,7 @@ async function handleCloudImport() {
     toast.success(`已导入网易云账号：${account.nickname || account.userId}`)
     showLoginDialog.value = false
   } catch (err) {
-    toast.error(`CookieCloud 导入失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('CookieCloud 导入失败', err))
   } finally {
     isSyncingCloud.value = false
   }
@@ -240,7 +242,7 @@ async function handleManualImport() {
     manualCookieInput.value = ''
     showLoginDialog.value = false
   } catch (err) {
-    toast.error(`导入失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('导入网易云账号失败', err))
   } finally {
     isImportingManual.value = false
   }
@@ -251,7 +253,7 @@ async function handleRefreshStatus() {
   if (res.loggedIn && res.isValid) {
     toast.success(`网易云账号 ${res.nickname || ''} 状态正常`)
   } else if (res.loggedIn) {
-    toast.error(res.message || '网易云凭据已失效，请重新登录')
+    toast.error(getClientErrorMessage(res.message, '网易云凭据已失效，请重新登录'))
   } else {
     toast.info('当前尚未登录网易云账号')
   }
@@ -263,7 +265,7 @@ async function handleLogout() {
     await neteaseAccount.logout()
     toast.info('已清除本机网易云账号凭据')
   } catch (err) {
-    toast.error(`退出失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('退出网易云账号失败', err))
   } finally {
     isLoggingOut.value = false
   }
@@ -451,16 +453,16 @@ async function handleLogout() {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         <SettingRow
           variant="compact"
-          title="凭据本地加密隔离"
-          description="MUSIC_U 由系统 DPAPI 加密落盘，仅在客户端发请求时注入，绝不上传 VTsuru 服务器"
+          title="凭据本地加密保存"
+          description="登录凭据由系统安全加密保存在本机，仅在客户端发起请求时使用，不会上传至 VTsuru 服务器"
         >
           <ShieldCheck class="size-4 text-emerald-600 shrink-0" />
         </SettingRow>
 
         <SettingRow
           variant="compact"
-          title="跨源兜底兼容"
-          description="若账号无 VIP 仅返回试听片段，播放链路会自动回退至服务端公共通道继续解锁"
+          title="试听曲目自动补全"
+          description="若当前账号无 VIP 仅能获取试听片段，将自动尝试备用音源播放完整曲目"
         >
           <Music class="size-4 text-muted-foreground shrink-0" />
         </SettingRow>
@@ -586,7 +588,7 @@ async function handleLogout() {
               @click="handleReuseBiliCloudConfig"
             >
               <Copy class="size-3" />
-              <span>复用 B 站配置</span>
+              <span>复用 B站配置</span>
             </Button>
           </div>
 

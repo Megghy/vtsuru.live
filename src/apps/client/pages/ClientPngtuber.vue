@@ -18,6 +18,7 @@ import { useMessage } from '@/shared/utils'
 import ClientPageHeader from '../components/ClientPageHeader.vue'
 import { useOBSStore } from '../store/useOBSStore'
 import { usePngtuberDriver } from '../store/usePngtuberDriver'
+import { getClientErrorMessage } from '../utils/clientError'
 
 const message = useMessage()
 const driver = usePngtuberDriver()
@@ -45,7 +46,7 @@ async function refreshInputs() {
   try {
     await obs.fetchObsInputs()
   } catch (cause) {
-    message.error(String(cause))
+    message.error(getClientErrorMessage(cause, '读取 OBS 音频源失败', 'obs'))
   }
 }
 
@@ -53,7 +54,7 @@ async function control(patch: { expressionId?: string; muted?: boolean; away?: b
   try {
     await driver.control(patch)
   } catch (cause) {
-    message.error(String(cause))
+    message.error(getClientErrorMessage(cause, '控制 PNGTuber 状态失败'))
   }
 }
 
@@ -61,7 +62,7 @@ async function handleCollabPatch(patch: Partial<typeof driver.config>) {
   try {
     await driver.patchConfig(patch)
   } catch (cause) {
-    message.error(cause instanceof Error ? cause.message : String(cause))
+    message.error(getClientErrorMessage(cause, '更新联动配置失败'))
   }
 }
 
@@ -75,7 +76,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-4">
     <ClientPageHeader
-      title="PNGtuber"
+      title="PNGTuber"
       description="在客户端持续驱动立绘，切换页面后继续运行。"
     >
       <template #actions>

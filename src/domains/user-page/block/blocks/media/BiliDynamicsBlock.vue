@@ -7,6 +7,7 @@ import type { ResponseUserInfo } from '@/api/generated/model'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import BlockCard from '../../BlockCard.vue'
 
@@ -29,7 +30,7 @@ const cfg = computed<BlockConfig>(() => {
       ? (props.blockProps as Record<string, any>)
       : {}
   return {
-    title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : 'B 站动态',
+    title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : 'B站动态',
     count: Number.isFinite(Number(o.count)) ? Math.min(15, Math.max(1, Math.floor(Number(o.count)))) : 5,
     showImages: typeof o.showImages === 'boolean' ? o.showImages : true,
     framed: typeof o.framed === 'boolean' ? o.framed : true,
@@ -53,7 +54,7 @@ watch(
     try {
       dynamics.value = await fetchBiliSpaceDynamics(uid, count)
     } catch (err) {
-      errorText.value = err instanceof Error ? err.message : '加载 B 站动态失败'
+      errorText.value = getUserErrorMessage(err, '加载B站动态失败')
     } finally {
       loading.value = false
     }
@@ -104,7 +105,7 @@ watch(
         v-else-if="dynamics.length === 0"
         class="text-xs text-muted-foreground text-center py-6"
       >
-        暂无可展示的 B 站动态
+        暂无可展示的B站动态
       </div>
 
       <div

@@ -31,7 +31,7 @@ import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Slider } from '@/shared/ui/slider'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 import DecorativeImageEditor from './DecorativeImageEditor.vue'
 
@@ -339,7 +339,7 @@ async function uploadAllFiles() {
     showUploadModal.value = false
     return true
   } catch (error) {
-    message.error(`文件上传失败: ${error instanceof Error ? error.message : String(error)}`)
+    message.error(formatUserError('文件上传失败', error))
     updateUploadProgress(UploadStage.Failed)
     return false
   }
@@ -372,7 +372,7 @@ async function onSubmit() {
       message.error('保存失败')
     }
   } catch (err) {
-    message.error(`保存失败: ${err}`)
+    message.error(formatUserError('保存失败', err))
   } finally {
     isUploading.value = false
     emit('saving-change', false)

@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { NumberField } from '@/shared/ui/number-field'
 import { Progress } from '@/shared/ui/progress'
 import { Switch } from '@/shared/ui/switch'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import {
   clipMediaFile,
@@ -277,7 +277,7 @@ async function initMedia(file: File) {
       filmstrip.value = frames
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载媒体文件失败')
+    toast.error(getUserErrorMessage(err, '加载媒体文件失败'))
     open.value = false
   } finally {
     if (seq === loadSeq) loadingMedia.value = false
@@ -470,7 +470,7 @@ async function handleConfirmClip() {
     emit('confirm', result)
     open.value = false
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '裁剪导出失败')
+    toast.error(getUserErrorMessage(err, '裁剪导出失败'))
   } finally {
     exporting.value = false
     exportProgress.value = 0

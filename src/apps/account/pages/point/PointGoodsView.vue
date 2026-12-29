@@ -145,11 +145,11 @@ async function handleQuickCheckIn() {
         void openCheckInRanking()
       }
     } else {
-      const msg = res.data?.message || res.message || '签到失败'
-      if (msg.includes('已经签到')) {
+      const rawMsg = res.data?.message || res.message || ''
+      if (rawMsg.includes('已经签到')) {
         checkedInToday.value = true
       }
-      toast.info(msg)
+      toast.info(getUserErrorMessage(rawMsg, '签到失败'))
     }
   } catch (err) {
     if (expectedCheckInSeq !== checkInReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
@@ -167,7 +167,7 @@ async function openCheckInRanking() {
     if (res.code === 200 && res.data) {
       checkInRankingList.value = res.data
     } else {
-      toast.error(res.message || '获取签到排行榜失败')
+      toast.error(getUserErrorMessage(res.message, '获取签到排行榜失败'))
     }
   } catch (err) {
     console.error(err)
@@ -888,7 +888,7 @@ onMounted(async () => {
               未认证
             </Badge>
             <span class="text-foreground">
-              当前可自由浏览与筛选礼物，完成 B 站账号认证后即可查看积分并兑换。
+              当前可自由浏览与筛选礼物，完成B站账号认证后即可查看积分并兑换。
             </span>
           </div>
           <div class="flex items-center gap-2 shrink-0">

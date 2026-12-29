@@ -38,6 +38,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { formatUserError } from '@/shared/utils'
 
 import { useLiveTracking } from '../../sync/useLiveTracking'
+import { useObsWorkbench } from '../../sync/previewContext'
 import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import GoalDisplay from './GoalDisplay.vue'
 import { computeGoalEventDelta, formatDeltaSecondsLabel, getCountdownClockState } from './goalEngine'
@@ -210,7 +211,7 @@ async function syncRealMetricBaseline() {
       const roomId = account.value.biliRoomId ?? 0
       const uid = account.value.biliId ?? 0
       if (!roomId) {
-        toast.warning('请先在账号中绑定 B 站直播间')
+        toast.warning('请先在账号中绑定 B站直播间')
         return
       }
       const stats = await fetchOfficialLiveStats(roomId, uid)
@@ -374,7 +375,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+        toast.warning('未连接直播间，请先在弹幕机或中控台连接')
       }
     } else {
       danmakuClient.offEvent('all', handleIncomingEvent)
@@ -383,7 +384,38 @@ watch(
   { immediate: true },
 )
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    const payload =
+      kind === 'guard'
+        ? { type: EventDataTypes.Guard, priceYuan: 198, guardLevel: GuardLevel.Jianzhang, num: 1 }
+        : kind === 'sc'
+          ? { type: EventDataTypes.SC, priceYuan: 30, num: 1 }
+          : kind === 'gift'
+            ? { type: EventDataTypes.Gift, priceYuan: 10, num: 1, giftName: state.value.targetGiftName || '小花花' }
+            : kind === 'follow'
+              ? { type: EventDataTypes.Follow, priceYuan: 0, num: 1 }
+              : kind === 'like'
+                ? { type: EventDataTypes.Like, priceYuan: 0, num: 10 }
+                : null
+    if (!payload) return false
+    const res = computeGoalEventDelta(state.value, payload)
+    if (!res) {
+      toast.info('当前模式与追踪维度下此事件不触发推进')
+      return false
+    }
+    updateState(res.patch)
+    if (res.addedSeconds !== 0) {
+      sendAction({ type: 'DELTA_TIME', seconds: res.addedSeconds, label: res.deltaText, isCrit: res.isCrit })
+    } else {
+      sendAction({ type: 'DELTA_PROGRESS', amount: res.addedProgress, label: res.deltaText })
+    }
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   if (clockTimer !== undefined) clearInterval(clockTimer)
   danmakuClient.offEvent('all', handleIncomingEvent)
 })

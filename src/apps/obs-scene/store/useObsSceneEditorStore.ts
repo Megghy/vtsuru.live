@@ -14,6 +14,7 @@ import {
   switchObsActiveScene,
 } from '@/api/obs-scene'
 import { getObsSyncState, updateObsSyncState } from '@/api/obs-store'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import type {
   ObsSceneDocument,
@@ -291,7 +292,7 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
       isDirty.value = false
       if (!silent) toast.success('草稿已保存')
     } catch (err) {
-      if (!silent) toast.error(err instanceof Error ? err.message : '保存草稿失败')
+      if (!silent) toast.error(getUserErrorMessage(err, '保存草稿失败'))
       throw err
     } finally {
       savingDraft.value = false
@@ -315,7 +316,7 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
       isDirty.value = false
       if (!silent) toast.success(`已发布到 OBS (v${updated.publishedVersion})`)
     } catch (err) {
-      if (!silent) toast.error(err instanceof Error ? err.message : '发布失败')
+      if (!silent) toast.error(getUserErrorMessage(err, '发布失败'))
       throw err
     } finally {
       publishing.value = false

@@ -791,7 +791,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+        toast.warning('未连接直播间，请先在弹幕机或中控台连接')
       }
     } else {
       danmakuClient.offEvent('all', handleIncomingEvent)
@@ -825,12 +825,33 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (workbench) workbench.simulate = undefined
   activeSpinOpId++
   clearSpinLock()
   danmakuClient.offEvent('all', handleIncomingEvent)
 })
 
 const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind !== 'gift' && kind !== 'sc' && kind !== 'guard') return
+    const tier = activeTier.value ?? tiers.value[0]
+    if (!tier) return
+    const summaryMap = { gift: '模拟礼物 ¥10', sc: '模拟 SC ¥30', guard: '模拟上舰 ¥198' } as const
+    enqueueWheelEntry(
+      {
+        tierId: tier.id,
+        tierName: tier.name,
+        userKey: `sim-user-${Date.now()}`,
+        uname: '测试观众',
+        triggerSummary: summaryMap[kind],
+        createdAt: Date.now(),
+      },
+      1,
+    )
+    syncQueueCountToObs()
+  }
+}
 </script>
 
 <template>

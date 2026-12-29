@@ -5,6 +5,10 @@ import { computed, h, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import type { ExternalToast } from 'vue-sonner'
 
+import { DemoReadOnlyError } from '@/api/query'
+
+import { formatUserError, getUserErrorMessage } from './userError'
+
 export { toast } from 'vue-sonner'
 export { formatUserError, getUserErrorMessage } from './userError'
 
@@ -73,7 +77,10 @@ export const theme = computed(() => (isDarkMode.value ? 'dark' : 'light'))
 
 export const message = {
   success: (msg: unknown, options?: ExternalToast) => toast.success(String(msg), options),
-  error: (msg: unknown, options?: ExternalToast) => toast.error(String(msg), options),
+  error: (msg: unknown, options?: ExternalToast) => {
+    if (msg instanceof DemoReadOnlyError) return ''
+    return toast.error(getUserErrorMessage(msg), options)
+  },
   warning: (msg: unknown, options?: ExternalToast) => toast.warning(String(msg), options),
   info: (msg: unknown, options?: ExternalToast) => toast.info(String(msg), options),
   loading: (msg: unknown, options?: ExternalToast) => toast.loading(String(msg), options),
@@ -293,7 +300,7 @@ function copyWithExecCommand(text: string) {
 export async function copyToClipboard(text: string, customSuccessMessage?: string | false) {
   const notifySuccess = () => {
     if (customSuccessMessage === false) return
-    message.success(customSuccessMessage ?? '已复制到剪切板')
+    message.success(customSuccessMessage ?? '已复制到剪贴板')
   }
   try {
     if (navigator.clipboard?.writeText) {
@@ -308,7 +315,7 @@ export async function copyToClipboard(text: string, customSuccessMessage?: strin
     notifySuccess()
     return true
   }
-  message.warning('当前环境不支持自动复制, 请手动选择并复制')
+  message.warning('当前环境不支持自动复制，请手动选择并复制')
   return false
 }
 
@@ -327,7 +334,7 @@ export function showUndoToast(
         if (undone) return
         undone = true
         void Promise.resolve(onUndo()).catch((err) => {
-          toast.error(`撤销失败: ${err instanceof Error ? err.message : String(err)}`)
+          toast.error(formatUserError('撤销失败', err))
         })
       },
     },

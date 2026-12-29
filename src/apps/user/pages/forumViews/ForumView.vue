@@ -349,7 +349,7 @@ onUnmounted(() => {
                 该讨论区仅限管理员访问。
               </template>
               <template v-else-if="forumInfo.settings.allowedViewerLevel === ForumUserLevels.AuthedMember">
-                该讨论区仅限已绑定 B 站账号的成员访问。
+                该讨论区仅限已绑定B站账号的成员访问。
               </template>
               <template v-else>
                 当前成员身份暂未满足该讨论区的访问要求。
@@ -368,7 +368,7 @@ onUnmounted(() => {
               <template v-else>
                 该讨论区开放直接加入，加入后即可参与互动。
               </template>
-              <span v-if="forumInfo.settings.requireAuthedToJoin">（需要已绑定 B 站账号）</span>
+              <span v-if="forumInfo.settings.requireAuthedToJoin">（需要已绑定B站账号）</span>
             </p>
             <div class="flex flex-wrap items-center gap-2">
               <Button

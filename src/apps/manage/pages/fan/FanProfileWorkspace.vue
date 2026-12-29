@@ -31,6 +31,7 @@ import AssistantTriggerButton from '@/domains/assistant/components/AssistantTrig
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -225,7 +226,7 @@ async function loadDetail(forceFresh = false) {
         emit('resolvedOuid', res.data.canonicalOUId)
       }
     } else if (!cached) {
-      toast.error(res.message || '加载粉丝档案失败')
+      toast.error(getUserErrorMessage(res.message, '加载粉丝档案失败'))
     }
   } finally {
     if (seq === loadSeq) {
@@ -283,7 +284,7 @@ async function handleToggleStar() {
       broadcastFanProfileSync('updated', detail.value.canonicalOUId)
       toast.success(next ? '已设为重点粉丝' : '已取消重点粉丝')
     } else {
-      toast.error(res.message || '操作失败')
+      toast.error(getUserErrorMessage(res.message, '操作失败'))
     }
   } finally {
     togglingStar.value = false
@@ -312,7 +313,7 @@ async function handleQuickSubmit() {
       toast.success(asTodo ? '已记入待办事项' : '已记入关系手记')
       if (asTodo) activeTab.value = 'todos'
     } else {
-      toast.error(res.message || '记录失败')
+      toast.error(getUserErrorMessage(res.message, '记录失败'))
     }
   } finally {
     submittingQuick.value = false
@@ -448,7 +449,7 @@ defineExpose({
             <span>UID {{ detail.uId }}</span>
             <Copy class="size-2.5 opacity-60" />
           </button>
-          <SimpleTooltip :content="`点击复制开放平台 ID：${detail.canonicalOUId}`">
+          <SimpleTooltip :content="`复制开放平台 ID：${detail.canonicalOUId}`">
             <button
               type="button"
               class="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
@@ -542,7 +543,7 @@ defineExpose({
             :entity-id="detail.canonicalOUId"
             :entity-label="displayName"
             :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
-            :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
+            :prompt="`结合粉丝「${displayName}」的完整档案、共同梗与忌讳，帮我写一段感谢信或生日祝福，或整理需要跟进的约定待办`"
           />
 
           <Button
@@ -582,7 +583,7 @@ defineExpose({
             size="xs"
           >
             <ExternalLink class="size-3 mr-1" />
-            B 站
+            B站
           </Button>
         </div>
 
@@ -830,7 +831,7 @@ defineExpose({
                   <span>UID {{ detail.uId }}</span>
                   <Copy class="size-2.5 opacity-60" />
                 </button>
-                <SimpleTooltip :content="`点击复制开放平台 ID：${detail.canonicalOUId}`">
+                <SimpleTooltip :content="`复制开放平台 ID：${detail.canonicalOUId}`">
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
@@ -910,7 +911,7 @@ defineExpose({
               :entity-id="detail.canonicalOUId"
               :entity-label="displayName"
               :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
-              :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
+              :prompt="`结合粉丝「${displayName}」的完整档案、共同梗与忌讳，帮我写一段感谢信或生日祝福，或整理需要跟进的约定待办`"
             />
 
             <Button
@@ -942,7 +943,7 @@ defineExpose({
 
             <SimpleTooltip
               v-if="detail.uId"
-              content="打开 B 站个人空间"
+              content="打开 B站个人空间"
             >
               <Button
                 as="a"
@@ -951,7 +952,7 @@ defineExpose({
                 rel="noopener noreferrer"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="打开 B 站个人空间"
+                aria-label="打开 B站个人空间"
               >
                 <ExternalLink class="size-3.5" />
               </Button>

@@ -9,6 +9,7 @@ import type {
   VtsStatisticsResponseData,
 } from '@/apps/client/api/vts/messages'
 import pluginSvgUrl from '@/assets/svgs/ic_vtuber.svg?url'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import type { VtsConfig } from './config'
 import type { VtsHistory, VtsOpKind } from './history'
@@ -105,18 +106,18 @@ function formatConnectionError(err: unknown): { message: string; fatal: boolean 
   if (err instanceof VTubeStudioError) {
     const errorID = (err.data as { errorID?: number } | undefined)?.errorID
     if (errorID === 50)
-      return { message: 'VTube Studio 拒绝了插件授权，请重新点击「连接」并在 VTS 中允许', fatal: true }
-    if (errorID === 51) return { message: 'VTube Studio 授权失效，请尝试「重新授权」', fatal: true }
-    return { message: err.message, fatal: false }
+      return { message: 'VTube Studio 拒绝了插件授权，请重新点击「连接」并在 VTube Studio 中允许', fatal: true }
+    if (errorID === 51) return { message: 'VTube Studio 授权已失效，请点击「重新授权」', fatal: true }
+    return { message: getClientErrorMessage(err, 'VTube Studio 通信异常，请检查软件状态', 'vts'), fatal: false }
   }
   const msg = err instanceof Error ? err.message : String(err)
   if (/not enabled/i.test(msg)) {
-    return { message: 'VTube Studio 未开启「启动 API」，请先在 VTS 设置中打开插件 API', fatal: true }
+    return { message: 'VTube Studio 未开启插件 API，请先在设置中打开「启动 API」', fatal: true }
   }
   if (/rejected|Authentication with VTube Studio failed/i.test(msg)) {
-    return { message: `VTS 授权失败：${msg}`, fatal: true }
+    return { message: 'VTube Studio 插件授权失败，请点击「重新授权」并在弹窗中允许', fatal: true }
   }
-  return { message: msg, fatal: false }
+  return { message: getClientErrorMessage(err, '无法连接到 VTube Studio，请确认软件已启动并开启插件 API', 'vts'), fatal: false }
 }
 
 /**
@@ -159,7 +160,7 @@ export function createVtsConnection(config: VtsConfig, { withHistory }: VtsHisto
   let monitorTimer: number | undefined
 
   const setError = (err: unknown) => {
-    lastError.value = err instanceof Error ? err.message : String(err)
+    lastError.value = getClientErrorMessage(err, 'VTube Studio 操作失败，请检查连接状态', 'vts')
   }
 
   async function request<T>(fn: (c: ApiClient) => Promise<T>): Promise<T> {
@@ -414,7 +415,7 @@ export function createVtsConnection(config: VtsConfig, { withHistory }: VtsHisto
       faceFound.value = face.found
       monitorLastError.value = null
     } catch (err) {
-      monitorLastError.value = err instanceof Error ? err.message : String(err)
+      monitorLastError.value = getClientErrorMessage(err, '获取 VTube Studio 状态失败', 'vts')
     }
   }
 

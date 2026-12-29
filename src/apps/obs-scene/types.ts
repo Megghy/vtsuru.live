@@ -94,7 +94,7 @@ export const OBS_MODULE_LIST: ObsModuleMeta[] = [
   {
     id: 'live-lottery',
     name: '直播抽奖',
-    description: '实时参与名单与开奖状态挂件',
+    description: '实时参与名单与开奖状态组件',
     defaultWidth: 520,
     defaultHeight: 360,
     managePath: '/manage/lottery',
@@ -102,7 +102,7 @@ export const OBS_MODULE_LIST: ObsModuleMeta[] = [
   {
     id: 'question-display',
     name: '提问箱展示',
-    description: '棉花糖 / 提问箱当前上屏问题卡片',
+    description: '提问箱当前上屏问题卡片',
     defaultWidth: 680,
     defaultHeight: 420,
     managePath: '/manage/question-box',

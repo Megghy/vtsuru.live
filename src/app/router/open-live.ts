@@ -56,7 +56,7 @@ export default {
       name: 'open-live-danmuji',
       component: async () => import('@/apps/manage/pages/DanmujiManageView.vue'),
       meta: {
-        title: '弹幕姬',
+        title: '弹幕机',
         pageWidth: 'xl',
       },
     },

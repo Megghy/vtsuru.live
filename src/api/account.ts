@@ -1,6 +1,8 @@
 import { isSameDay } from 'date-fns'
 import { computed, ref, toRaw } from 'vue'
 
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
+
 import {
   postApiAccountBiliAuthComplete,
   postApiAccountBiliAuthPrepare,
@@ -61,7 +63,7 @@ import {
   onAuthSync,
   setDemoSessionToken,
 } from './auth'
-import { QueryPostAPI } from './query'
+import { DemoReadOnlyError, isDemoReadOnlyResponse, QueryPostAPI } from './query'
 
 // 手动登出后本次标签页会话内不再 dev 自动登录；关闭标签页后恢复。生产构建不会读写该键。
 const DEV_AUTO_LOGIN_SUPPRESSED_KEY = 'vtsuru.devAutoLoginSuppressed'
@@ -210,14 +212,14 @@ export async function GetSelfAccount(
             ACCOUNT.value = {} as ResponseAccountInfo
             broadcastAuthSync({ type: 'logout' })
             console.warn('[vtsuru] Cookie 已失效, 需要重新登陆')
-            message.error('Cookie 已失效, 需要重新登陆')
+            message.error('登录状态已失效，请重新登录')
             setTimeout(() => {
               location.reload()
             }, 1500)
           }
         } else {
           console.warn(`[vtsuru] ${result.message}`)
-          message.error(result.message)
+          message.error(getUserErrorMessage(result.message, '获取账号信息失败'))
         }
       }
       return undefined
@@ -459,7 +461,10 @@ export async function SaveSetting<K extends AccountSettingSection>(
   const saver = SECTION_SAVERS[name]
   const result = await saver(payload)
   if (result.code !== 200) {
-    throw new Error(result.message || `保存失败 (${result.code})`)
+    if (isDemoReadOnlyResponse(result)) {
+      throw new DemoReadOnlyError(result.message)
+    }
+    throw new Error(result.message || '保存失败')
   }
   if (ACCOUNT.value?.settings) {
     const propKey = SECTION_PROPERTY_MAP[name]
@@ -502,7 +507,10 @@ export async function SaveTemplateSettings(patch: {
     updateScheduleTemplate,
   })
   if (result.code !== 200) {
-    throw new Error(result.message || `保存模板失败 (${result.code})`)
+    if (isDemoReadOnlyResponse(result)) {
+      throw new DemoReadOnlyError(result.message)
+    }
+    throw new Error(result.message || '保存模板失败')
   }
   if (ACCOUNT.value?.settings) {
     if (updateSongListTemplate) {
@@ -518,6 +526,9 @@ export async function SaveTemplateSettings(patch: {
 async function saveEnableFunctions(functions: FunctionTypes[]) {
   const unique = Array.from(new Set(functions))
   const res = await postApiAccountUpdateEnableFunctions(unique)
+  if (res.code !== 200 && isDemoReadOnlyResponse(res)) {
+    throw new DemoReadOnlyError(res.message)
+  }
   if (res.code === 200 && ACCOUNT.value?.settings) {
     ACCOUNT.value.settings.enableFunctions = unique
   }
@@ -603,7 +614,7 @@ export async function enterDemoMode(): Promise<{ ok: boolean; message?: string }
       return { ok: false, message: '登录状态已变更' }
     }
     if (resp.code !== 200 || !resp.data?.token || !resp.data?.account) {
-      return { ok: false, message: resp.message || '演示模式暂不可用' }
+      return { ok: false, message: getUserErrorMessage(resp.message, '体验模式暂不可用') }
     }
     isHandlingUnauthorized = false
     stopUpdateAccountLoop()
@@ -612,7 +623,7 @@ export async function enterDemoMode(): Promise<{ ok: boolean; message?: string }
     isLoadingAccount.value = false
     return { ok: true }
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : '进入体验模式失败' }
+    return { ok: false, message: getUserErrorMessage(err, '进入体验模式失败') }
   }
 }
 
@@ -736,14 +747,14 @@ export async function DownloadConfig<T>(
     } else if (resp.code == 404) {
       console.error(`未找到名为 ${name} 的配置文件`)
       return {
-        msg: `未找到名为 ${name} 的配置文件, 需要先上传`,
+        msg: '未找到对应配置，请先保存上传',
         status: 'notfound',
         data: undefined,
       }
     } else {
       console.error(`无法获取配置文件 [${name}]: ${resp.message}`)
       return {
-        msg: `无法获取配置文件 [${name}]: ${resp.message}`,
+        msg: formatUserError('获取配置失败', resp.message),
         status: 'error',
         data: undefined,
       }
@@ -751,7 +762,7 @@ export async function DownloadConfig<T>(
   } catch (err) {
     console.error(`无法获取配置文件 [${name}]: ${err}`)
     return {
-      msg: `无法获取配置文件 [${name}]: ${err}`,
+      msg: formatUserError('获取配置失败', err),
       status: 'error',
       data: undefined,
     }

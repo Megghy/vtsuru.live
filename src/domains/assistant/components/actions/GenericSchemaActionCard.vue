@@ -280,7 +280,7 @@ function displayValue(f: EditableField) {
     </div>
     <Empty
       v-else
-      description="暂无可预览的字段"
+      description="暂无可预览内容"
       class="py-4 text-xs"
     />
   </div>

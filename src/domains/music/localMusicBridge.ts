@@ -212,7 +212,7 @@ export async function searchMusicWithLocalFirst(params: {
           }
         }
       } catch {
-        // 本机未登录 B 站或旧版壳不支持时静默回退后端
+        // 本机未登录B站或旧版壳不支持时静默回退后端
       }
     }
   }
@@ -230,7 +230,7 @@ export async function searchMusicWithLocalFirst(params: {
 }
 
 /**
- * B 站视频分 P 查询（桌面桥接本地优先，失败回退后端）
+ * B站视频分 P 查询（桌面桥接本地优先，失败回退后端）
  */
 export async function getBilibiliPagesWithLocalFirst(bvid: string): Promise<BilibiliPageItem[]> {
   const cleanBvid = bvid.trim().split(':')[0]

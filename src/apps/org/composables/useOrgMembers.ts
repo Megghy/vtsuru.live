@@ -7,7 +7,7 @@ import {
   postApiOrgOrgIdTransferOwner,
 } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { postOrgMemberPermission } from '../api'
 import { OrgPermissions, hasOrgPermission, type OrgMemberItem } from '../types'
@@ -32,7 +32,7 @@ export function useOrgMembers(ctx: OrgContext) {
     try {
       members.value = unwrapOk((await getApiOrgOrgIdMembers(ctx.orgId.value)) as any, '加载成员失败')
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '加载成员失败'
+      const msg = getUserErrorMessage(err, '加载成员失败')
       error.value = msg
       toast.error(msg)
     } finally {
@@ -47,7 +47,7 @@ export function useOrgMembers(ctx: OrgContext) {
       toast.success('已移出成员')
       await load()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '移除失败')
+      toast.error(getUserErrorMessage(err, '移除失败'))
     }
   }
 
@@ -61,7 +61,7 @@ export function useOrgMembers(ctx: OrgContext) {
       toast.success('角色已更新')
       await load()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '更新角色失败')
+      toast.error(getUserErrorMessage(err, '更新角色失败'))
     }
   }
 
@@ -86,7 +86,7 @@ export function useOrgMembers(ctx: OrgContext) {
       await load()
       return true
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '更新权限失败')
+      toast.error(getUserErrorMessage(err, '更新权限失败'))
       return false
     }
   }
@@ -99,7 +99,7 @@ export function useOrgMembers(ctx: OrgContext) {
       await Promise.all([load(), ctx.loadOrgInfo()])
       return true
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '移交失败')
+      toast.error(getUserErrorMessage(err, '移交失败'))
       return false
     }
   }

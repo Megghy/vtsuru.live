@@ -44,6 +44,10 @@ const assetError = ref('')
 const micError = ref('')
 const micRef = ref<InstanceType<typeof PngtuberMicrophone> | null>(null)
 const microphone = computed(() => state.value.inputMode === 'microphone')
+const diagnosticError = computed(() => {
+  const raw = normalized.value.error || errorMessage.value || runtimeError.value || assetError.value || micError.value
+  return raw ? getUserErrorMessage(raw, '连接异常，请稍后重试') : ''
+})
 
 let micRetryTimer: ReturnType<typeof setTimeout> | undefined
 let interactionListening = false
@@ -155,9 +159,9 @@ function retry() {
           {{ Math.round(microphone ? localVolume : runtime.volume) }} ·
           {{ runtime.muted ? '静音' : runtime.away ? '暂离' : '正常' }}
         </div>
-        <Alert size="sm" variant="warning" v-if="normalized.error || errorMessage || runtimeError || assetError || micError">
+        <Alert size="sm" variant="warning" v-if="diagnosticError">
           <AlertDescription class="m-0">
-            {{ normalized.error || errorMessage || runtimeError || assetError || micError }}
+            {{ diagnosticError }}
           </AlertDescription>
         </Alert>
         <Alert size="sm" variant="warning" v-if="!userId">
@@ -165,7 +169,7 @@ function retry() {
         </Alert>
         <Alert size="sm" variant="info" v-if="state.inputMode === 'client' || state.inputMode === 'obs'">
           <AlertDescription class="m-0">
-            需要启动 VTsuru 客户端并启用同频道输入。OBS 模式还需客户端连接 OBS。
+            需要启动 VTsuru 桌面客户端并启用同频道输入。OBS 模式还需在桌面客户端中连接 OBS。
           </AlertDescription>
         </Alert>
         <Alert size="sm" variant="info" v-if="state.inputMode === 'controller'">

@@ -26,6 +26,7 @@ import {
   postApiQaUpdateTagVisible,
 } from '@/api/generated/qa/qa'
 import { groupQuestionThreads, threadContextOf } from '@/shared/questionThread'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 export type SortMode = 'default' | 'newest' | 'oldest' | 'unreadFirst' | 'repliedFirst' | 'unrepliedFirst'
@@ -173,10 +174,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         const displayId = accountInfo.value?.currentQuestionId
         displayQuestion.value = displayId ? recieveQuestions.value.find((q) => q.id === displayId) : undefined
       } else {
-        message.error(resp.message)
+        message.error(getUserErrorMessage(resp.message, '获取提问列表失败'))
       }
     } catch (err) {
-      message.error(`发生错误: ${err}`)
+      message.error(formatUserError('获取提问列表失败', err))
     } finally {
       isLoading.value = false
     }
@@ -190,10 +191,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
       if (resp.code === 200) {
         sendQuestions.value = resp.data
       } else {
-        message.error(resp.message)
+        message.error(getUserErrorMessage(resp.message, '获取提问记录失败'))
       }
     } catch (err) {
-      message.error(`发生错误: ${err}`)
+      message.error(formatUserError('获取提问记录失败', err))
     } finally {
       isLoadingSend.value = false
     }
@@ -216,10 +217,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
           displayQuestion.value = undefined
         }
       } else {
-        message.error(resp.message)
+        message.error(getUserErrorMessage(resp.message, '删除失败'))
       }
     } catch (err) {
-      message.error(`发生错误: ${err}`)
+      message.error(formatUserError('删除失败', err))
     }
   }
 
@@ -232,10 +233,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
       if (resp.code === 200) {
         tags.value = resp.data
       } else {
-        message.error(resp.message)
+        message.error(getUserErrorMessage(resp.message, '获取话题标签失败'))
       }
     } catch (err) {
-      message.error(`发生错误: ${err}`)
+      message.error(formatUserError('获取话题标签失败', err))
     }
   }
 
@@ -251,10 +252,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         message.success('添加成功')
         await GetTags()
       } else {
-        message.error(`添加失败: ${resp.message}`)
+        message.error(formatUserError('添加失败', resp.message))
       }
     } catch (err) {
-      message.error(`添加失败: ${err}`)
+      message.error(formatUserError('添加失败', err))
     }
   }
 
@@ -265,10 +266,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         message.success('删除成功')
         await GetTags()
       } else {
-        message.error(`删除失败: ${resp.message}`)
+        message.error(formatUserError('删除失败', resp.message))
       }
     } catch (err) {
-      message.error(`删除失败: ${err}`)
+      message.error(formatUserError('删除失败', err))
     }
   }
 
@@ -282,10 +283,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         message.success('修改成功')
         await GetTags()
       } else {
-        message.error(`修改失败: ${resp.message}`)
+        message.error(formatUserError('修改失败', resp.message))
       }
     } catch (err) {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
     }
   }
 
@@ -329,11 +330,11 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         }
         return true
       } else {
-        message.error(`回复失败: ${resp.message}`)
+        message.error(formatUserError('回复失败', resp.message))
         return false
       }
     } catch (err) {
-      message.error(`回复失败: ${err}`)
+      message.error(formatUserError('回复失败', err))
       return false
     } finally {
       isRepling.value = false
@@ -349,10 +350,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
       if (resp.code === 200) {
         question.isReaded = isRead
       } else {
-        message.error(`修改失败: ${resp.message}`)
+        message.error(formatUserError('修改失败', resp.message))
       }
     } catch (err) {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
     }
   }
 
@@ -362,10 +363,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
       if (resp.code === 200) {
         question.isFavorite = fav
       } else {
-        message.error(`修改失败: ${resp.message}`)
+        message.error(formatUserError('修改失败', resp.message))
       }
     } catch (err) {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
     }
   }
 
@@ -376,10 +377,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         question.isPinned = isPinned
         message.success(isPinned ? '已置顶' : '已取消置顶')
       } else {
-        message.error(`修改失败: ${resp.message}`)
+        message.error(formatUserError('修改失败', resp.message))
       }
     } catch (err) {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
     }
   }
 
@@ -390,10 +391,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         question.tag = tag
         message.success(tag ? `已设为话题 #${tag}` : '已清除话题')
       } else {
-        message.error(`修改标签失败: ${resp.message}`)
+        message.error(formatUserError('修改标签失败', resp.message))
       }
     } catch (err) {
-      message.error(`修改标签失败: ${err}`)
+      message.error(formatUserError('修改标签失败', err))
     }
   }
 
@@ -408,10 +409,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         }
         message.success(isApproved ? '已移回正常收件箱' : '已移入垃圾站')
       } else {
-        message.error(`操作失败: ${resp.message}`)
+        message.error(formatUserError('操作失败', resp.message))
       }
     } catch (err) {
-      message.error(`操作失败: ${err}`)
+      message.error(formatUserError('操作失败', err))
     }
   }
 
@@ -433,10 +434,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         message.success('已修改公开状态')
         return true
       }
-      message.error(`修改失败: ${resp.message}`)
+      message.error(formatUserError('修改失败', resp.message))
       return false
     } catch (err) {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
       return false
     } finally {
       isChangingPublic.value = false
@@ -461,10 +462,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
           displayQuestion.value = undefined
         }
       } else {
-        message.error(`拉黑失败: ${resp.message}`)
+        message.error(formatUserError('拉黑失败', resp.message))
       }
     } catch (err) {
-      message.error(`拉黑失败: ${err}`)
+      message.error(formatUserError('拉黑失败', err))
     }
   }
 
@@ -477,10 +478,10 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
           question.reviewResult.isApproved = true
         }
       } else {
-        message.error(`标记失败: ${resp.message}`)
+        message.error(formatUserError('标记失败', resp.message))
       }
     } catch (err) {
-      message.error(`标记失败: ${err}`)
+      message.error(formatUserError('标记失败', err))
     }
   }
 
@@ -495,7 +496,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     } catch (err) {
       displayQuestion.value = previousQuestion
       if (accountInfo.value) accountInfo.value.currentQuestionId = previousQuestion?.id
-      message.error(`设置失败: ${err instanceof Error ? err.message : err}`)
+      message.error(formatUserError('设置失败', err))
     }
   }
 
@@ -526,7 +527,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     if (!ids.length) return
     const resp = await postApiQaBatch({ ids, action: isRead ? 'read' : 'unread' })
     if (resp.code !== 200) {
-      message.error(`批量操作失败: ${resp.message}`)
+      message.error(formatUserError('批量操作失败', resp.message))
       return
     }
     ids.forEach((id) => {
@@ -542,7 +543,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     if (!ids.length) return
     const resp = await postApiQaBatch({ ids, action: 'delete' })
     if (resp.code !== 200) {
-      message.error(`批量删除失败: ${resp.message}`)
+      message.error(formatUserError('批量删除失败', resp.message))
       return
     }
     recieveQuestions.value = recieveQuestions.value.filter((q) => !ids.includes(q.id))
@@ -566,7 +567,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     }
     const resp = await postApiQaBatch({ ids: targets, action: pub ? 'public' : 'private' })
     if (resp.code !== 200) {
-      message.error(`批量操作失败: ${resp.message}`)
+      message.error(formatUserError('批量操作失败', resp.message))
       return
     }
     targets.forEach((id) => {
@@ -588,7 +589,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     if (!ids.length) return
     const resp = await postApiQaBatch({ ids, action: fav ? 'favorite' : 'unfavorite' })
     if (resp.code !== 200) {
-      message.error(`批量操作失败: ${resp.message}`)
+      message.error(formatUserError('批量操作失败', resp.message))
       return
     }
     ids.forEach((id) => {
@@ -604,7 +605,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     if (!ids.length) return
     const resp = await postApiQaBatch({ ids, action: 'tag', tag })
     if (resp.code !== 200) {
-      message.error(`批量修改标签失败: ${resp.message}`)
+      message.error(formatUserError('批量修改标签失败', resp.message))
       return
     }
     ids.forEach((id) => {
@@ -620,7 +621,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     if (!ids.length) return
     const resp = await postApiQaBatch({ ids, action: 'reject' })
     if (resp.code !== 200) {
-      message.error(`批量移入垃圾站失败: ${resp.message}`)
+      message.error(formatUserError('批量移入垃圾站失败', resp.message))
       return
     }
     ids.forEach((id) => {

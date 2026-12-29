@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { checkClientFeature } from '@/shared/config/clientVersion'
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import { useOBSStore } from './useOBSStore'
 import { useTauriStore } from './useTauriStore'
@@ -166,9 +167,9 @@ export const useManagedTools = defineStore('managedTools', () => {
       snapshot.value = result
       return result
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = getClientErrorMessage(err, '扫描本地工具失败')
       lastError.value = msg
-      if (!silent) toast.error(`扫描本地工具失败: ${msg}`)
+      if (!silent) toast.error(formatClientError('扫描本地工具失败', err))
       return null
     } finally {
       loading.value = false
@@ -184,7 +185,7 @@ export const useManagedTools = defineStore('managedTools', () => {
     try {
       return await invoke<PortProbeResult>('probe_local_port', { host, port, timeoutMs: 800 })
     } catch (err) {
-      toast.error(`端口探测失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatClientError('端口探测失败', err))
       return null
     }
   }
@@ -226,7 +227,7 @@ export const useManagedTools = defineStore('managedTools', () => {
       setTimeout(() => void refresh(true), 1500)
       return res
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      toast.error(formatClientError('启动 OBS Studio 失败', err, 'obs'))
       return null
     } finally {
       launchingTool.value = null
@@ -261,7 +262,7 @@ export const useManagedTools = defineStore('managedTools', () => {
       setTimeout(() => void refresh(true), 2000)
       return res
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      toast.error(formatClientError('启动 VTube Studio 失败', err, 'vts'))
       return null
     } finally {
       launchingTool.value = null
@@ -284,7 +285,7 @@ export const useManagedTools = defineStore('managedTools', () => {
       setTimeout(() => void refresh(true), 800)
       return count > 0
     } catch (err) {
-      toast.error(`停止失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatClientError('停止外部工具失败', err))
       return false
     }
   }
@@ -303,7 +304,7 @@ export const useManagedTools = defineStore('managedTools', () => {
       await invoke<string>('open_managed_tool_dir', { target, customPath })
       return true
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      toast.error(formatClientError('打开工具目录失败', err, 'file'))
       return false
     }
   }
@@ -378,7 +379,7 @@ export const useManagedTools = defineStore('managedTools', () => {
       }
       return updated
     } catch (err) {
-      toast.error(`写入 OBS 配置失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatClientError('写入 OBS 配置失败', err, 'obs'))
       return null
     }
   }

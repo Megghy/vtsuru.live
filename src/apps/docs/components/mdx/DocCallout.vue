@@ -31,7 +31,7 @@ const iconMap = {
 
 const defaultTitleMap = {
   info: '说明',
-  tip: '小技巧',
+  tip: '提示',
   warning: '注意',
   danger: '重要提醒',
 } as const

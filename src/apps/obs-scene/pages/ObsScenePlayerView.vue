@@ -33,7 +33,7 @@ const ownerUserId = ref<number | undefined>(undefined)
 const activeSceneId = ref<string | undefined>(undefined)
 const publishedHash = ref('')
 const layerVisibilityOverride = ref<Record<string, boolean>>({})
-const loadError = ref('')
+const missingShareKey = ref(false)
 
 let localRpcClient: RpcClient | null = null
 let lastSyncedSceneKey = ''
@@ -164,25 +164,25 @@ function applySnapshot(snap: ObsPublicSceneSnapshot) {
       doc.value = normalizeSceneDocument(parsed)
       if (!activeSceneId.value) activeSceneId.value = doc.value.activeSceneId
       layerVisibilityOverride.value = {}
-      loadError.value = ''
-    } catch {
-      loadError.value = '场景配置解析失败'
+      missingShareKey.value = false
+    } catch (err) {
+      console.warn('[ObsScenePlayerView] 场景配置解析失败', err)
     }
   }
 }
 
 async function fetchLatest(checkHash = false) {
   if (!shareKey.value) {
-    loadError.value = '缺少场景参数 key'
+    missingShareKey.value = true
     return
   }
+  missingShareKey.value = false
   try {
     const snap = await getPublicObsScene(shareKey.value, checkHash ? publishedHash.value : undefined)
     applySnapshot(snap)
   } catch (err) {
-    if (!doc.value) {
-      loadError.value = err instanceof Error ? err.message : '加载场景失败'
-    }
+    // 播出态网络异常保持画布透明，由实时重连与 15 秒兜底轮询静默恢复
+    console.warn('[ObsScenePlayerView] 拉取场景失败，等待自动重试', err)
   }
 }
 
@@ -266,10 +266,10 @@ onBeforeUnmount(() => {
       />
     </div>
     <div
-      v-else-if="loadError"
-      class="w-full h-full flex-center text-sm text-white/80 bg-black/40 px-4 text-center"
+      v-else-if="missingShareKey"
+      class="fixed top-2 left-2 rounded bg-black/55 px-2.5 py-1 text-[11px] text-white/75"
     >
-      {{ loadError }}
+      场景地址不完整
     </div>
   </div>
 </template>

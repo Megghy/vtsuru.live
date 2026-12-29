@@ -11,6 +11,7 @@ import {
 import type { ResponseBiliAuthModel } from '@/api/generated/model'
 import { getApiPointGetGoods, getApiPointUserGetPoint } from '@/api/generated/point/point'
 import { persistedFlush, persistedSetJson, usePersistedStorage } from '@/shared/storage/persist'
+import { formatUserError } from '@/shared/utils/userError'
 
 export const useBiliAuth = defineStore('BiliAuth', () => {
   const sessionAuth = ref<ResponseBiliAuthModel>({} as ResponseBiliAuthModel)
@@ -198,11 +199,11 @@ export const useBiliAuth = defineStore('BiliAuth', () => {
       if (resp.code == 200) {
         return resp.data
       } else {
-        message?.error(`无法获取数据: ${resp.message}`)
+        message?.error(formatUserError('无法获取数据', resp.message))
         console.error(`无法获取数据: ${resp.message}`)
       }
     } catch (err) {
-      message?.error(`无法获取数据: ${err}`)
+      message?.error(formatUserError('无法获取数据', err))
       console.error(`无法获取数据: ${err}`)
     }
     return []

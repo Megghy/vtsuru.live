@@ -59,7 +59,7 @@ export async function tauriHttpFetch(
   init?: Parameters<typeof tauriFetch>[1],
 ): Promise<Response> {
   if (!isTauri()) {
-    throw new DesktopOnlyClientError('B 站本地凭据与直连请求仅支持在桌面客户端中使用')
+    throw new DesktopOnlyClientError('B站本地凭据与直连请求仅支持在桌面客户端中使用')
   }
   return tauriFetch(input, init)
 }

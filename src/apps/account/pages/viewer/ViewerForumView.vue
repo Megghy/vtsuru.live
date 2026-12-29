@@ -93,10 +93,10 @@ onMounted(() => {
     >
       <div class="text-sm font-semibold text-foreground">需要站内账号查看讨论区记录</div>
       <p class="text-xs text-muted-foreground m-0">
-        当前登录方式暂不支持查看讨论区记录，请通过 B 站弹幕重新登录。
+        当前登录方式暂不支持查看讨论区记录，请通过B站弹幕重新登录。
       </p>
       <div>
-        <Button @click="router.push(buildBiliAuthRoute(route.fullPath))">B 站弹幕一键升级</Button>
+        <Button @click="router.push(buildBiliAuthRoute(route.fullPath))">通过B站弹幕登录</Button>
       </div>
     </Card>
 

@@ -1,5 +1,6 @@
 import { cookie } from '@/api/auth'
 import { getCurrentAPIUrl } from '@/shared/config/api'
+import { getUserErrorMessage, isSafeUserErrorMessage } from '@/shared/utils/userError'
 
 export class ServerToolError extends Error {
   constructor(
@@ -35,7 +36,9 @@ async function readErrorMessage(resp: Response, fallback: string): Promise<strin
     const text = await resp.text()
     if (!text) return fallback
     const parsed = JSON.parse(text) as { message?: string; detail?: string }
-    return parsed.message || parsed.detail || fallback
+    if (parsed.message && isSafeUserErrorMessage(parsed.message)) return parsed.message.trim()
+    if (parsed.detail && isSafeUserErrorMessage(parsed.detail)) return parsed.detail.trim()
+    return fallback
   } catch {
     return fallback
   }
@@ -58,11 +61,11 @@ async function fetchBinary(path: string, formData: FormData, fallbackError: stri
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err
     }
-    throw new ServerToolError('无法连接服务端处理节点', 0, true)
+    throw new ServerToolError('服务暂时不可用，请稍后重试', 0, true)
   }
 
   if (!resp.ok) {
-    const msg = await readErrorMessage(resp, `${fallbackError} (HTTP ${resp.status})`)
+    const msg = await readErrorMessage(resp, fallbackError)
     throw new ServerToolError(msg, resp.status, isRecoverableStatus(resp.status))
   }
 
@@ -102,7 +105,7 @@ async function fetchEnvelope<T>(path: string, init: RequestInit, fallbackError: 
   }
 
   if (!resp.ok) {
-    const msg = await readErrorMessage(resp, `${fallbackError} (HTTP ${resp.status})`)
+    const msg = await readErrorMessage(resp, fallbackError)
     throw new ServerToolError(msg, resp.status, isRecoverableStatus(resp.status))
   }
 
@@ -116,7 +119,11 @@ async function fetchEnvelope<T>(path: string, init: RequestInit, fallbackError: 
     throw new ServerToolError('读取服务端响应失败', 0, true)
   }
   if (envelope.code !== 200) {
-    throw new ServerToolError(envelope.message || fallbackError, envelope.code, isRecoverableStatus(envelope.code))
+    throw new ServerToolError(
+      getUserErrorMessage(envelope.message, fallbackError),
+      envelope.code,
+      isRecoverableStatus(envelope.code),
+    )
   }
   return envelope.data
 }

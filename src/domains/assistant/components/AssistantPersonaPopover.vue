@@ -15,7 +15,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import type { AssistantPersona } from '../api/assistant'
 import { useAssistantStore } from '../store/useAssistantStore'
@@ -58,7 +58,7 @@ async function onSave() {
     toast.success('已保存主播人设偏好')
     open.value = false
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : '保存失败')
+    toast.error(getUserErrorMessage(e, '保存失败'))
   } finally {
     saving.value = false
   }

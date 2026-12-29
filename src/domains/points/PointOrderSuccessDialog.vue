@@ -12,6 +12,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { copyToClipboard, toast } from '@/shared/utils'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { extractOrderVirtualKeys, resolveSafeCollectUrl } from './pointOrderHelpers'
 
@@ -31,7 +32,7 @@ async function downloadAttachment(orderId: number, fileId: number) {
     if (res.code === 200 && res.data) {
       window.open(res.data, '_blank', 'noopener,noreferrer')
     } else {
-      toast.error(res.message || '获取下载链接失败')
+      toast.error(getUserErrorMessage(res.message, '获取下载链接失败'))
     }
   } catch {
     toast.error('获取下载链接失败')

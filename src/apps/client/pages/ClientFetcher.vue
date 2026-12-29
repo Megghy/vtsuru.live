@@ -76,7 +76,7 @@ const statusBadgeMeta = computed(() => {
       class="p-3 client-readable"
     >
       <ClientPageHeader
-        title="EventFetcher"
+        title="事件采集"
         description="事件采集引擎、连接诊断与运行统计"
       >
         <template #actions>
@@ -136,7 +136,7 @@ const statusBadgeMeta = computed(() => {
       class="client-readable"
     >
       <AlertDescription class="m-0">
-        EventFetcher 功能已禁用，直播间事件数据将不会被收集和上传；历史统计仍可正常查看。
+        事件采集功能已禁用，直播间事件数据将不会被收集和上传；历史统计仍可正常查看。
       </AlertDescription>
     </Alert>
 
@@ -148,7 +148,7 @@ const statusBadgeMeta = computed(() => {
       class="client-readable"
     >
       <AlertDescription class="m-0 flex-between gap-2 flex-wrap">
-        <span>当前处于直接连接模式，但 B 站主凭据未登录或已失效，可能无法获取完整房间密钥。</span>
+        <span>当前处于直接连接模式，但 B站主凭据未登录或已失效，可能无法获取完整房间密钥。</span>
         <Button
           variant="outline"
           size="xs"

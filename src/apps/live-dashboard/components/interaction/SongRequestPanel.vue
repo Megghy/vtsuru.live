@@ -28,6 +28,7 @@ import {
   useNowPlayingSettings,
 } from '@/apps/client/utils/nowPlayingWriter'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
 import type { SongRequestInfo } from '@/api/client-types'
 import { CURRENT_HOST, isTauri } from '@/shared/config'
@@ -125,7 +126,7 @@ async function handleQuickAdd() {
       toast.success(`已添加「${name}」到待唱队列`)
       await liveRequest.updateActive()
     } else {
-      toast.error(res.message || '添加失败')
+      toast.error(getUserErrorMessage(res.message, '添加失败'))
     }
   } finally {
     isAdding.value = false

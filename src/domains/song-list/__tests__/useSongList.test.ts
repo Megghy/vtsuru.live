@@ -95,7 +95,7 @@ describe('useSongList', () => {
 
     expect(ok).toBe(false)
     expect(state.songsInternal.value.map((s) => s.key)).toEqual(['k1', 'k2'])
-    expect(mockToast.error).toHaveBeenCalledWith(expect.stringContaining('server error'))
+    expect(mockToast.error).toHaveBeenCalledWith('保存歌单排序失败')
   })
 
   it('deleteBatch 快照 selectedKeys，并发改动选择不会误删新选中项', async () => {
@@ -137,7 +137,7 @@ describe('useSongList', () => {
     mockDelete.mockRejectedValueOnce(new Error('network fail'))
     expect(await state.deleteSong(state.songsInternal.value[0])).toBe(false)
     expect(state.isLoading.value).toBe(false)
-    expect(mockToast.error).toHaveBeenCalledWith(expect.stringContaining('network fail'))
+    expect(mockToast.error).toHaveBeenCalledWith('未能删除')
   })
 
   it('batchUpdatePin / batchUpdateDisabled 更新状态并保持置顶优先顺序，非默认模式禁用拖拽', async () => {

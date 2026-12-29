@@ -99,7 +99,11 @@ const unusedSlotDetails = computed(() => {
 async function handleCopyUrl(key: string, url: string, label: string) {
   await copy(url)
   copiedKey.value = key
-  toast.success(`已复制「${label}」浏览器源链接`)
+  toast.success(
+    props.authToken
+      ? `已复制「${label}」浏览器源链接（含账号访问凭证，请勿公开分享）`
+      : `已复制「${label}」浏览器源链接`,
+  )
   setTimeout(() => {
     if (copiedKey.value === key) copiedKey.value = null
   }, 1800)

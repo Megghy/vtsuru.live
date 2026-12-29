@@ -215,10 +215,10 @@ function resetBili() {
   postApiAccountResetBili()
     .then(async (data) => {
       if (data.code === 200) {
-        message.success('已解绑 Bilibili 主播账号')
+        message.success('已解绑B站主播账号')
         await refreshAccountState()
       } else {
-        message.error(data.message)
+        message.error(getUserErrorMessage(data.message, '解绑失败'))
       }
     })
     .catch((err) => {
@@ -253,10 +253,10 @@ async function savePageAlias() {
   try {
     const resp = await UpdatePageAlias(trimmed || null)
     if (resp.code === 200) {
-      message.success(trimmed ? '已保存展示页短链别名' : '已清除短链别名')
+      message.success(trimmed ? '已保存个人主页短链别名' : '已清除短链别名')
       pageAliasModalVisible.value = false
     } else {
-      message.error(resp.message || '保存失败')
+      message.error(getUserErrorMessage(resp.message, '保存失败'))
     }
   } catch (err) {
     message.error(formatUserError('保存失败', err))
@@ -284,7 +284,7 @@ function resetName() {
         newName.value = ''
         await refreshAccountState()
       } else {
-        message.error(data.message)
+        message.error(getUserErrorMessage(data.message, '修改失败'))
       }
     })
     .catch((err) => {
@@ -303,7 +303,7 @@ async function resetToken() {
       message.success('已重新生成 Token')
       accountInfo.value.token = data.data
     } else {
-      message.error(data.message)
+      message.error(getUserErrorMessage(data.message, '重置失败'))
     }
   } catch (err) {
     message.error(formatUserError('重置失败', err))
@@ -336,7 +336,7 @@ async function submitBiliCode(path: 'bind-bili' | 'change-bili', successText: st
       await refreshAccountState()
       return
     }
-    message.error(data.message)
+    message.error(getUserErrorMessage(data.message, '操作失败，请稍后重试'))
   } catch (err) {
     console.error(err)
     message.error(getUserErrorMessage(err, '操作失败，请稍后重试'))
@@ -349,7 +349,7 @@ async function submitBiliCode(path: 'bind-bili' | 'change-bili', successText: st
 function BindBili() {
   return submitBiliCode(
     'bind-bili',
-    '已绑定身份码。若在 B 站刷新，请同步更新',
+    '已绑定身份码。若在B站刷新，请同步更新',
   )
 }
 
@@ -428,7 +428,7 @@ onUnmounted(() => {
           >
         </TabsList>
         <Badge :variant="accountInfo.isBiliVerified ? 'success' : 'secondary'">
-          {{ accountInfo.isBiliVerified ? `B 站已绑定 · 房间 ${accountInfo.biliRoomId || '—'}` : '未绑定 B 站身份码' }}
+          {{ accountInfo.isBiliVerified ? `B站已绑定 · 房间 ${accountInfo.biliRoomId || '—'}` : '未绑定B站身份码' }}
         </Badge>
       </div>
 
@@ -585,7 +585,7 @@ onUnmounted(() => {
               <!-- 主播 Bilibili 账户卡片 -->
               <div class="p-3.5 rounded-lg border border-border bg-card space-y-2.5">
                 <div class="flex-between gap-2">
-                  <span class="text-xs font-semibold tracking-wide text-foreground uppercase">主播 Bilibili 账户</span>
+                  <span class="text-xs font-semibold tracking-wide text-foreground">主播B站账号</span>
                   <div
                     v-if="accountInfo?.isBiliVerified"
                     class="flex items-center gap-1.5"
@@ -931,7 +931,7 @@ onUnmounted(() => {
         <DialogHeader>
           <DialogTitle class="text-base"> 修改用户名 </DialogTitle>
           <DialogDescription class="text-xs">
-            用户名是你在 VTsuru 的公开标识，修改后展示页链接和提及名称将同步更新。
+            用户名是你在 VTsuru 的公开标识，修改后个人主页链接和提及名称将同步更新。
           </DialogDescription>
         </DialogHeader>
 
@@ -970,7 +970,7 @@ onUnmounted(() => {
     <Dialog v-model:open="pageAliasModalVisible">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-base"> 展示页短链别名 </DialogTitle>
+          <DialogTitle class="text-base"> 个人主页短链别名 </DialogTitle>
           <DialogDescription class="text-xs">
             不修改站内用户名，额外绑定一个英文/数字短链（支持 /@别名 与 /@别名/song-list），原有用户名链接继续有效。
           </DialogDescription>
@@ -1016,7 +1016,7 @@ onUnmounted(() => {
         <DialogHeader>
           <DialogTitle class="text-base"> 绑定 / 更新身份码 </DialogTitle>
           <DialogDescription class="text-xs">
-            用于获取 Bilibili 直播间数据。刷新身份码后需要在这里同步更新。
+            用于获取B站直播间数据。刷新身份码后需要在这里同步更新。
           </DialogDescription>
         </DialogHeader>
 

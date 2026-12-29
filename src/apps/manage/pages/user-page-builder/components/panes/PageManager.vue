@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog'
 import { Badge } from '@/shared/ui/badge'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
@@ -288,7 +289,7 @@ function confirmDeletePage() {
   try {
     editor.removePage(deletePageSlug.value)
   } catch (error) {
-    editor.message.error((error as Error).message)
+    editor.message.error(getUserErrorMessage(error, '删除页面失败'))
     return
   }
   deletePageModal.value = false
@@ -304,7 +305,7 @@ function createPage() {
     newMode.value = 'block'
     addPageModal.value = false
   } catch (e) {
-    editor.message.error((e as Error).message || String(e))
+    editor.message.error(getUserErrorMessage(e, '创建页面失败'))
   }
 }
 
@@ -314,7 +315,7 @@ function confirmDuplicatePage() {
     editor.duplicatePage(duplicateFromSlug.value, duplicateToSlug.value, duplicateToTitle.value)
     duplicatePageModal.value = false
   } catch (e) {
-    editor.message.error((e as Error).message || String(e))
+    editor.message.error(getUserErrorMessage(e, '复制页面失败'))
   }
 }
 </script>

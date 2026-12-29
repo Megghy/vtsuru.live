@@ -42,7 +42,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, formatUserError } from '@/shared/utils'
 import { formatListForCopy, normalizeTimestampMs } from '@/shared/utils/queue'
 
 import SongRequestItem from './SongRequestItem.vue'
@@ -197,7 +197,7 @@ async function handleSortTypeChange(val: unknown) {
     await PatchSetting('SongRequest', { sortType: nextType })
     toast.success('排序规则已保存')
   } catch (err) {
-    toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('保存失败', err))
   } finally {
     songRequest.isLoading = false
   }
@@ -212,7 +212,7 @@ async function handleReverseChange(value: boolean) {
       await PatchSetting('SongRequest', { isReverse: value })
       toast.success('排序规则已保存')
     } catch (err) {
-      toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('保存失败', err))
     } finally {
       songRequest.isLoading = false
     }

@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 
 import { executePlayAudioConfig } from '@/apps/client/store/autoAction/modules/audioPlayer'
 import type { ActionStep } from '@/apps/client/store/autoAction/types'
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { isTauri } from '@/shared/config'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
@@ -41,7 +42,7 @@ async function pickLocalAudio() {
       props.step.config.audioSource = selected
     }
   } catch (err) {
-    toast.error(`选择文件失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('选择文件失败', err, 'file'))
   }
 }
 
@@ -52,7 +53,7 @@ async function testPlayAudio() {
     await executePlayAudioConfig(props.step.config)
     toast.success('试听完成')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '播放音效失败，请检查音频地址或文件是否存在', 'audio'))
   } finally {
     playing.value = false
   }

@@ -3,6 +3,8 @@ import { Plus, ShieldBan } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import type { AutoActionRule } from '@/apps/client/store/autoAction/types'
 import { KeywordMatchType, TriggerType } from '@/apps/client/store/autoAction/types'
 import { Button } from '@/shared/ui/button'
@@ -85,7 +87,7 @@ function addKeyword() {
   if (props.rule.triggerConfig.keywordMatchType === KeywordMatchType.Regex) {
     const err = validateRegexPattern(keyword)
     if (err) {
-      toast.error(`正则表达式无效：${err}`)
+      toast.error(getClientErrorMessage(err, '正则表达式语法有误，请检查后重试'))
       return
     }
   }
@@ -110,7 +112,7 @@ function addBlockword() {
   if (props.rule.triggerConfig.blockwordMatchType === KeywordMatchType.Regex) {
     const err = validateRegexPattern(blockword)
     if (err) {
-      toast.error(`正则表达式无效：${err}`)
+      toast.error(getClientErrorMessage(err, '正则表达式语法有误，请检查后重试'))
       return
     }
   }

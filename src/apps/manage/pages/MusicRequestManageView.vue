@@ -421,7 +421,7 @@ onUnmounted(() => {
             >
               <RouterLink :to="{ name: 'obs-store-now-playing-manage' }">
                 <ExternalLink class="size-3" />
-                正在播放与歌词条挂件
+                正在播放与歌词条组件
               </RouterLink>
             </Button>
           </div>

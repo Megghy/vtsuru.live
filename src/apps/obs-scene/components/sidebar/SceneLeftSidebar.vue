@@ -399,7 +399,7 @@ function addBasicLayer(kind: 'text' | 'marquee-text' | 'marquee-image' | 'slides
           </Tabs>
           <SceneHelpTip
             side="right"
-            text="当前场景：仅在对应子场景显示&#10;全局常驻：跨所有子场景始终置顶且切场不卸载，适合放弹幕机、台标或固定挂件"
+            text="当前场景：仅在对应子场景显示&#10;全局常驻：跨所有子场景始终置顶且切场不卸载，适合放弹幕机、台标或固定组件"
           />
         </div>
 
@@ -433,7 +433,7 @@ function addBasicLayer(kind: 'text' | 'marquee-text' | 'marquee-image' | 'slides
 
       <ScrollArea class="flex-1">
         <div v-if="currentRootLayerIds.length === 0" class="px-4 py-8 text-center text-xs text-muted-foreground">
-          {{ store.editingScope === 'global' ? '暂无全局常驻图层' : '当前场景暂无图层，点击右上角「添加」开始排版' }}
+          {{ store.editingScope === 'global' ? '暂无全局常驻图层' : '当前场景暂无图层' }}
         </div>
 
         <SceneLayerTreeList

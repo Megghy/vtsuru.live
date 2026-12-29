@@ -167,7 +167,7 @@ function handleSave() {
             <FormField
               v-if="draft.allowCustomOptions"
               label="自定义提名选项上限"
-              description="防止刷屏导致选项无限膨胀（2 ~ 50）"
+              description="可设范围 2 ~ 50 项"
             >
               <NumberField v-model="draft.maxCustomOptions" :min="2" :max="50" />
             </FormField>
@@ -175,7 +175,7 @@ function handleSave() {
             <SettingRow
               variant="compact"
               title="卡片底部显示最新投票人"
-              description="实时轻提示刚参与投票的观众昵称（防从众模式下不暴露所投选项）"
+              description="实时显示刚投票的观众昵称（隐藏票数时不显示所投选项）"
             >
               <Switch v-model="draft.showRecentVoter" />
             </SettingRow>

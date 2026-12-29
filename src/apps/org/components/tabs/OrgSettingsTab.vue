@@ -13,7 +13,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 
 import {
   getOrgSettings,
@@ -89,7 +89,7 @@ async function load() {
     notifyDailySummary.value = s.webhookNotifyDailySummary
     webhookRelayConfigured.value = s.webhookRelayConfigured !== false
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载组织设置失败'
+    const msg = getUserErrorMessage(err, '加载组织设置失败')
     error.value = msg
     toast.error(msg)
   } finally {
@@ -116,7 +116,7 @@ async function savePublicSettings() {
     toast.success('公开展示页配置已保存')
     await Promise.all([load(), ctx.loadOrgInfo()])
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存公开页设置失败')
+    toast.error(getUserErrorMessage(err, '保存公开页设置失败'))
   } finally {
     savingPublic.value = false
   }
@@ -139,7 +139,7 @@ async function saveWebhook() {
     toast.success('通知推送配置已保存')
     await load()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存推送配置失败')
+    toast.error(getUserErrorMessage(err, '保存推送配置失败'))
   } finally {
     savingWebhook.value = false
   }
@@ -162,12 +162,12 @@ async function runWebhookTest() {
     )
     lastWebhookResult.value = res
     if (res.ok) {
-      toast.success(`测试推送成功 (HTTP ${res.statusCode})`)
+      toast.success('测试推送已发送')
     } else {
-      toast.error(`测试推送未通过: ${res.message || `HTTP ${res.statusCode}`}`)
+      toast.error(formatUserError('测试推送未通过', res.message))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '发送测试消息失败')
+    toast.error(getUserErrorMessage(err, '发送测试消息失败'))
   } finally {
     testingWebhook.value = false
   }
@@ -182,10 +182,10 @@ async function sendTodaySummary() {
     if (res.ok) {
       toast.success('今日开播简报已推送')
     } else {
-      toast.error(`简报推送失败: ${res.message || `HTTP ${res.statusCode}`}`)
+      toast.error(formatUserError('简报推送失败', res.message))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '发送今日简报失败')
+    toast.error(getUserErrorMessage(err, '发送今日简报失败'))
   } finally {
     sendingSummary.value = false
   }
@@ -447,7 +447,7 @@ onMounted(load)
 
             <SettingRow
               title="启用每日简报推送"
-              description="标记开启每日简报，也可随时点击下方按钮手动触发"
+              description="定时发送每日开播简报，也支持手动立即触发"
               variant="none"
             >
               <Switch v-model:checked="notifyDailySummary" />

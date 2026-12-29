@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { formatUserError, useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 interface SelectOption {
   label: string
@@ -169,10 +169,10 @@ async function runTest() {
         message.success(res.data.message)
         await fetchTestAccountPoint()
       } else {
-        message.warning(res.data.message)
+        message.warning(getUserErrorMessage(res.data.message, '测试未触发积分变动'))
       }
     } else {
-      message.error(res.message || '测试失败')
+      message.error(getUserErrorMessage(res.message, '测试失败'))
     }
   } catch (err: any) {
     message.error(formatUserError('测试失败', err))
@@ -189,7 +189,7 @@ async function resetTestAccount() {
       message.success('测试账户已重置')
       testAccountPoint.value = 0
     } else {
-      message.error(res.message || '重置失败')
+      message.error(getUserErrorMessage(res.message, '重置失败'))
     }
   } catch (err: any) {
     message.error(formatUserError('重置失败', err))
@@ -207,10 +207,10 @@ async function loadEligibilityOptions() {
       getApiPointGetGoods({ id: String(accountInfo.value.id) }),
     ])
     if (usersRes.code === 200) allUsers.value = usersRes.data ?? []
-    else message.error(usersRes.message || '加载用户列表失败')
+    else message.error(getUserErrorMessage(usersRes.message, '加载用户列表失败'))
 
     if (goodsRes.code === 200) allGoods.value = goodsRes.data ?? []
-    else message.error(goodsRes.message || '加载礼物列表失败')
+    else message.error(getUserErrorMessage(goodsRes.message, '加载礼物列表失败'))
   } catch (err: any) {
     message.error(formatUserError('加载下拉选项失败', err))
   } finally {
@@ -249,7 +249,7 @@ async function checkEligibility() {
     if (res.code === 200 && res.data) {
       eligibilityResult.value = res.data
     } else {
-      message.error(res.message || '查询失败')
+      message.error(getUserErrorMessage(res.message, '查询失败'))
     }
   } catch (err: any) {
     message.error(formatUserError('查询失败', err))

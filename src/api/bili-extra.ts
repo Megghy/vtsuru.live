@@ -156,7 +156,7 @@ export async function resolveBiliVideo(input: string): Promise<BiliResolvedVideo
   const generation = videoResolveCacheGeneration
   const promise = (async () => {
     const resp = await QueryGetAPI<BiliResolvedVideoInfo>(api('bili/resolve-video'), { input: key })
-    const data = unwrapOk(resp, '解析 B 站视频信息失败')
+    const data = unwrapOk(resp, '解析B站视频信息失败')
     if (generation === videoResolveCacheGeneration) {
       setBoundedCache(resolvedVideoCache, key, data, MAX_VIDEO_RESOLVE_CACHE)
       // 仅缓存规范 BV 的纯视频元信息（复位 page/startTime），避免含分 P/空降参数的链接污染同视频裸 BV
@@ -209,7 +209,7 @@ export async function fetchBiliSpaceVideos(
     undefined,
     signal ? { signal } : undefined,
   )
-  return unwrapOk(resp, '获取 B 站投稿列表失败')
+  return unwrapOk(resp, '获取B站投稿列表失败')
 }
 
 export async function fetchBiliSpaceDynamics(
@@ -223,7 +223,7 @@ export async function fetchBiliSpaceDynamics(
     undefined,
     signal ? { signal } : undefined,
   )
-  return unwrapOk(resp, '获取 B 站动态列表失败')
+  return unwrapOk(resp, '获取B站动态列表失败')
 }
 
 export async function parseBiliCollection(input: string): Promise<{
@@ -236,7 +236,7 @@ export async function parseBiliCollection(input: string): Promise<{
     title: string
     items: BiliCollectionVideoItem[]
   }>(api('bili/parse-collection'), { input })
-  return unwrapOk(resp, '解析 B 站合集/收藏夹失败')
+  return unwrapOk(resp, '解析B站合集/收藏夹失败')
 }
 
 export async function fetchLiveReplayInfo(liveId: string): Promise<LiveReplayInfo> {

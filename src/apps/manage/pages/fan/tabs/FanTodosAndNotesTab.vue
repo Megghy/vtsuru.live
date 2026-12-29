@@ -27,6 +27,7 @@ import {
   upsertFanTodo,
 } from '@/api/fanProfile'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -100,7 +101,7 @@ async function handleAddTodo() {
       broadcastFanProfileSync('updated', props.detail.canonicalOUId)
       toast.success('已添加待办约定')
     } else {
-      toast.error(res.message || '添加失败')
+      toast.error(getUserErrorMessage(res.message, '添加失败'))
     }
   } finally {
     addingTodo.value = false
@@ -167,7 +168,7 @@ async function persistAnniversaries(nextList: FanAnniversaryItem[]) {
       emit('refreshed', res.data)
       broadcastFanProfileSync('updated', res.data.canonicalOUId)
     } else {
-      toast.error(res.message || '保存纪念日失败')
+      toast.error(getUserErrorMessage(res.message, '保存纪念日失败'))
     }
   } finally {
     savingAnn.value = false

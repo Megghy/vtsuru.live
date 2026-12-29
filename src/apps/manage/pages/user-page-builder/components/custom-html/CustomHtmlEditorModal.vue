@@ -24,7 +24,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { isDarkMode, useDialog } from '@/shared/utils'
+import { getUserErrorMessage, isDarkMode, useDialog } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../../constants'
 import {
@@ -255,7 +255,7 @@ async function handleUpload(files: File[]) {
     attachResource(uploaded[0])
     editor.message.success('图片已上传并插入')
   } catch (error) {
-    editor.message.error((error as Error).message || String(error))
+    editor.message.error(getUserErrorMessage(error, '上传图片失败'))
   } finally {
     uploading.value = false
   }

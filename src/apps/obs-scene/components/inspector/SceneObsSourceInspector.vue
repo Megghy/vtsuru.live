@@ -32,6 +32,7 @@ import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { ObsSourceLayer, ObsSourcePositionMode, ObsSourceRole } from '../../types'
@@ -258,7 +259,7 @@ async function handleUploadRefImage(e: Event) {
     store.pushHistory()
     toast.success('已设置编辑态参考立绘')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '上传参考图失败')
+    toast.error(getUserErrorMessage(err, '上传参考图失败'))
   } finally {
     uploadingRef.value = false
   }

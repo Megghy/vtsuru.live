@@ -110,7 +110,6 @@ const content = defineModel<ObsLyricContentConfig>({ required: true })
         type="switch"
         variant="none"
         title="显示日语罗马音"
-        description="日语歌词在原文上方显示罗马音注音"
       />
 
       <SettingRow
@@ -118,7 +117,6 @@ const content = defineModel<ObsLyricContentConfig>({ required: true })
         type="switch"
         variant="none"
         title="显示双语翻译"
-        description="在歌词原文下方显示中文翻译"
       />
 
       <SettingRow

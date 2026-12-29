@@ -45,6 +45,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 
 import DanmujiConfigModal from '../components/dialogs/DanmujiConfigModal.vue'
 import ObsLinkDialog from '../components/dialogs/ObsLinkDialog.vue'
@@ -167,7 +168,11 @@ async function handleCopyPlayerUrl() {
   }
   await copy(playerUrl.value)
   copiedUrl.value = true
-  toast.success('已复制 OBS 浏览器源地址（建议分辨率与画布一致）')
+  toast.success(
+    authTokenForPlayer.value
+      ? '已复制 OBS 源链接（含账号访问凭证，请勿公开分享；建议分辨率与画布一致）'
+      : '已复制 OBS 源链接（建议分辨率与画布一致）',
+  )
   setTimeout(() => {
     copiedUrl.value = false
   }, 1800)
@@ -208,7 +213,7 @@ function applyImportedJson() {
     jsonDialogOpen.value = false
     toast.success('已导入场景 JSON，记得点击「发布生效」同步到 OBS')
   } catch (err) {
-    toast.error(err instanceof Error ? `JSON 解析失败: ${err.message}` : '无效的 JSON')
+    toast.error(formatUserError('JSON 解析失败', err))
   }
 }
 
@@ -219,7 +224,7 @@ async function copyExportedJson() {
 
 async function handleSwitchObsScene(obsSceneName: string) {
   const res = await obsBridge.switchObsScene(obsSceneName)
-  if (!res.ok) toast.error(res.message || '切换本地 OBS 场景失败')
+  if (!res.ok) toast.error(getUserErrorMessage(res.message, '切换本地 OBS 场景失败'))
 }
 
 async function handleRefreshObsSources() {
@@ -231,7 +236,7 @@ async function handleRefreshObsSources() {
     const items = await obsBridge.refreshSceneItems()
     toast.success(`已刷新「${obsBridge.referenceSceneName.value}」的 ${items.length} 个本地源`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '拉取 OBS 源列表失败')
+    toast.error(getUserErrorMessage(err, '拉取 OBS 源列表失败'))
   }
 }
 
@@ -244,7 +249,7 @@ async function handleCaptureSourcePreview(sourceName: string) {
   if (res.ok) {
     toast.success(`已刷新「${sourceName}」透明预览图`)
   } else {
-    toast.error(res.message || '抓取 OBS 源快照失败')
+    toast.error(getUserErrorMessage(res.message, '抓取 OBS 源快照失败'))
   }
 }
 
@@ -288,7 +293,7 @@ async function handleSyncLayoutToObs() {
     toast.success(`${res.message || '已同步分层布局到 OBS'}${extraMsg}`)
     if (allWarnings.length) toast.warning(allWarnings.join('；'))
   } else {
-    toast.error(res.message || '同步分层布局失败')
+    toast.error(getUserErrorMessage(res.message, '同步分层布局失败'))
   }
 }
 
@@ -311,7 +316,7 @@ async function handleSyncSceneFiltersToObs() {
     toast.success(res.message || `已同步场景原生滤镜到「${targetScene}」`)
     if (res.warnings?.length) toast.warning(res.warnings.join('；'))
   } else {
-    toast.error(res.message || '同步场景原生滤镜失败')
+    toast.error(getUserErrorMessage(res.message, '同步场景原生滤镜失败'))
   }
 }
 
@@ -336,7 +341,7 @@ async function handleSyncSourceFiltersToObs(layerId: string) {
     toast.success(res.message || `已同步源原生滤镜到「${sourceName}」`)
     if (res.warnings?.length) toast.warning(res.warnings.join('；'))
   } else {
-    toast.error(res.message || '同步 OBS 源滤镜失败')
+    toast.error(getUserErrorMessage(res.message, '同步 OBS 源滤镜失败'))
   }
 }
 
@@ -360,7 +365,7 @@ async function handleTestVtsAction(layerId: string) {
   if (res.ok) {
     toast.success('已触发 VTube Studio 联动动作')
   } else {
-    toast.error(res.message || '触发 VTS 动作失败')
+    toast.error(getUserErrorMessage(res.message, '触发 VTS 动作失败'))
   }
 }
 
@@ -378,7 +383,7 @@ onMounted(async () => {
   try {
     await store.loadProjectList(true)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载 OBS 场景项目失败')
+    toast.error(getUserErrorMessage(err, '加载 OBS 场景项目失败'))
   }
   // 静默探测一次本地客户端 RPC，有客户端则自动建立无感联动
   void obsBridge.connectViaClientRpc()

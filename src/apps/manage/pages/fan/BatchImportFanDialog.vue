@@ -28,7 +28,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { formatUserError } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 
 defineProps<{
   open: boolean
@@ -195,7 +195,7 @@ async function parseFile(file: File) {
     }
 
     if (idx.uId === -1 && idx.displayName === -1 && idx.nickname === -1) {
-      toast.error('未识别到「B 站 UID」「B 站昵称」或「称呼」列，请检查表头或调整列映射')
+      toast.error('未识别到「B站 UID」「B站昵称」或「称呼」列，请检查表头或调整列映射')
       return
     }
 
@@ -253,7 +253,7 @@ async function parseFile(file: File) {
 function downloadTemplate() {
   const bom = new Uint8Array([0xef, 0xbb, 0xbf])
   const csv = [
-    'B 站 UID,B 站昵称,称呼,生日,关系阶段,重点关注,标签,喜好,忌讳,备注',
+    'B站 UID,B站昵称,称呼,生日,关系阶段,重点关注,标签,喜好,忌讳,备注',
     '10021741,小云,云宝,03-14,核心老粉,是,歌势/常驻,古风/抒情,勿提旧事,每周五都会来',
   ].join('\n')
   saveAs(new Blob([bom, new TextEncoder().encode(csv)], { type: 'text/csv;charset=utf-8;' }), '粉丝档案导入模板.csv')
@@ -283,14 +283,14 @@ async function handleImport() {
         skippedTotal += res.data.skippedCount
         if (res.data.errors?.length) errors.push(...res.data.errors)
       } else {
-        toast.error(res.message || '导入失败')
+        toast.error(getUserErrorMessage(res.message, '导入失败'))
         return
       }
     }
 
     const summary = `已导入：新增 ${createdTotal}，更新 ${updatedTotal}${skippedTotal > 0 ? `，跳过 ${skippedTotal}` : ''}`
     if (errors.length > 0) {
-      toast.warning(`${summary}（部分行有警告：${errors[0]}）`)
+      toast.warning(`${summary}（部分行存在问题：${getUserErrorMessage(errors[0], '请检查表格数据')}）`)
     } else {
       toast.success(summary)
     }
@@ -371,13 +371,13 @@ async function handleImport() {
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <FormField
-              label="B 站 UID"
+              label="B站 UID"
               class="min-w-0"
             >
               <Input v-model="columnMappings.uId" />
             </FormField>
             <FormField
-              label="B 站昵称"
+              label="B站昵称"
               class="min-w-0"
             >
               <Input v-model="columnMappings.displayName" />

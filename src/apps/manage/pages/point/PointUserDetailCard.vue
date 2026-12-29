@@ -94,7 +94,7 @@ async function getOrders() {
   try {
     const data = await getApiPointGetUserOrders({ authId: info.id })
     if (data.code === 200) return data.data
-    message.error(`获取订单失败: ${data.message}`)
+    message.error(formatUserError('获取订单失败', data.message))
   } catch (err) {
     message.error(formatUserError('获取订单失败', err))
   }
@@ -107,7 +107,7 @@ async function getPointHistory() {
   try {
     const data = await getApiPointGetUserHistories(getHistoryParams(target) as any)
     if (data.code === 200) return data.data
-    message.error(`获取积分历史失败: ${data.message}`)
+    message.error(formatUserError('获取积分历史失败', data.message))
   } catch (err) {
     message.error(formatUserError('获取积分历史失败', err))
   }
@@ -166,10 +166,10 @@ async function checkInForUser() {
         }
         pointHistory.value = await getPointHistory()
       } else {
-        message.warning(res.data.message || '今日已签到或无法代签')
+        message.warning(getUserErrorMessage(res.data.message, '今日已签到或无法代签'))
       }
     } else {
-      message.error(res.message || '代签失败')
+      message.error(getUserErrorMessage(res.message, '代签失败'))
     }
   } catch (err) {
     message.error(getUserErrorMessage(err, '代签失败'))
@@ -215,7 +215,7 @@ async function givePoint() {
       addPointReason.value = ''
       pointHistory.value = await getPointHistory()
     } else {
-      message.error(`调整积分失败: ${data.message}`)
+      message.error(formatUserError('调整积分失败', data.message))
     }
   } catch (err) {
     message.error(formatUserError('调整积分失败', err))

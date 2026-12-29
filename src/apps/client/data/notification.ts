@@ -9,6 +9,7 @@ import type { ResponsePointGoodModel } from '@/api/client-types'
 import type { ResponsePointOrder2OwnerModel, ResponseQAInfoToTarget } from '@/api/generated/model'
 import QuestionItem from '@/domains/question-box/QuestionItem.vue'
 import { CN_HOST, isTauri } from '@/shared/config'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { dialog } from '@/shared/utils'
 
 import type { NotificationType } from '../store/useSettings'
@@ -234,9 +235,9 @@ export function onGoodsBuy(info: { data?: ResponsePointOrder2OwnerModel; goods?:
 }
 
 export function onSendPrivateMessageFailed(receiverId: number, _message: string, error: unknown) {
-  const errorMsg = error instanceof Error ? error.message : String(error)
+  const errorMsg = getClientErrorMessage(error, '请稍后重试', 'bili')
   toast.error('私信发送失败', {
-    description: `向用户 ${receiverId} 发送私信失败: ${errorMsg}`,
+    description: `向用户 ${receiverId} 发送私信失败：${errorMsg}`,
     duration: 8000,
   })
 
@@ -252,11 +253,11 @@ export function onSendPrivateMessageFailed(receiverId: number, _message: string,
 
 export function onSendLiveDanmakuFailed(roomId: number, message: string, error: unknown) {
   if (!shouldEmitWithCooldown(`live-danmaku-failed:${roomId}`, 8_000)) return
-  const errorMsg = error instanceof Error ? error.message : String(error)
+  const errorMsg = getClientErrorMessage(error, '请稍后重试', 'bili')
   void trySendNotification(
     {
       title: '直播弹幕发送失败',
-      body: `房间 ${roomId} 发送「${message.slice(0, 20)}」失败: ${errorMsg}`,
+      body: `房间 ${roomId} 发送「${message.slice(0, 20)}」失败：${errorMsg}`,
       extra: { type: 'live-danmaku-failed' },
     },
     { type: 'live-danmaku-failed', soundPreset: 'alert' },
@@ -277,16 +278,17 @@ export function onDanmakuConnectionAlert(title: string, reason: string) {
 
 export function onBiliCookieInvalid(accountLabel: string, reason?: string) {
   if (!shouldEmitWithCooldown(`cookie-invalid:${accountLabel}`, 5 * 60_000)) return
-  const body = reason
-    ? `账号「${accountLabel}」Cookie 已失效：${reason}`
-    : `账号「${accountLabel}」B 站 Cookie 已失效，请重新登录`
-  toast.warning('B 站 Cookie 已失效', {
+  const safeReason = reason ? getClientErrorMessage(reason, '', 'bili') : ''
+  const body = safeReason
+    ? `账号「${accountLabel}」登录凭据已失效：${safeReason}`
+    : `账号「${accountLabel}」的 B站登录凭据已失效，请重新扫码登录`
+  toast.warning('B站登录凭据已失效', {
     description: body,
     duration: 8000,
   })
   void trySendNotification(
     {
-      title: 'B 站 Cookie 已失效',
+      title: 'B站登录凭据已失效',
       body,
       extra: { type: 'cookie-invalid' },
     },

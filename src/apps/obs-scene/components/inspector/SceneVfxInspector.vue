@@ -33,6 +33,7 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { VfxLayer } from '../../types'
@@ -179,7 +180,7 @@ async function handleVfxFileSelected(e: Event) {
     store.pushHistory()
     toast.success(`已上传 VFX 素材：${file.name}`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '上传 VFX 素材失败（也可直接粘贴外链 URL）')
+    toast.error(getUserErrorMessage(err, '上传素材失败，也可直接粘贴外链地址'))
   } finally {
     uploading.value = false
   }

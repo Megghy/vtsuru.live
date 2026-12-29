@@ -3,6 +3,7 @@ import { toast } from 'vue-sonner'
 
 import { callStartDanmakuClient, resetDanmakuClientInitState } from '@/apps/client/data/initialize'
 import { useSettings } from '@/apps/client/store/useSettings'
+import { formatClientError } from '@/apps/client/utils/clientError'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const isSwitching = ref(false)
@@ -25,13 +26,13 @@ export function useFetcherControl() {
       await settings.save()
 
       if (enabled) {
-        toast.loading('正在启动 EventFetcher...', { id: noticeId, duration: Infinity })
+        toast.loading('正在启动事件采集...', { id: noticeId, duration: Infinity })
         const result = await callStartDanmakuClient()
         if (result.success) {
-          toast.success('EventFetcher 已启动', { id: noticeId, duration: 3000 })
+          toast.success('事件采集已启动', { id: noticeId, duration: 3000 })
           return true
         }
-        toast.error(`EventFetcher 启动失败: ${result.message || '未知错误'}`, { id: noticeId, duration: 5000 })
+        toast.error(formatClientError('事件采集启动失败', result.message), { id: noticeId, duration: 5000 })
         return false
       }
 
@@ -39,7 +40,7 @@ export function useFetcherControl() {
         await webfetcher.Stop()
       }
       resetDanmakuClientInitState()
-      toast.info('EventFetcher 已停止', { id: noticeId, duration: 3000 })
+      toast.info('事件采集已停止', { id: noticeId, duration: 3000 })
       return true
     } finally {
       isSwitching.value = false
@@ -85,7 +86,7 @@ export function useFetcherControl() {
         return true
       }
 
-      toast.error(`弹幕服务器连接失败: ${result.message || '未知错误'}`, {
+      toast.error(formatClientError('弹幕服务器连接失败', result.message), {
         id: noticeId,
         duration: 5000,
       })

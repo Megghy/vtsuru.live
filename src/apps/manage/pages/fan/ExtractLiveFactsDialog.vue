@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { getUserErrorMessage } from '@/shared/utils'
 
 const props = defineProps<{
   open: boolean
@@ -89,7 +90,7 @@ async function runExtract() {
   try {
     const res = await aiJobs.startExtractLive(selectedLiveId.value)
     if (res.error) {
-      toast.error(res.error)
+      toast.error(getUserErrorMessage(res.error, '提取粉丝线索失败'))
       return
     }
     if (res.job?.status === 'succeeded' && res.job.extractResult) {

@@ -133,7 +133,7 @@ export default {
       component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberViewer.vue'),
       meta: {
         layout: 'none' as const,
-        title: 'PNGtuber 控制台',
+        title: 'PNGTuber 控制台',
         forceReload: true,
       },
     },
@@ -142,7 +142,7 @@ export default {
       name: 'obs-store-pngtuber-display',
       component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberObsPage.vue'),
       meta: {
-        title: 'PNGtuber',
+        title: 'PNGTuber',
         forceReload: true,
       },
     },
@@ -151,7 +151,7 @@ export default {
       name: 'obs-store-pngtuber-collab',
       component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberCollabPage.vue'),
       meta: {
-        title: 'PNGtuber 联动',
+        title: 'PNGTuber 联动',
         forceReload: true,
       },
     },

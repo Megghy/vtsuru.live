@@ -90,7 +90,7 @@ const emit = defineEmits<{
         class="gap-1.5"
         @click="emit('selectVideo', drawnVideo)"
       >
-        在 B 站打开
+        在B站打开
         <ArrowRight class="size-3.5" />
       </Button>
       <Button

@@ -17,6 +17,7 @@ import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
+import { getUserErrorMessage } from '@/shared/utils'
 
 interface EditVoice {
   id: number
@@ -115,8 +116,8 @@ async function preview() {
     audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true })
     previewAudio.value = audio
     await audio.play()
-  } catch (error: any) {
-    toast.error(error.message ?? '试听失败')
+  } catch (error) {
+    toast.error(getUserErrorMessage(error, '试听失败'))
   } finally {
     previewing.value = false
   }
@@ -227,8 +228,8 @@ async function save() {
     show.value = false
     emit('created')
     reset()
-  } catch (error: any) {
-    toast.error(error.message ?? '保存失败')
+  } catch (error) {
+    toast.error(getUserErrorMessage(error, '保存失败'))
   } finally {
     saving.value = false
   }

@@ -16,6 +16,8 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import ClientMinVersionNotice from '@/apps/client/components/ClientMinVersionNotice.vue'
 import type { LiveControl } from '@/apps/client/composables/useLiveControl'
 import { useManagedTools } from '@/apps/client/store/useManagedTools'
@@ -95,7 +97,7 @@ async function handleInsertVtsSource(mode: 'spout2' | 'ndi' | 'game_capture') {
     if (res.ok) toast.success(res.message)
     else toast.warning(res.message)
   } catch (err) {
-    toast.error(`插入采集源失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('插入采集源失败', err, 'obs'))
   } finally {
     insertingVtsSource.value = false
   }
@@ -546,7 +548,7 @@ async function handleEnableObsWs() {
                 size="icon-xs"
                 :variant="obsStore.obsAudioStates[inputName]?.muted ? 'destructive' : 'ghost'"
                 class="shrink-0"
-                :title="obsStore.obsAudioStates[inputName]?.muted ? '取消静音' : '静音'"
+                :aria-label="obsStore.obsAudioStates[inputName]?.muted ? '取消静音' : '静音'"
                 @click="obsStore.toggleInputMute(inputName)"
               >
                 <VolumeX

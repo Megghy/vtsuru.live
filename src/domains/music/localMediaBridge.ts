@@ -160,7 +160,7 @@ function parseBiliSourceId(sourceId: string): { bvid: string; cid?: number } | n
 }
 
 /**
- * 桌面端/本地桥接优先利用本机住宅 IP 解析 B 站 DASH 音频流，避免 CDN 地域绑定与服务器出口 412。
+ * 桌面端/本地桥接优先利用本机住宅 IP 解析B站 DASH 音频流，避免 CDN 地域绑定与服务器出口 412。
  */
 export async function resolveBilibiliDashOnDesktop(sourceId: string): Promise<string | null> {
   if (!(await ensureBridgeAvailable(false))) return null
@@ -171,7 +171,7 @@ export async function resolveBilibiliDashOnDesktop(sourceId: string): Promise<st
     const res = await desktopCreateStreamProxy({ biliDash: parsed })
     return res.url
   } catch {
-    // 若本机未登录 B 站或旧壳暂不支持该 RPC 方法，交由后端 /api/music/resolve 兜底
+    // 若本机未登录B站或旧壳暂不支持该 RPC 方法，交由后端 /api/music/resolve 兜底
     return null
   }
 }

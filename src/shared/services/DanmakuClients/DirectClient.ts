@@ -5,6 +5,7 @@ import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { AVATAR_URL } from '@/shared/config'
 import { updateOfficialStats } from '@/shared/services/officialLiveStats'
 import { GuidUtils } from '@/shared/utils'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { parseMysteryBoxSource, type MysteryBoxPayloadFields } from './DanmakuEventEmitter'
 import BaseDanmakuClient from './BaseDanmakuClient'
@@ -51,7 +52,7 @@ export default class DirectClient extends BaseDanmakuClient {
       try {
         result = await this.connectNode(address, signal)
       } catch (error) {
-        result = { success: false, message: error instanceof Error ? error.message : String(error) }
+        result = { success: false, message: getUserErrorMessage(error, '直连弹幕服务器失败') }
       }
       if (result.success) break
     }

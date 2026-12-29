@@ -398,8 +398,8 @@ const SEARCH_HELP = [
           <TooltipContent>
             {{
               dashboard.onlyCurrentSession
-                ? '当前仅显示本次统计开始后的事件，点击恢复历史'
-                : '过滤历史缓存，仅显示本次统计开始后的新事件'
+                ? '当前仅显示本次统计开始后的新事件，点击恢复历史'
+                : '仅显示本次统计开始后的新事件'
             }}
           </TooltipContent>
         </Tooltip>
@@ -462,7 +462,7 @@ const SEARCH_HELP = [
           :content="
             officialStats.onlineRank !== null
               ? '在线高能观众数（每 15 秒更新或实时推送）'
-              : '未获取时显示近 20 分钟互动去重用户数'
+              : '未获取时显示近 20 分钟互动人数'
           "
         >
           <div class="flex flex-col py-0.5 px-2 rounded-[var(--radius)] bg-muted shrink-0 cursor-grab select-none active:cursor-grabbing">
@@ -521,7 +521,7 @@ const SEARCH_HELP = [
         <!-- 近 20 分钟互动 -->
         <SimpleTooltip
           v-else-if="key === 'activeUsers'"
-          content="最近 20 分钟内收到互动事件的去重用户数"
+          content="近 20 分钟互动人数"
         >
           <div class="flex flex-col py-0.5 px-2 rounded-[var(--radius)] bg-muted shrink-0 cursor-grab select-none active:cursor-grabbing">
             <span class="text-[10px] text-muted-foreground leading-tight whitespace-nowrap">近 20 分钟互动</span>

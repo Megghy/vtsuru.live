@@ -29,6 +29,7 @@ import AssistantTriggerButton from '@/domains/assistant/components/AssistantTrig
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -137,7 +138,7 @@ async function loadDetail() {
       birthdayRevealed.value = false
       basicFormDirty.value = false
     } else {
-      toast.error(res.message || '加载粉丝档案失败')
+      toast.error(getUserErrorMessage(res.message, '加载粉丝档案失败'))
     }
   } finally {
     loading.value = false
@@ -233,7 +234,7 @@ async function handleToggleStar() {
       broadcastFanProfileSync('updated', detail.value.canonicalOUId)
       toast.success(next ? '已设为重点粉丝' : '已取消重点粉丝')
     } else {
-      toast.error(res.message || '操作失败')
+      toast.error(getUserErrorMessage(res.message, '操作失败'))
     }
   } finally {
     togglingStar.value = false
@@ -262,7 +263,7 @@ async function handleQuickSubmit() {
       toast.success(asTodo ? '已记入待办事项' : '已记入关系手记')
       if (asTodo) activeTab.value = 'todos'
     } else {
-      toast.error(res.message || '记录失败')
+      toast.error(getUserErrorMessage(res.message, '记录失败'))
     }
   } finally {
     submittingQuick.value = false
@@ -456,7 +457,7 @@ function guardName(level: number) {
                 :entity-id="detail.canonicalOUId"
                 :entity-label="displayName"
                 :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
-                :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
+                :prompt="`结合粉丝「${displayName}」的完整档案、共同梗与忌讳，帮我写一段感谢信或生日祝福，或整理需要跟进的约定待办`"
               />
 
               <SimpleTooltip content="在粉丝档案工作台打开完整视图">

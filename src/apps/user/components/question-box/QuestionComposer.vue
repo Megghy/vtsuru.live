@@ -26,7 +26,7 @@ import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import { useQuestionComposer } from './useQuestionComposer'
 
@@ -178,7 +178,7 @@ async function submit() {
     voiceRecorderRef.value?.clear()
     message.success('已送达')
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '提交失败')
+    message.error(getUserErrorMessage(error, '提交失败'))
   }
 }
 </script>
@@ -205,7 +205,7 @@ async function submit() {
       <div class="header-copy">
         <span class="header-kicker">{{ headerKicker }}</span>
         <h1>给 {{ userInfo?.name || '主播' }} 留句话</h1>
-        <p>{{ isPaused ? '暂不接受新提问，你可以继续浏览已公开的问答。' : '说说你正在想的事。' }}</p>
+        <p>{{ isPaused ? '暂不接受新提问，可继续浏览下方公开问答。' : '写下想说的话。' }}</p>
       </div>
       <Button
         v-if="!isIdentified"
@@ -224,7 +224,7 @@ async function submit() {
         @click="router.push({ name: 'bili-user-qa' })"
       >
         <History class="size-3.5" />
-        我的棉花糖
+        我的提问
       </Button>
     </header>
 
@@ -247,7 +247,6 @@ async function submit() {
         class="sent-state"
       >
         <span class="sent-icon"><PauseCircle class="size-8 text-muted-foreground inline-block" /></span>
-        <span class="sent-kicker">TEMPORARILY PAUSED</span>
         <h2>提问箱已暂停收件</h2>
         <p class="whitespace-pre-wrap break-words">{{ pauseMessage }}</p>
       </div>
@@ -258,7 +257,6 @@ async function submit() {
         class="sent-state"
       >
         <span class="sent-icon"><CheckCircle2 class="size-8 text-emerald-500 inline-block" /></span>
-        <span class="sent-kicker">MESSAGE DELIVERED</span>
         <h2>已经送达</h2>
         <p>这条留言已进入 {{ userInfo?.name || '主播' }} 的提问箱。</p>
         <div class="flex items-center gap-2 flex-wrap justify-center">
@@ -286,7 +284,7 @@ async function submit() {
             @click="router.push({ name: 'bili-user-qa' })"
           >
             <History class="size-3.5" />
-            查看我的棉花糖
+            查看我的提问
           </Button>
         </div>
       </div>
@@ -521,13 +519,13 @@ async function submit() {
             v-else-if="!allowUnregistedUser"
             class="flex items-center justify-between gap-2 flex-wrap text-xs text-destructive"
           >
-            <span>对方已禁止未登录用户提问，请先登录或完成 B 站认证</span>
+            <span>对方已禁止未登录用户提问，请先登录或完成 B站认证</span>
             <Button
               size="xs"
               variant="outline"
               @click="router.push({ name: 'bili-auth', query: { redirect: $route.fullPath } })"
             >
-              B 站一键认证
+              前往 B站认证
             </Button>
           </div>
           <div

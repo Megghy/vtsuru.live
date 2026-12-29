@@ -59,14 +59,14 @@ export const CLIENT_FEATURES = {
   },
   'tool-manager': {
     minVersion: TOOL_MANAGER_MIN_CLIENT_VERSION,
-    label: '工具自动探测与一键启停',
-    description: '自动检测 OBS / VTS 安装路径、运行状态、插件环境并一键拉起',
+    label: '工具自动探测与启停',
+    description: '自动检测 OBS / VTS 安装路径、运行状态与插件环境，并支持直接启动',
     nativeFeature: 'tool_discovery',
   },
   'obs-config': {
     minVersion: TOOL_MANAGER_MIN_CLIENT_VERSION,
     label: 'OBS 配置自动读写',
-    description: '自动读取或一键开启 OBS WebSocket 端口与密码，无需手动复制',
+    description: '自动读取或开启 OBS WebSocket 端口与密码，无需手动复制',
     nativeFeature: 'obs_config_read',
   },
   'vts-config': {
@@ -90,7 +90,7 @@ export const CLIENT_FEATURES = {
   'audio-session': {
     minVersion: AUDIO_MANAGER_MIN_CLIENT_VERSION,
     label: 'Windows 音频通道与 VB-Cable 管理',
-    description: '枚举系统音频设备与进程会话、调整应用音量、检测并一键修复 VB-Cable 默认设备异常',
+    description: '枚举系统音频设备与进程会话、调整应用音量，检测并修复 VB-Cable 默认设备异常',
     nativeFeature: 'audio_session',
   },
   'audio-bridge': {

@@ -96,7 +96,7 @@ const sortOptions = [
       :can-edit="canEdit"
       dirty-title="排队规则存在未保存的更改"
       dirty-hint="修改关键词、礼物规则、排序或冷却后，点击「保存设置」统一生效"
-      clean-hint="所有排队配置均统一在顶部确认保存，不会误触弹窗轰炸。"
+      clean-hint="修改后点击「保存设置」统一生效"
       @reset="resetDraft"
       @save="saveAllSettings"
     />
@@ -239,7 +239,7 @@ const sortOptions = [
             type="switch"
             variant="card"
             title="允许观众从公开排队页自助加入"
-            description="开放个人主页 /@ID/queue 页面，支持观众登录 B 站网页排队与插队"
+            description="开放个人主页 /@ID/queue 页面，支持观众登录 B站网页排队与插队"
             :disabled="!canEdit"
           />
         </div>
@@ -343,7 +343,7 @@ const sortOptions = [
         />
 
         <div
-          v-if="draft.allowGift"
+          v-if="draft.allowGift || (draft.allowIncreasePaymentBySendGift && !draft.allowIncreaseByAnyPayment)"
           class="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-3"
         >
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -377,7 +377,10 @@ const sortOptions = [
             </ToggleGroup>
           </FormField>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div
+            v-if="draft.allowGift"
+            class="grid grid-cols-1 md:grid-cols-2 gap-2.5"
+          >
             <SettingRow
               v-model="draft.sendGiftDirectJoin"
               type="switch"

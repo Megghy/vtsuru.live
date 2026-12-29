@@ -98,8 +98,8 @@ const activePreview = computed(
 const capabilities = [
   {
     icon: Radio,
-    title: '一键拿推流码开播',
-    desc: '免开官方直播姬，直接在客户端修改标题、分区与封面并获取推流地址，配合干净的 OBS 开播。',
+    title: '获取推流码开播',
+    desc: '无需开启官方直播姬，直接在客户端修改标题、分区与封面并获取推流地址，使用 OBS 推流开播。',
   },
   {
     icon: ShieldCheck,
@@ -114,17 +114,17 @@ const capabilities = [
   {
     icon: Zap,
     title: '自动操作与 JS 脚本',
-    desc: '内置事件触发管线，支持模板回复、定时播报、多 B 站辅助账号池自动答谢与自定义脚本。',
+    desc: '内置事件触发管线，支持模板回复、定时播报、多B站辅助账号池自动答谢与自定义脚本。',
   },
   {
     icon: Cpu,
     title: 'OBS 与 VTube Studio 联动',
-    desc: '通过本地 RPC 桥接本机 OBS WebSocket 与 VTS 模型热键，网页端场景编辑器也能直连本机设备。',
+    desc: '连接本机 OBS WebSocket 与 VTube Studio 热键，网页端场景编辑器也可直接联动本机软件。',
   },
   {
     icon: Mic,
     title: '本地语音同传与备份',
-    desc: '支持本地实时语音识别字幕推送至 OBS 挂件，支持客户端配置脱敏备份导出与一键恢复。',
+    desc: '支持本地实时语音转写字幕推送至 OBS 组件，支持客户端配置脱敏导出与恢复。',
   },
 ]
 
@@ -315,7 +315,7 @@ onMounted(async () => {
               VTsuru 桌面客户端
             </h1>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              面向 B 站主播的轻量本地客户端，整合弹幕与礼物稳定采集、一键获取推流码开播、透明桌面浮窗、自动操作脚本与本机 OBS / VTS 联动。
+              面向B站主播的本地桌面客户端，提供弹幕与礼物稳定采集、获取推流码开播、透明桌面浮窗、自动操作脚本与本机 OBS / VTS 联动。
             </p>
           </div>
 
@@ -591,7 +591,7 @@ onMounted(async () => {
                               </button>
                             </TooltipTrigger>
                             <TooltipContent class="font-mono text-[11px]">
-                              点击复制完整 SHA-256：{{ asset.sha256 }}
+                              复制完整 SHA-256：{{ asset.sha256 }}
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
@@ -686,7 +686,7 @@ onMounted(async () => {
         <div>
           <h2 class="text-base font-semibold text-foreground">为什么推荐搭配桌面客户端使用</h2>
           <p class="text-xs text-muted-foreground mt-0.5">
-            网页端覆盖日常配置与 OBS 挂件，桌面端负责稳定的事件采集、推流与本地软件控制。
+            网页端覆盖日常配置与 OBS 组件，桌面端负责事件采集、推流与本地软件控制。
           </p>
         </div>
 
@@ -724,7 +724,7 @@ onMounted(async () => {
               首次安装上手顺序
             </div>
             <p class="text-xs text-muted-foreground leading-relaxed">
-              1. 安装启动客户端并登录你的 VTsuru 账号 → 2. 在「账号与凭据」绑定 B 站 Cookie → 3. 开启弹幕采集或桌面透明浮窗。
+              1. 安装启动客户端并登录你的 VTsuru 账号 → 2. 在「账号与凭据」绑定B站 Cookie → 3. 开启弹幕采集或桌面透明浮窗。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">

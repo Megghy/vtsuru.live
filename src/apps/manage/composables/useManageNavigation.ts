@@ -222,7 +222,7 @@ const USER_WORKSPACE_ITEMS: ManageNavItem[] = [
   },
   {
     key: 'bili-user-qa',
-    label: '我的棉花糖',
+    label: '我的提问',
     description: '已发送的提问、回复与追问',
     icon: MessageSquareHeart,
     to: { name: 'bili-user-qa' },
@@ -263,7 +263,7 @@ const USER_WORKSPACE_ITEMS: ManageNavItem[] = [
   {
     key: 'bili-user-settings',
     label: '账户设置',
-    description: '收货地址、密码与 B 站绑定',
+    description: '收货地址、密码与 B站绑定',
     icon: Settings,
     to: { name: 'bili-user-settings' },
     group: 'user-account',
@@ -277,7 +277,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
   const streamerItems = computed<ManageNavItem[]>(() => {
     const emailDisabled = needsEmailVerified.value
     const biliDisabled = !isBiliVerified.value
-    const biliReason = biliDisabled ? '需要完成 Bilibili 认证后才能使用' : undefined
+    const biliReason = biliDisabled ? '需要完成B站认证后才能使用' : undefined
 
     return [
       // 数据与粉丝
@@ -370,7 +370,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       },
       {
         key: 'manage-point',
-        label: '积分和礼物',
+        label: '积分商城',
         description: '积分规则与礼物兑换管理',
         icon: BookCoins20Filled,
         to: { name: 'manage-point' },
@@ -413,7 +413,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       {
         key: 'manage-obsStore',
         label: 'OBS 组件库',
-        description: '配置时钟、字幕、键显等挂件',
+        description: '配置时钟、字幕、键显等 OBS 组件',
         icon: StoreMicrosoft24Regular,
         to: { name: 'manage-obsStore' },
         disabled: emailDisabled,
@@ -421,7 +421,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       },
       {
         key: 'manage-pngtuber',
-        label: 'PNGtuber',
+        label: 'PNGTuber',
         description: '反应立绘、表情热键与多人联动',
         icon: User,
         to: { name: 'manage-pngtuber' },

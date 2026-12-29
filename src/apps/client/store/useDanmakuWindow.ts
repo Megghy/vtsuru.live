@@ -12,6 +12,7 @@ import { usePersistedStorage } from '@/shared/storage/persist'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
+import { getClientErrorMessage } from '../utils/clientError'
 import type { OverlayLogicalRect } from '../utils/overlayWindow'
 import {
   applyOverlayClickThrough,
@@ -399,7 +400,7 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
       postBroadcastMessage(bc, { type: 'update-setting', data: s } satisfies DanmakuWindowBCData)
       syncLiveStats()
     } catch (err) {
-      toast.error('打开弹幕窗口失败', { description: String(err) })
+      toast.error('打开弹幕窗口失败', { description: getClientErrorMessage(err, '请稍后重试') })
     }
   }
 

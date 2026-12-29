@@ -13,7 +13,7 @@ import type { RecordedVoice } from '@/shared/composables/useVoiceRecorder'
 import { isVoiceAllowedForTag, normalizeVoiceMaxDuration } from '@/shared/questionVoice'
 import { Button } from '@/shared/ui/button'
 import { Textarea } from '@/shared/ui/textarea'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const MAX_FOLLOWUP_IMAGES = 9
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
@@ -158,7 +158,7 @@ async function send() {
     message.success('追问已发送')
     emit('sent')
   } catch (err) {
-    message.error(`追问失败: ${err instanceof Error ? err.message : err}`)
+    message.error(formatUserError('追问失败', err))
   } finally {
     isSending.value = false
     turnstile.value?.reset()

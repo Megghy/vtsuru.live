@@ -7,6 +7,7 @@ import type {
   RpcObsSyncFiltersParams,
   RpcObsSyncFiltersResult,
 } from '@/shared/rpc/contract'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import type { ObsSceneDocument } from '../types'
 import { generateBuiltinCubeLut, getObsShaderFilterPreset } from './presets'
@@ -86,10 +87,10 @@ export async function buildManagedObsFiltersForConfig(
         if (staged.ok && staged.localPath) {
           lutPath = staged.localPath
         } else {
-          warnings.push(`内置 LUT 落盘失败: ${staged.message || '未知错误'}`)
+          warnings.push(`内置 LUT 写入本地文件失败：${getUserErrorMessage(staged.message, '请重试')}`)
         }
       } else {
-        warnings.push('内置 3D LUT 需要通过 VTsuru 桌面客户端自动写入本地缓存路径，网页直连模式请改为填写本机 LUT 绝对路径')
+        warnings.push('内置 3D LUT 需要通过 VTsuru 桌面客户端自动写入本地文件，网页直连模式请改为填写本机 LUT 绝对路径')
       }
     } else if (lut.customPath?.trim()) {
       lutPath = lut.customPath.trim()
@@ -100,9 +101,9 @@ export async function buildManagedObsFiltersForConfig(
           content: lut.inlineCubeText,
         })
         if (staged.ok && staged.localPath) lutPath = staged.localPath
-        else warnings.push(`自定义 LUT 落盘失败: ${staged.message || '未知错误'}`)
+        else warnings.push(`自定义 LUT 写入本地文件失败：${getUserErrorMessage(staged.message, '请重试')}`)
       } else {
-        warnings.push('自定义内联 LUT 需要通过 VTsuru 桌面客户端自动缓存落盘')
+        warnings.push('自定义内联 LUT 需要通过 VTsuru 桌面客户端自动写入本地文件')
       }
     } else if (lut.customUrl?.trim()) {
       if (executor.capabilities.canStageLocalAssets) {
@@ -112,7 +113,7 @@ export async function buildManagedObsFiltersForConfig(
           url: lut.customUrl.trim(),
         })
         if (staged.ok && staged.localPath) lutPath = staged.localPath
-        else warnings.push(`云端 LUT 下载落盘失败: ${staged.message || '未知错误'}`)
+        else warnings.push(`云端 LUT 写入本地文件失败：${getUserErrorMessage(staged.message, '请重试')}`)
       } else {
         warnings.push('云端 LUT 需通过桌面客户端自动下载到本地后供 OBS 加载')
       }

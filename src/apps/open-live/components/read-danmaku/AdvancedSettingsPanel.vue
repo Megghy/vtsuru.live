@@ -64,7 +64,6 @@ function toggleNotificationEvent(val: string) {
       type="select"
       variant="line"
       title="音频输出设备"
-      description="选择播报语音的声卡输出通道"
       :options="audioOutputDevices"
       v-model="settings.outputDeviceId"
       @change="emit('deviceChange')"
@@ -83,7 +82,6 @@ function toggleNotificationEvent(val: string) {
       type="number"
       variant="compact"
       title="合并间隔 (秒)"
-      description="在此间隔内收到的相同礼物将自动合并"
       :min="1"
       :max="10"
       control-class="w-24 font-mono"
@@ -113,7 +111,6 @@ function toggleNotificationEvent(val: string) {
       type="switch"
       variant="line"
       title="播报提示音"
-      description="在消息播报前播放提示音"
       v-model="settings.notificationSound.enabled"
     />
     <template v-if="settings.notificationSound.enabled">
@@ -164,7 +161,6 @@ function toggleNotificationEvent(val: string) {
       type="select"
       variant="line"
       title="队列满时策略"
-      description="超出队列上限时的处理方式"
       :options="queueFullStrategyOptions"
       v-model="settings.queueFullStrategy"
     />

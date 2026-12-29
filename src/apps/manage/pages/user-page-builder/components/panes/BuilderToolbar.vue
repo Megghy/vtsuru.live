@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useDialog } from '@/shared/utils'
+import { getUserErrorMessage, useDialog } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../../constants'
 
@@ -64,7 +64,7 @@ function confirmRollback() {
 function confirmClearDraft() {
   dialog.error({
     title: '清空草稿',
-    content: '将丢弃当前未保存更改，并切换为已发布版本。',
+    content: '将删除已保存的云端草稿与当前未保存修改，并恢复为已发布版本。',
     positiveText: '清空',
     negativeText: '取消',
     onPositiveClick: editor.clearDraft,
@@ -93,7 +93,7 @@ function handleExportJson() {
     URL.revokeObjectURL(url)
     editor.message.success('已导出当前区块页 JSON')
   } catch (err: any) {
-    editor.message.error(err?.message || '导出失败')
+    editor.message.error(getUserErrorMessage(err, '导出失败'))
   }
 }
 
@@ -109,7 +109,7 @@ async function handleImportFileChange(event: Event) {
     const text = await file.text()
     editor.importCurrentBlockPageJson(text)
   } catch (err: any) {
-    editor.message.error(err?.message || '导入失败，请确认文件格式有效')
+    editor.message.error(getUserErrorMessage(err, '导入失败，请确认文件格式有效'))
   } finally {
     if (input) input.value = ''
   }

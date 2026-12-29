@@ -2,6 +2,8 @@ import { getCurrentInstance, isReadonly, isRef, onActivated, onDeactivated, onMo
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { setInterval as workerInterval, clearInterval as clearWorkerInterval } from 'worker-timers'
 
+import { getUserErrorMessage } from '@/shared/utils/userError'
+
 import { createAudioGate } from './audioGate'
 
 export interface UseAudioReactiveOptions {
@@ -35,7 +37,12 @@ interface AudioSession {
 
 function describeError(error: unknown): string {
   if (error instanceof AggregateError) return error.errors.map(describeError).join('；')
-  return error instanceof Error ? error.message : String(error)
+  const name = error && typeof error === 'object' && 'name' in error ? String((error as { name?: unknown }).name) : ''
+  if (name === 'NotAllowedError') return '未授予麦克风权限'
+  if (name === 'NotFoundError') return '未检测到可用麦克风设备'
+  if (name === 'NotReadableError') return '麦克风正被其他程序占用'
+  if (name === 'OverconstrainedError') return '所选麦克风设备不可用'
+  return getUserErrorMessage(error, '麦克风访问失败')
 }
 
 export function useAudioReactive(options: UseAudioReactiveOptions = {}) {

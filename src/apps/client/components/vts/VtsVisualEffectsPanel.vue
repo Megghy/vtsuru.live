@@ -3,6 +3,8 @@ import { Check, Crosshair, Palette, Plus, RefreshCw, RotateCcw, Search, Sparkles
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
 import { newDeckTile } from '@/apps/client/store/vts/deck'
 import { Badge } from '@/shared/ui/badge'
@@ -100,7 +102,7 @@ async function pickArtMeshesFromVts() {
       toast.success(`已选中 ${res.activeArtMeshes.length} 个部位`)
     }
   } catch (err) {
-    toast.error(`部位点选失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('部位点选失败', err, 'vts'))
   } finally {
     pickingArtMesh.value = false
   }
@@ -186,7 +188,7 @@ function refreshPostProcessing() {
               size="icon-xs"
               variant="ghost"
               class="shrink-0 text-muted-foreground"
-              title="加入操作台"
+              aria-label="将染色预设加入操作台"
               @click="addTintToDeck(p.targetId, p.name, p.color || undefined)"
             >
               <Plus class="size-3" />
@@ -464,7 +466,7 @@ function refreshPostProcessing() {
                 size="icon-xs"
                 variant="ghost"
                 class="shrink-0 text-muted-foreground"
-                title="加入操作台"
+                aria-label="将滤镜预设加入操作台"
                 @click="addFilterToDeck(preset, preset)"
               >
                 <Plus class="size-3" />

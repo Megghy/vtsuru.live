@@ -716,7 +716,7 @@ defineExpose({
     </Transition>
 
     <div v-if="inlineMode && countdownSec === null && nameplates.length === 0" class="fw-inline-hint">
-      全屏透明画布（无事件时完全透明） · 点击左侧测试按钮预览烟花与节点倒计时
+      全屏透明画布，无事件时保持透明
     </div>
   </div>
 </template>

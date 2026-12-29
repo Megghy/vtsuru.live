@@ -2,7 +2,7 @@ import { computed, inject, provide, ref } from 'vue'
 import type { InjectionKey } from 'vue'
 
 import { unwrapOk } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgLives } from '../api'
 import type { OrgLiveItem } from '../types'
@@ -83,7 +83,7 @@ export function useOrgLives(ctx: OrgContext) {
       )
       loaded.value = true
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '加载直播记录失败'
+      const msg = getUserErrorMessage(err, '加载直播记录失败')
       error.value = msg
       toast.error(msg)
     } finally {

@@ -337,7 +337,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+        toast.warning('未连接直播间，请先在弹幕机或中控台连接')
       }
     } else {
       unbindDanmaku()
@@ -347,6 +347,7 @@ watch(
 )
 
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   unbindDanmaku()
 })
 

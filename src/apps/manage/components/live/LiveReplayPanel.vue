@@ -20,7 +20,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Textarea } from '@/shared/ui/textarea'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, formatUserError } from '@/shared/utils'
 
 const props = defineProps<{
   liveId: string
@@ -66,7 +66,7 @@ async function loadReplayInfo() {
 
 async function handleSave() {
   if (!replayBvid.value.trim()) {
-    toast.error('请填写 B 站录播 BV 号')
+    toast.error('请填写 B站录播 BV 号')
     return
   }
   saving.value = true
@@ -83,7 +83,7 @@ async function handleSave() {
     replayTitle.value = saved.replayTitle || replayTitle.value
     toast.success('已保存本场录播关联')
   } catch (err) {
-    toast.error('保存录播关联失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('保存录播关联失败', err))
   } finally {
     saving.value = false
   }
@@ -97,7 +97,7 @@ async function handleAutoMatch() {
       toast.info('未在主播近期投稿中找到时间接近的录播视频')
     }
   } catch (err) {
-    toast.error('自动匹配录播失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('自动匹配录播失败', err))
   } finally {
     matching.value = false
   }
@@ -120,7 +120,7 @@ async function handleGenerateChapters() {
       toast.info('本场弹幕样本较少，未检测到明显波峰时间点')
     }
   } catch (err) {
-    toast.error('生成空降目录失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('生成空降目录失败', err))
   } finally {
     generating.value = false
   }
@@ -146,7 +146,7 @@ async function handlePostAndPinComment() {
       toast.success('空降目录评论已发送')
     }
   } catch (err) {
-    toast.error('评论发送或置顶失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('评论发送或置顶失败', err))
   } finally {
     postingComment.value = false
   }
@@ -164,10 +164,10 @@ onMounted(loadReplayInfo)
         <div>
           <CardTitle class="text-sm font-semibold flex items-center gap-1.5">
             <Film class="size-4 text-brand" />
-            B 站录播关联
+            B站录播关联
           </CardTitle>
           <CardDescription class="text-xs">
-            将本场直播与 B 站录播投稿关联，点击高能章节可直接带时间戳空降播放
+            将本场直播与 B站录播投稿关联，点击高能章节可直接带时间戳空降播放
           </CardDescription>
         </div>
         <Button
@@ -203,7 +203,7 @@ onMounted(loadReplayInfo)
           >
             <Input
               v-model="replayTitle"
-              placeholder="保存后自动从 B 站拉取"
+              placeholder="保存后自动从 B站拉取"
             />
           </FormField>
           <FormField
@@ -235,7 +235,7 @@ onMounted(loadReplayInfo)
             rel="noopener noreferrer"
           >
             <ExternalLink class="size-3.5 mr-1.5" />
-            打开 B 站录播
+            打开 B站录播
           </Button>
         </div>
 
@@ -285,7 +285,7 @@ onMounted(loadReplayInfo)
             高能空降时间轴与评论置顶
           </CardTitle>
           <CardDescription class="text-xs">
-            结合本场弹幕密度波峰与付费/互动事件，自动生成标准 B 站评论区空降目录
+            结合本场弹幕密度波峰与付费/互动事件，自动生成标准 B站评论区空降目录
           </CardDescription>
         </div>
         <Button
@@ -307,7 +307,7 @@ onMounted(loadReplayInfo)
       <CardContent class="p-4 space-y-3">
         <Empty
           v-if="chapters.length === 0 && !commentDraft"
-          description="点击右上角「生成空降目录」分析本场弹幕波峰与高光时间点"
+          description="尚未生成空降目录，可分析本场弹幕波峰与高光时间点"
         />
         <template v-else>
           <div class="space-y-1.5 max-h-60 overflow-y-auto scrollbar-thin">

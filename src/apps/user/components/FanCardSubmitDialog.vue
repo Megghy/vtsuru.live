@@ -30,6 +30,7 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Textarea } from '@/shared/ui/textarea'
+import { getUserErrorMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
@@ -100,8 +101,10 @@ async function loadState() {
       showBirthdayPublicly.value = Boolean(d.showBirthdayPublicly)
       saveAsTemplate.value = !d.submitted
     } else {
-      toast.error(res.message || '加载粉丝名片信息失败')
+      toast.error(getUserErrorMessage(res.message, '加载粉丝名片信息失败'))
     }
+  } catch (err) {
+    toast.error(getUserErrorMessage(err, '加载粉丝名片信息失败'))
   } finally {
     loading.value = false
   }
@@ -133,6 +136,7 @@ async function handleSubmit() {
   if (!sid || saving.value) return
   saving.value = true
   try {
+    const wasSubmitted = isSubmitted.value
     const res = await submitViewerFanCard({
       streamerId: sid,
       preferredNickname: preferredNickname.value.trim(),
@@ -150,10 +154,12 @@ async function handleSubmit() {
       isSubmitted.value = true
       emit('submitted', res.data)
       emit('update:open', false)
-      toast.success(isSubmitted.value ? '已更新粉丝名片' : '已递交粉丝名片')
+      toast.success(wasSubmitted ? '已更新粉丝名片' : '已递交粉丝名片')
     } else {
-      toast.error(res.message || '递交名片失败')
+      toast.error(getUserErrorMessage(res.message, '递交名片失败'))
     }
+  } catch (err) {
+    toast.error(getUserErrorMessage(err, '递交名片失败'))
   } finally {
     saving.value = false
   }
@@ -171,8 +177,10 @@ async function handleWithdraw() {
       emit('update:open', false)
       toast.success('已撤回并清除在该主播处的粉丝名片')
     } else {
-      toast.error(res.message || '撤回失败')
+      toast.error(getUserErrorMessage(res.message, '撤回失败'))
     }
+  } catch (err) {
+    toast.error(getUserErrorMessage(err, '撤回失败'))
   } finally {
     withdrawing.value = false
   }
@@ -210,7 +218,7 @@ async function handleWithdraw() {
         </DialogHeader>
       </div>
 
-      <!-- 未完成 B 站认证引导 -->
+      <!-- 未完成B站认证引导 -->
       <div
         v-if="!auth.isAuthed"
         class="p-6 space-y-4 text-center"
@@ -219,7 +227,7 @@ async function handleWithdraw() {
           <IdCard class="size-5" />
         </div>
         <div class="space-y-1">
-          <div class="text-sm font-semibold text-foreground">先验证你的 B 站身份</div>
+          <div class="text-sm font-semibold text-foreground">先验证你的B站身份</div>
           <p class="text-xs text-muted-foreground leading-relaxed">
             发送一条指定弹幕即可完成验证，这样你在直播间发言时主播才能将名片与你的账号对应起来。
           </p>
@@ -232,7 +240,7 @@ async function handleWithdraw() {
             稍后再说
           </Button>
           <Button @click="goBiliAuth">
-            去完成 B 站弹幕验证
+            去完成B站弹幕验证
           </Button>
         </div>
       </div>
@@ -342,7 +350,7 @@ async function handleWithdraw() {
               type="switch"
               variant="compact"
               title="允许在本主页向其他观众展示我的名片"
-              description="关闭时仅当前主播本人可见，其他水友点击你的名字无法查看"
+              description="关闭时仅当前主播本人可见，其他观众无法查看"
             />
 
             <SettingRow

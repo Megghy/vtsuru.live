@@ -150,7 +150,7 @@ const accentTagMap: Record<IndexFeatureItem['accent'], string> = {
             全站功能一览
           </h2>
           <p class="mt-2 text-sm text-muted-foreground sm:text-base">
-            按实际使用场景分类整理，点击卡片即可直达对应配置页面。
+            按直播互动、个人主页、数据运营与工具箱分类。
           </p>
         </div>
 
@@ -175,7 +175,7 @@ const accentTagMap: Record<IndexFeatureItem['accent'], string> = {
         </ToggleGroup>
       </div>
 
-      <!-- 分场景规整 3 列等宽矩阵（随滚动齐步波浪归位，入屏完全齐平） -->
+      <!-- 分场景规整 3 列等宽网格（随滚动齐步波浪归位，入屏完全齐平） -->
       <div class="mt-10 space-y-10">
         <div
           v-for="group in visibleGroups"

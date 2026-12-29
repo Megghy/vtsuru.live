@@ -15,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
-import { formatUserError, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 
 import {
   getViewerFanCardOverview,
@@ -96,7 +96,7 @@ async function loadOverview() {
       defaultShowCardPublicly.value = Boolean(t.defaultShowCardPublicly)
       defaultShowBirthdayPublicly.value = Boolean(t.defaultShowBirthdayPublicly)
     } else {
-      toast.error(res.message || '加载我的粉丝名片失败')
+      toast.error(getUserErrorMessage(res.message, '加载我的粉丝名片失败'))
     }
   } catch (err) {
     toast.error(formatUserError('加载我的粉丝名片失败', err))
@@ -130,8 +130,10 @@ async function handleSaveTemplate() {
       syncExistingSubmissions.value = false
       void loadOverview()
     } else {
-      toast.error(res.message || '保存模板失败')
+      toast.error(getUserErrorMessage(res.message, '保存模板失败'))
     }
+  } catch (err) {
+    toast.error(formatUserError('保存模板失败', err))
   } finally {
     savingTemplate.value = false
   }
@@ -163,7 +165,7 @@ async function handleWithdraw(streamerId: number) {
       toast.success('已撤回在该主播处的名片')
       void loadOverview()
     } else {
-      toast.error(res.message || '撤回失败')
+      toast.error(getUserErrorMessage(res.message, '撤回失败'))
     }
   } catch (err) {
     toast.error(formatUserError('撤回失败', err))
@@ -467,7 +469,7 @@ onMounted(() => {
           <div>
             <h2 class="text-sm font-semibold text-foreground">快捷递交（互动过的频道）</h2>
             <p class="text-xs text-muted-foreground mt-0.5">
-              根据你的大航海与签到积分记录整理，点击即可按模板一键递交。
+              根据你的大航海与签到积分记录整理，可直接按默认模板递交。
             </p>
           </div>
 

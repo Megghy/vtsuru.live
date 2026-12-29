@@ -65,7 +65,7 @@ const statusIcon = computed(() => {
 
 const statusText = computed(() => {
   if (status.value === 'not-bound') {
-    return '请先绑定 B 站身份码'
+    return '请先绑定 B站身份码'
   }
   if (status.value === 'success') {
     return accountInfo.value?.isServerFetcherOnline ? '托管监听运行中' : '客户端已连接'

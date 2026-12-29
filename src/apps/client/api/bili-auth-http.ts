@@ -37,11 +37,11 @@ export async function getMainBiliAuth(): Promise<BiliAuthCredential> {
   }
   cookie = normalizeBiliCookie(cookie)
   if (!cookie) {
-    throw new Error('未登录 B 站主播账号，请先在「账号与凭据」扫码登录')
+    throw new Error('未登录 B站主播账号，请先在「账号与凭据」扫码登录')
   }
   const csrf = extractCookieField(cookie, 'bili_jct')
   if (!csrf) {
-    throw new Error('主播账号 Cookie 缺少 bili_jct (CSRF)，请重新扫码登录')
+    throw new Error('主播账号登录凭据不完整，请重新扫码登录')
   }
   const uid = Number(accountMgr.mainAccount?.mid || extractCookieField(cookie, 'DedeUserID') || 0)
   return { cookie, csrf, uid }
@@ -74,12 +74,20 @@ async function buildUrl(
 
 async function unwrapResponse<T>(resp: Response): Promise<T> {
   if (!resp.ok) {
-    const text = await resp.text().catch(() => '')
-    throw new Error(`B 站接口 HTTP ${resp.status}${text ? `: ${text.slice(0, 120)}` : ''}`)
+    if (resp.status === 401) throw new Error('B站登录状态已失效，请重新扫码登录')
+    if (resp.status === 403) throw new Error('当前 B站账号无此操作权限')
+    if (resp.status === 412 || resp.status === 429) throw new Error('操作过于频繁或触发 B站安全限制，请稍后重试')
+    if (resp.status >= 500) throw new Error('B站服务暂时不可用，请稍后重试')
+    throw new Error('B站接口请求失败，请检查网络后重试')
   }
   const json = (await resp.json()) as BiliApiEnvelope<T>
   if (json.code !== 0) {
-    throw new Error(`${json.message || json.msg || 'B 站接口返回错误'} (code: ${json.code})`)
+    if (json.code === -101) throw new Error('B站登录状态已失效，请重新扫码登录')
+    if (json.code === -111) throw new Error('B站登录凭据已过期，请重新扫码登录')
+    if (json.code === -412 || json.code === -352) throw new Error('触发 B站安全限制，请稍后重试或重新登录')
+    if (json.code === -403) throw new Error('当前 B站账号无此操作权限')
+    const rawMsg = (json.message || json.msg || '').trim()
+    throw new Error(rawMsg || 'B站接口返回错误，请稍后重试')
   }
   return json.data as T
 }

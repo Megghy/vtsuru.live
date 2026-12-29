@@ -20,7 +20,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { useOrgContext } from '../../composables/useOrgContext'
 import { injectOrgGroups } from '../../composables/useOrgGroups'
@@ -94,7 +94,7 @@ async function saveGroup() {
     }
     showGroupModal.value = false
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存分组失败')
+    toast.error(getUserErrorMessage(err, '保存分组失败'))
   } finally {
     savingGroup.value = false
   }
@@ -107,7 +107,7 @@ async function handleDeleteGroup(group: OrgGroupItem) {
     toast.success(`已删除分组「${group.name}」`)
     await load()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '删除分组失败')
+    toast.error(getUserErrorMessage(err, '删除分组失败'))
   }
 }
 
@@ -146,7 +146,7 @@ async function saveStreamerConfig() {
     configTarget.value = null
     await groupsStore.load()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存主播配置失败')
+    toast.error(getUserErrorMessage(err, '保存主播配置失败'))
   } finally {
     savingCfg.value = false
   }
@@ -396,7 +396,7 @@ async function onSaved() {
                         : 'text-muted-foreground border-border/60'
                     "
                   >
-                    {{ s.streamer.isBiliAuthed ? '已绑定 B 站' : '未绑定' }}
+                    {{ s.streamer.isBiliAuthed ? '已绑定B站' : '未绑定' }}
                   </Badge>
                   <Badge
                     v-if="s.status === 1 && s.allowPointManage === false"

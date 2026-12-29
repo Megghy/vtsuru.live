@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Spin } from '@/shared/ui/spin'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import type { ContribPageRef } from '../types'
 import { getContribPageImporter } from './registry'
@@ -34,7 +35,8 @@ watch(
       if (!mod?.default) throw new Error('Contrib Page 缺少 default export')
       componentRef.value = mod.default as Component
     } catch (e) {
-      error.value = (e as Error).message || String(e)
+      console.error('[ContribPageRenderer] 加载页面失败:', e)
+      error.value = getUserErrorMessage(e, '页面内容加载失败，请稍后重试')
     } finally {
       isLoading.value = false
     }

@@ -46,6 +46,7 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { ObsSceneTransition, WidgetConfigMode } from '../../types'
@@ -253,7 +254,7 @@ async function handleImageFileSelected(e: Event) {
     store.pushHistory()
     toast.success('图片素材上传成功')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '上传图片失败')
+    toast.error(getUserErrorMessage(err, '上传图片失败'))
   } finally {
     uploadingImage.value = false
   }
@@ -494,7 +495,7 @@ function updateSceneTransition(val: unknown) {
             v-if="!store.selectedParentGroup && layer.type !== 'obs-source'"
             variant="none"
             title="全局常驻层"
-            hint="开启后此图层会跨所有子场景始终置顶且切场不卸载（适合弹幕机、台标或固定挂件）。"
+            hint="开启后此图层会跨所有子场景始终置顶且切场不卸载（适合弹幕机、台标或固定组件）。"
           >
             <Switch
               :model-value="isGlobalLayer"
@@ -510,7 +511,7 @@ function updateSceneTransition(val: unknown) {
           <div class="flex-between gap-2">
             <div class="flex items-center gap-1">
               <span class="text-xs font-semibold text-foreground">站内组件配置</span>
-              <SceneHelpTip text="嵌入来自「OBS 组件库」的纯前端实时挂件，支持多场景复用或独立保存配置。" />
+              <SceneHelpTip text="嵌入来自「OBS 组件库」的 OBS 组件，支持多场景复用或独立保存配置。" />
             </div>
             <Badge variant="outline" class="truncate max-w-[130px]">{{ widgetDef ? formatCleanWidgetName(widgetDef.name) : layer.widget.componentId }}</Badge>
           </div>

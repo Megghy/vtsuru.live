@@ -37,7 +37,7 @@ export const TOOLBAR_STAT_OPTIONS: ToolbarStatOption[] = [
   { key: 'topPayers', label: '高额贡献用户', description: '本场打赏前 3 名观众头像及金额' },
   { key: 'watched', label: '累计看过', description: '累计观看人次' },
   { key: 'popularity', label: '人气', description: '直播间热度值' },
-  { key: 'activeUsers', label: '近20分钟互动', description: '近 20 分钟内活跃去重用户数' },
+  { key: 'activeUsers', label: '近20分钟互动', description: '近 20 分钟互动人数' },
   { key: 'sc', label: '醒目留言 (SC)', description: '醒目留言收益总额' },
   { key: 'gift', label: '礼物收益', description: '金瓜子礼物收益总额' },
   { key: 'guard', label: '大航海', description: '本场上舰人数' },

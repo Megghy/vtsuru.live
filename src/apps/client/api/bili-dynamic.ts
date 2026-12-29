@@ -18,7 +18,7 @@ export interface MyBiliDynamicItem {
 }
 
 /**
- * 上传单张图片至 B 站动态图床（BFS）
+ * 上传单张图片至 B站动态图床（BFS）
  */
 export async function uploadBiliDynamicImage(blob: Blob, filename = 'image.png'): Promise<UploadedDynamicImage> {
   const auth = await getMainBiliAuth()
@@ -52,7 +52,7 @@ export async function uploadBiliDynamicImage(blob: Blob, filename = 'image.png')
 }
 
 /**
- * 发布 B 站文字或图文动态（最多 9 张图）
+ * 发布 B站文字或图文动态（最多 9 张图）
  * @returns 新发布的动态 ID 字符串
  */
 export async function publishBiliDynamic(

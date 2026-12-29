@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { Textarea } from '@/shared/ui/textarea'
 import { Transfer, type TransferOption } from '@/shared/ui/transfer'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 type TextParseFormat = 'song-artist' | 'artist-song' | 'name-only' | 'delimited'
 
@@ -158,7 +158,7 @@ async function addTextSongs() {
   try {
     const res = await addSongsToSongList(targets, SongPlatform.Custom)
     if (res.code !== 200) {
-      message.error(`添加失败: ${res.message}`)
+      message.error(formatUserError('添加失败', res.message))
       return
     }
     const nextNames = new Set(sessionAddedNames.value)
@@ -170,7 +170,7 @@ async function addTextSongs() {
     message.success(`已添加 ${added.length} 首歌曲`)
     if (added.length) emit('added', added)
   } catch (err) {
-    message.error(`添加失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('添加失败', err))
   } finally {
     isAdding.value = false
     emit('loadingChange', false)

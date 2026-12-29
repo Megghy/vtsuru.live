@@ -87,7 +87,7 @@ async function handleCopyCommand() {
             v-else-if="totalPointCost > 0"
             class="text-destructive"
           >
-            需先绑定 B 站账号
+            需先绑定B站账号
           </span>
         </div>
       </div>

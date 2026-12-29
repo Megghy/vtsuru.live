@@ -263,7 +263,7 @@ export const useBiliCookie = defineStore('biliCookie', () => {
     if (!valid) {
       _fallbackValid.value = false
       warn('[BiliCookie] 尝试设置的 Bilibili Cookie 无效，未保存')
-      throw new Error('该 Cookie 无法通过 B 站 API 验证，请检查后重试')
+      throw new Error('该 Cookie 无法通过 B站 API 验证，请检查后重试')
     }
 
     biliCookieStore.value = {

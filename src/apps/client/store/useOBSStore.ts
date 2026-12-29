@@ -24,6 +24,7 @@ import type {
   RpcObsUpsertBrowserSourceResult,
 } from '@/shared/rpc/contract'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { useTauriStore } from './useTauriStore'
 
 // OBS配置接口
@@ -239,7 +240,7 @@ export const useOBSStore = defineStore('obs', () => {
       })
       const refreshInputs = () => {
         void fetchObsInputs().catch((err) => {
-          obsError.value = String(err)
+          obsError.value = getClientErrorMessage(err, '读取 OBS 音频输入失败', 'obs')
         })
       }
       obs.on('InputCreated', refreshInputs)
@@ -408,11 +409,11 @@ export const useOBSStore = defineStore('obs', () => {
       void fetchObsSceneCollections().catch(() => {})
       void fetchReplayBufferStatus().catch(() => {})
       void fetchObsInputs().catch((err) => {
-        obsError.value = String(err)
+        obsError.value = getClientErrorMessage(err, '读取 OBS 音频输入失败', 'obs')
       })
     } catch (err: any) {
       console.error('连接 OBS 失败:', err)
-      obsError.value = err?.message || String(err)
+      obsError.value = getClientErrorMessage(err, '无法连接到 OBS，请确认 OBS 已启动并开启 WebSocket 服务', 'obs')
       obsConnected.value = false
       obsConnecting.value = false
     }
@@ -454,7 +455,7 @@ export const useOBSStore = defineStore('obs', () => {
       void updateObsStats()
     } catch (err: any) {
       console.error('切换 OBS 推流状态失败:', err)
-      toast.error(`切换 OBS 推流状态失败: ${err?.message || err}`)
+      toast.error(formatClientError('切换 OBS 推流状态失败', err, 'obs'))
     } finally {
       isTogglingObsStream.value = false
     }
@@ -481,7 +482,7 @@ export const useOBSStore = defineStore('obs', () => {
       return true
     } catch (err: any) {
       console.error('开始 OBS 推流失败:', err)
-      toast.error(`开始 OBS 推流失败: ${err?.message || err}`)
+      toast.error(formatClientError('开始 OBS 推流失败', err, 'obs'))
       return false
     } finally {
       isTogglingObsStream.value = false
@@ -509,7 +510,7 @@ export const useOBSStore = defineStore('obs', () => {
       return true
     } catch (err: any) {
       console.error('停止 OBS 推流失败:', err)
-      toast.error(`停止 OBS 推流失败: ${err?.message || err}`)
+      toast.error(formatClientError('停止 OBS 推流失败', err, 'obs'))
       return false
     } finally {
       isTogglingObsStream.value = false
@@ -541,7 +542,7 @@ export const useOBSStore = defineStore('obs', () => {
       return true
     } catch (err: any) {
       console.error('同步推流码到 OBS 失败:', err)
-      toast.error(`同步推流码失败: ${err?.message || err}`)
+      toast.error(formatClientError('同步推流码失败', err, 'obs'))
       return false
     }
   }
@@ -556,7 +557,7 @@ export const useOBSStore = defineStore('obs', () => {
       console.log('获取到OBS场景列表:', obsScenes.value)
     } catch (err: any) {
       console.error('获取OBS场景列表失败:', err)
-      obsSceneError.value = err?.message || '获取场景列表失败'
+      obsSceneError.value = getClientErrorMessage(err, '获取场景列表失败', 'obs')
     }
   }
 
@@ -604,8 +605,8 @@ export const useOBSStore = defineStore('obs', () => {
       return true
     } catch (err: any) {
       console.error('切换场景失败:', err)
-      obsSceneError.value = err?.message || '切换场景失败'
-      toast.error(`切换场景失败: ${err?.message || err}`)
+      obsSceneError.value = getClientErrorMessage(err, '切换场景失败', 'obs')
+      toast.error(formatClientError('切换场景失败', err, 'obs'))
       return false
     } finally {
       isSwitchingScene.value = false
@@ -641,7 +642,7 @@ export const useOBSStore = defineStore('obs', () => {
       }
       return { ok: true, savedPath, message: '已触发保存 OBS 回放缓存' }
     } catch (err: any) {
-      return { ok: false, message: err?.message || '保存 OBS 回放缓存失败' }
+      return { ok: false, message: getClientErrorMessage(err, '保存 OBS 回放缓存失败', 'obs') }
     }
   }
 

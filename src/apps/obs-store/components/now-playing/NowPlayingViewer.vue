@@ -476,7 +476,6 @@ const recommendedSize = computed(() => {
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <SettingRow
           title="显示点歌人标签"
-          description="展示点歌观众昵称胶囊"
           variant="compact"
           type="switch"
           :model-value="state.showRequester"
@@ -484,7 +483,6 @@ const recommendedSize = computed(() => {
         />
         <SettingRow
           title="显示音律跳动条"
-          description="播放时呈现动态频谱跳动"
           variant="compact"
           type="switch"
           :model-value="state.showVisualizer"
@@ -492,7 +490,7 @@ const recommendedSize = computed(() => {
         />
         <SettingRow
           title="显示底部进度条"
-          description="有曲目时长时渲染底部播放进度细线"
+          description="有曲目时长时显示"
           variant="compact"
           type="switch"
           :model-value="state.showProgress"
@@ -500,7 +498,6 @@ const recommendedSize = computed(() => {
         />
         <SettingRow
           title="自动循环播放"
-          description="到达曲目结尾后自动从头循环"
           variant="compact"
           type="switch"
           :model-value="state.loopPlayback"

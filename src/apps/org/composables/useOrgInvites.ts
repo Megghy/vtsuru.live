@@ -8,7 +8,7 @@ import {
   postApiOrgOrgIdInvitesStreamer,
 } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 
 import type { OrgInviteMemberListItem, OrgInviteStreamerListItem } from '../types'
 import type { OrgContext } from './useOrgContext'
@@ -45,7 +45,7 @@ export function useOrgInvites<T extends OrgInviteMemberListItem | OrgInviteStrea
         '加载邀请失败',
       )
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载邀请失败')
+      toast.error(getUserErrorMessage(err, '加载邀请失败'))
     } finally {
       loading.value = false
     }
@@ -74,7 +74,7 @@ export function useOrgInvites<T extends OrgInviteMemberListItem | OrgInviteStrea
       await load()
       return data.joinUrl
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '生成邀请失败')
+      toast.error(getUserErrorMessage(err, '生成邀请失败'))
     } finally {
       creating.value = false
     }
@@ -93,7 +93,7 @@ export function useOrgInvites<T extends OrgInviteMemberListItem | OrgInviteStrea
       toast.success('已撤销邀请')
       await load()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '撤销失败')
+      toast.error(getUserErrorMessage(err, '撤销失败'))
     }
   }
 

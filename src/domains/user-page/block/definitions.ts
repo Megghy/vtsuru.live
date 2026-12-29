@@ -1116,7 +1116,7 @@ export const SHARED_BLOCK_DEFINITIONS = [
     ['语音', '声按钮', '台词', '试听', '音频'],
     {
       title: '语音按钮',
-      description: '点击即可试听语音片段',
+      description: '',
       columns: 3,
       allowOverlap: false,
       items: [],
@@ -1151,7 +1151,7 @@ export const SHARED_BLOCK_DEFINITIONS = [
   ),
   definition(
     'biliVideos',
-    'B 站最新投稿 / 合集',
+    'B站最新投稿 / 合集',
     'media',
     ['视频', '投稿', '合集', 'bilibili', 'b站', '翻唱', '切片'],
     {
@@ -1173,11 +1173,11 @@ export const SHARED_BLOCK_DEFINITIONS = [
   ),
   definition(
     'biliDynamics',
-    'B 站空间动态',
+    'B站空间动态',
     'data',
     ['动态', 'bilibili', 'b站', '更新', '时间线'],
     {
-      title: 'B 站动态',
+      title: 'B站动态',
       count: 5,
       showImages: true,
       framed: true,

@@ -28,6 +28,7 @@ import {
 import MonthDayPicker from '@/shared/components/MonthDayPicker.vue'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
@@ -233,7 +234,7 @@ async function handleSave() {
       broadcastFanProfileSync('updated', res.data.canonicalOUId)
       toast.success('粉丝档案已保存')
     } else {
-      toast.error(res.message || '保存失败')
+      toast.error(getUserErrorMessage(res.message, '保存失败'))
     }
   } finally {
     saving.value = false
@@ -246,7 +247,7 @@ async function handleMerge() {
   const isNumericUid = /^\d+$/.test(raw)
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)
   if (!isNumericUid && !isUuid) {
-    toast.warning('请输入要合并的 B 站纯数字 UID 或开放平台 ID')
+    toast.warning('请输入要合并的 B站纯数字 UID 或开放平台 ID')
     return
   }
   merging.value = true
@@ -262,7 +263,7 @@ async function handleMerge() {
       broadcastFanProfileSync('updated', res.data.canonicalOUId)
       toast.success('账号档案已合并，历史弹幕与统计将自动聚合')
     } else {
-      toast.error(res.message || '合并失败')
+      toast.error(getUserErrorMessage(res.message, '合并失败'))
     }
   } finally {
     merging.value = false

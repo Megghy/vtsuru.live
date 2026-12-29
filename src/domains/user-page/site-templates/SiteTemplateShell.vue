@@ -461,7 +461,7 @@ function openBiliSpace() {
           v-else
           :to="{ name: 'index' }"
           class="site-shell-os-badge site-shell-os-badge--link"
-          aria-label="返回 VTSURU 首页"
+          aria-label="返回 VTsuru 首页"
         >
           <Terminal class="size-3" />
           <span>VTSURU_OS</span>

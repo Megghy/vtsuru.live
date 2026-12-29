@@ -44,7 +44,7 @@ function handleConfirm() {
       <DialogHeader>
         <DialogTitle>{{ count > 1 ? `批量拒绝 ${count} 个视频` : '拒绝该投稿' }}</DialogTitle>
         <DialogDescription>
-          {{ targetTitle ? `视频：${targetTitle}` : '可选填写拒绝理由，已绑定 B 站的投稿观众可在投稿页查看状态与理由。' }}
+          {{ targetTitle ? `视频：${targetTitle}` : '可选填写拒绝理由，已绑定 B站的投稿观众可在投稿页查看状态与理由。' }}
         </DialogDescription>
       </DialogHeader>
 

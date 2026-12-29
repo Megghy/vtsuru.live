@@ -18,6 +18,8 @@ import {
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import ClientMinVersionNotice from '@/apps/client/components/ClientMinVersionNotice.vue'
 import {
   formatSampleRate,
@@ -74,7 +76,7 @@ async function handleAutoFix(issue: VbCableIssue) {
     }
     await audio.openSystemSoundSettings('mmsys')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '自动修复失败，请尝试在系统声音设置中调整', 'audio'))
   } finally {
     fixingCode.value = null
   }
@@ -89,12 +91,12 @@ async function handleAppRouteChange(pid: number, value: unknown) {
     if (res.applied) {
       toast.success(deviceId ? '已切换应用输出设备' : '已恢复跟随系统默认输出')
     } else if (res.fallbackOpenedSettings) {
-      toast.info(res.message || '已为你打开 Windows 应用音量和设备设置页')
+      toast.info(res.message || '已打开 Windows 应用音量和设备设置页')
     } else if (res.message) {
       toast.warning(res.message)
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换应用输出设备失败', 'audio'))
   } finally {
     routingPid.value = null
   }
@@ -107,7 +109,7 @@ async function handleToggleMixPid(pid: number, checked: boolean | 'indeterminate
   try {
     await audio.updateMix({ appPids: Array.from(next) })
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '更新混音应用列表失败', 'audio'))
   }
 }
 
@@ -121,7 +123,7 @@ async function handleToggleMixRunning() {
       toast.success('连麦伴奏混音已启动，可在连麦软件中选择 CABLE Output 作为麦克风')
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换连麦伴奏混音状态失败', 'audio'))
   }
 }
 
@@ -129,7 +131,7 @@ async function handleQuickUpdateMix(patch: Parameters<typeof audio.updateMix>[0]
   try {
     await audio.updateMix(patch)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '更新混音参数失败', 'audio'))
   }
 }
 </script>
@@ -623,7 +625,7 @@ async function handleQuickUpdateMix(patch: Parameters<typeof audio.updateMix>[0]
             class="bg-muted/30"
           >
             <AlertDescription class="text-xs">
-              {{ audio.appRoutes.reason }}（点击右侧「打开系统混合器」可直接在 Windows 设置页分配输出设备）
+              {{ audio.appRoutes.reason }}，可在系统混合器中为应用分配输出设备
             </AlertDescription>
           </Alert>
 

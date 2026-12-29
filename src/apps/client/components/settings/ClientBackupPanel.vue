@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import type { ClientBackupModule, ClientBackupPreview } from '@/apps/client/store/useClientBackup'
 import {
   CLIENT_BACKUP_MIN_VERSION,
@@ -70,16 +72,16 @@ async function handlePickDirectory() {
       toast.success('备份目录已更新')
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatClientError('选择备份目录失败', error, 'file'))
   }
 }
 
 async function handleManualBackup() {
   try {
     const result = await backup.createBackup('manual')
-    toast.success(`备份完成: ${result.fileName}`)
+    toast.success(`备份完成：${result.fileName}`)
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatClientError('创建备份失败', error, 'file'))
   }
 }
 
@@ -92,7 +94,7 @@ async function handleSelectImportFile() {
     importModules.value = CLIENT_BACKUP_MODULE_OPTIONS.map((option) => option.value)
     showImportModal.value = true
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatClientError('读取备份文件失败', error, 'file'))
   }
 }
 
@@ -106,7 +108,7 @@ async function handleConfirmImport() {
     importPreview.value = null
     setTimeout(() => location.reload(), 300)
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatClientError('导入备份失败', error, 'file'))
   }
 }
 
@@ -126,7 +128,7 @@ function toggleModule(mod: ClientBackupModule) {
       v-if="!isTauri()"
       variant="destructive"
     >
-      <AlertDescription class="m-0"> 当前不是 Tauri 客户端环境，无法使用备份功能。 </AlertDescription>
+      <AlertDescription class="m-0"> 当前不是桌面客户端环境，无法使用备份功能。 </AlertDescription>
     </Alert>
 
     <Alert
@@ -152,7 +154,7 @@ function toggleModule(mod: ClientBackupModule) {
     <template v-else>
       <Alert variant="info">
         <AlertDescription class="m-0">
-          备份会生成单个 ZIP 文件，覆盖 Tauri Store 与客户端 IndexedDB 数据。默认剔除 B 站 Cookie、Token 与转写密钥，防止分享配置时泄露账号。
+          备份会生成单个 ZIP 文件，包含桌面客户端本地配置与缓存数据。默认剔除 B站登录凭据、令牌与转写密钥，避免分享配置时泄露账号信息。
         </AlertDescription>
       </Alert>
 
@@ -187,7 +189,7 @@ function toggleModule(mod: ClientBackupModule) {
           <SettingRow
             variant="none"
             title="包含敏感凭据（Cookie / API 密钥）"
-            description="关闭时将自动剔除 B 站 Cookie、账号池、推流码及转写服务密钥；导入此类脱敏备份时也会保留本机已有凭据"
+            description="关闭时将自动剔除 B站 Cookie、账号池、推流码及转写服务密钥；导入此类脱敏备份时也会保留本机已有凭据"
           >
             <Switch
               :checked="Boolean(backupSettings.includeSensitiveCredentials)"

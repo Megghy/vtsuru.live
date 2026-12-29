@@ -1,5 +1,6 @@
 import { safeTauriLog, tauriHttpFetch } from '../utils/tauriRuntime'
 import { postApiOpenLiveStart } from '@/api/generated/open-live/open-live'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import { useBiliCookie } from '../store/useBiliCookie'
 import { useBiliFunction } from '../store/useBiliFunction'
@@ -121,7 +122,7 @@ export async function getAuthInfo(): Promise<{
   } catch (err) {
     return {
       data: null,
-      message: err?.toString() || '未知错误',
+      message: getClientErrorMessage(err, '获取开放平台连接信息失败'),
     }
   }
 }

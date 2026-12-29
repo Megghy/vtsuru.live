@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Empty } from '@/shared/ui/empty'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import BlockCard from '../../BlockCard.vue'
 
@@ -53,7 +54,7 @@ watch(
     try {
       rawItems.value = await fetchGiftConfig(roomId ?? 0)
     } catch (err) {
-      errorText.value = err instanceof Error ? err.message : '加载礼物目录失败'
+      errorText.value = getUserErrorMessage(err, '加载礼物目录失败')
     } finally {
       loading.value = false
     }

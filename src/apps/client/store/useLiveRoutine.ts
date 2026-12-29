@@ -11,6 +11,7 @@ import { useOBSStore } from './useOBSStore'
 import { useTauriStore } from './useTauriStore'
 import { useTranscription } from './useTranscription'
 import { useVtsStore } from './useVtsStore'
+import { getClientErrorMessage } from '../utils/clientError'
 
 export interface StartLiveRoutineConfig {
   launchVts: boolean
@@ -131,7 +132,7 @@ export const useLiveRoutine = defineStore('liveRoutine', () => {
       entry.detail = res.detail
     } catch (err) {
       entry.status = 'error'
-      entry.detail = err instanceof Error ? err.message : String(err)
+      entry.detail = getClientErrorMessage(err, '执行失败')
     }
     stepLogs.value = [...stepLogs.value]
   }

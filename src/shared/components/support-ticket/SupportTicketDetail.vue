@@ -37,7 +37,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -152,7 +152,7 @@ async function sendReply() {
     }
     emit('refresh')
   } catch (error) {
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '发送回复失败'))
   } finally {
     sending.value = false
   }
@@ -167,7 +167,7 @@ async function resolve() {
     toast.success('工单已标记为已解决')
     emit('refresh')
   } catch (error) {
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '更新工单状态失败'))
   } finally {
     resolving.value = false
   }
@@ -186,7 +186,7 @@ async function savePreferences() {
     toast.success('工单设置已保存')
     emit('refresh')
   } catch (error) {
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '保存工单设置失败'))
   } finally {
     savingPreferences.value = false
   }

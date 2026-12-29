@@ -194,7 +194,7 @@ async function onRemoveBgConfirm(blob: Blob) {
           variant="secondary"
           @click="openPublishDynamic"
         >
-          发 B 站动态
+          发 B站动态
         </Button>
         <Button @click="download"> 下载 PNG </Button>
       </div>
@@ -203,7 +203,7 @@ async function onRemoveBgConfirm(blob: Blob) {
       v-if="inTauri"
       v-model:open="dynamicDialogOpen"
       :blobs="dynamicCoverBlobs"
-      title="发布封面到 B 站动态"
+      title="发布封面到 B站动态"
     />
 
     <div class="editor-body">

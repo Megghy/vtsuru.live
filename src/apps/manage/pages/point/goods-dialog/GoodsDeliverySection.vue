@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { copyToClipboard, objectsToCSV, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, objectsToCSV, toast } from '@/shared/utils'
 
 import ServiceGoodsConfig from '../ServiceGoodsConfig.vue'
 import { COLLECT_MODE_HINTS, KEY_SELECTION_MODE_HINTS } from './goodsFieldHints'
@@ -111,7 +111,7 @@ async function handleImportKeysFile(event: Event) {
     const { added, skippedDup, skippedConsumed } = mergeNewKeys(lines)
     toast.success(`导入 ${added} 个卡密（跳过重复 ${skippedDup} 个、已发放 ${skippedConsumed} 个）`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导入卡密失败')
+    toast.error(getUserErrorMessage(err, '导入卡密失败'))
   }
 }
 
@@ -173,7 +173,7 @@ async function handlePrivateFileChange(event: Event) {
     }
     toast.success(`已上传 ${uploaded.length} 个私有附件`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '私有附件上传失败')
+    toast.error(getUserErrorMessage(err, '私有附件上传失败'))
   } finally {
     uploadingPrivateFile.value = false
   }

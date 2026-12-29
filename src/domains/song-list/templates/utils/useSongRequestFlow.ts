@@ -10,6 +10,7 @@ import type { PublicSongRequestSetting, ResponseSongModel, ResponseUserInfo } fr
 import { SongRequestStatus } from '@/api/generated/model'
 import { postApiLiveRequestCancelFromWeb } from '@/api/songRequestExtras'
 import { copyToClipboard, useMessage } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import { useSongRequestCooldown } from './songRequestCooldown'
@@ -127,7 +128,7 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
     if (!ownerId.value || isSubmittingRequest.value) return
     const needPoints = basePointCost.value + (usePriority ? priorityPointCost.value : 0)
     if (needPoints > 0 && !biliAuth.isAuthed) {
-      message.warning('使用积分点歌或插队需要先绑定 B 站账号')
+      message.warning('使用积分点歌或插队需要先绑定B站账号')
       return
     }
 
@@ -153,11 +154,11 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
         await options.onActiveUpdated?.()
         await refreshUserPoints()
       } else {
-        message.error(`点歌失败: ${data.message}`)
+        message.error(formatUserError('点歌失败', data.message))
       }
     } catch (err) {
       console.error('点歌出错:', err)
-      message.error(`点歌失败: ${err instanceof Error ? err.message : String(err)}`)
+      message.error(formatUserError('点歌失败', err))
     } finally {
       isSubmittingRequest.value = false
     }
@@ -166,7 +167,7 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
   async function priorityExistingSong(item: SongRequestInfo) {
     if (!ownerId.value || prioritizingId.value === item.id) return
     if (!biliAuth.isAuthed) {
-      message.warning('积分插队需要先绑定 B 站账号')
+      message.warning('积分插队需要先绑定B站账号')
       return
     }
     prioritizingId.value = item.id
@@ -180,10 +181,10 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
         await options.onActiveUpdated?.()
         await refreshUserPoints()
       } else {
-        message.error(`插队失败: ${data.message}`)
+        message.error(formatUserError('插队失败', data.message))
       }
     } catch (err) {
-      message.error(`插队失败: ${err instanceof Error ? err.message : String(err)}`)
+      message.error(formatUserError('插队失败', err))
     } finally {
       prioritizingId.value = null
     }
@@ -192,7 +193,7 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
   async function cancelExistingSong(item: SongRequestInfo) {
     if (!ownerId.value || cancellingId.value === item.id) return
     if (!biliAuth.isAuthed) {
-      message.warning('撤回点歌需要先绑定 B 站账号')
+      message.warning('撤回点歌需要先绑定B站账号')
       return
     }
     cancellingId.value = item.id
@@ -211,10 +212,10 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
         await options.onActiveUpdated?.()
         await refreshUserPoints()
       } else {
-        message.error(`撤回失败: ${data.message}`)
+        message.error(formatUserError('撤回失败', data.message))
       }
     } catch (err) {
-      message.error(`撤回失败: ${err instanceof Error ? err.message : String(err)}`)
+      message.error(formatUserError('撤回失败', err))
     } finally {
       cancellingId.value = null
     }

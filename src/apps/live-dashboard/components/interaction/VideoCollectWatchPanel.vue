@@ -256,12 +256,12 @@ onMounted(() => {
           class="flex gap-2 rounded-md border border-border bg-card/70 p-1.5 transition-opacity"
           :class="{ 'opacity-55': item.info.watched }"
         >
-          <SimpleTooltip content="在 B 站打开观看">
+          <SimpleTooltip content="在 B站打开观看">
             <Button
               variant="ghost"
               size="none"
               class="relative w-20 h-12 rounded overflow-hidden bg-muted shrink-0 group"
-              aria-label="在 B 站打开观看"
+              aria-label="在 B站打开观看"
               @click="openVideo(item)"
             >
               <img

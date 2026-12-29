@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
           type="button"
           size="icon-xs"
           variant="ghost"
-          :title="showObsBackdrop ? '隐藏底图' : '显示底图'"
+          :aria-label="showObsBackdrop ? '隐藏底图' : '显示底图'"
           @click="showObsBackdrop = !showObsBackdrop"
         >
           <ImageIcon class="size-3.5" />

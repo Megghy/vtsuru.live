@@ -10,6 +10,7 @@ import { useAccount } from '@/api/account'
 import { type BilibiliStreamSource, resolveBilibiliStream } from '@/apps/client/services/transcription/bilibili'
 import type { FfmpegJobStatus } from '@/apps/client/services/transcription/ffmpeg'
 import { isTauri } from '@/shared/config'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 export interface StreamClipConfig {
   bufferSeconds: number
@@ -181,7 +182,7 @@ export const useStreamClipRecorder = defineStore('client-stream-clip-recorder', 
 
     const roomId = roomIdOverride && roomIdOverride > 0 ? roomIdOverride : account.value.biliRoomId
     if (!roomId || roomId <= 0) {
-      throw new Error('尚未绑定 B 站直播间，无法启动回溯缓冲')
+      throw new Error('尚未绑定 B站直播间，无法启动回溯缓冲')
     }
 
     isStarting.value = true
@@ -255,7 +256,7 @@ export const useStreamClipRecorder = defineStore('client-stream-clip-recorder', 
       statusTimer = setInterval(() => void refreshBufferStatus(), 4000)
       toast.success(`已开启直播流回溯缓冲（最近 ${Math.round(config.value.bufferSeconds / 60)} 分钟）`)
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '开启直播流回溯缓冲失败')
       throw err
     } finally {
       isStarting.value = false

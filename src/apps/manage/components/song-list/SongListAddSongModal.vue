@@ -153,7 +153,7 @@ function openAssistant() {
                 <div class="space-y-0.5">
                   <AlertTitle>也可以使用 VTsuru 助手</AlertTitle>
                   <AlertDescription>
-                    上传歌曲信息截图，或直接粘贴歌曲信息，Agent 会自动识别并生成添加操作。
+                    上传歌曲信息截图或直接粘贴歌曲信息，助手会自动识别并整理待添加曲目。
                   </AlertDescription>
                 </div>
                 <Button
@@ -178,7 +178,7 @@ function openAssistant() {
                 <TabsTrigger value="netease">网易云歌单</TabsTrigger>
                 <TabsTrigger value="5sing">5sing 搜索</TabsTrigger>
                 <TabsTrigger value="bilibili">B站搜曲</TabsTrigger>
-                <TabsTrigger value="collection">B 站收藏夹 / 合集</TabsTrigger>
+                <TabsTrigger value="collection">B站收藏夹 / 合集</TabsTrigger>
                 <TabsTrigger value="file">表格/CSV 导入</TabsTrigger>
                 <TabsTrigger value="directory">文件夹扫描</TabsTrigger>
               </TabsList>
@@ -240,7 +240,7 @@ function openAssistant() {
                 <Button :loading="importing" @click="collectionOpen = true">从收藏夹 / 合集导入</Button>
                 <BiliCollectionImportDialog
                   v-model:open="collectionOpen"
-                  title="从 B 站收藏夹 / 合集导入歌单"
+                  title="从 B站收藏夹 / 合集导入歌单"
                   description="将视频标题与链接导入歌单，自动跳过同名曲目。"
                   @confirm="emit('importCollection', $event)"
                 />

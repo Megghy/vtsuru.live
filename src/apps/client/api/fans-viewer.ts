@@ -197,7 +197,7 @@ export async function batchFetchFollowerStats(
           const errMsg = String(err?.message || err)
           const isRateLimited = errMsg.includes('-412') || errMsg.includes('429') || errMsg.includes('频繁')
           if (isRateLimited && retryCount === 0) {
-            console.warn(`[FansViewer] 触发 B 站频控拦截 (-412/429)，进入 2s 退避等待重试...`)
+            console.warn(`[FansViewer] 触发 B站频控拦截 (-412/429)，进入 2s 退避等待重试...`)
             retryCount++
             await new Promise((resolve) => setTimeout(resolve, 2000))
             continue
@@ -228,13 +228,13 @@ export async function followBiliUser(mid: number): Promise<void> {
   const biliCookieStore = useBiliCookie()
   const cookie = (await biliCookieStore.getBiliCookie()) || ''
   if (!cookie) {
-    throw new Error('未检测到有效的 B 站登录凭证，无法执行回关')
+    throw new Error('未检测到有效的 B站登录凭证，无法执行回关')
   }
 
   const match = cookie.match(/bili_jct=([^;]+)/)
   const csrf = match ? match[1] : ''
   if (!csrf) {
-    throw new Error('Cookie 中未找到 bili_jct (CSRF)，无法执行回关')
+    throw new Error('B站登录凭据不完整，无法执行回关，请重新扫码登录')
   }
 
   const body = new URLSearchParams({
@@ -248,6 +248,6 @@ export async function followBiliUser(mid: number): Promise<void> {
   const json = (await resp.json()) as { code: number; message?: string }
 
   if (json.code !== 0) {
-    throw new Error(json.message || `回关失败: ${json.code}`)
+    throw new Error(json.message || '回关失败，请稍后重试')
   }
 }

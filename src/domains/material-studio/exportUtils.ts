@@ -96,7 +96,7 @@ export function sanitizeFileName(name: string): string {
 }
 
 /**
- * 将外链（如 B 站头像/封面）安全转为同源 blob URL，确保 snapdom 导图不被 CORS 污染。
+ * 将外链（如B站头像/封面）安全转为同源 blob URL，确保 snapdom 导图不被 CORS 污染。
  */
 export async function resolveExportSafeImageUrl(rawUrl: string | null | undefined): Promise<string | null> {
   if (!rawUrl) return null

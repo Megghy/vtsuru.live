@@ -3,6 +3,8 @@ import { Ban, Plus, RefreshCw, Shield, ShieldAlert, Trash2, UserCheck, UserMinus
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useAccount } from '@/api/account'
 import {
   addRoomAdmin,
@@ -72,13 +74,13 @@ async function refreshAll() {
     const failures = [
       silentRes.status === 'rejected' ? `禁言列表: ${silentRes.reason instanceof Error ? silentRes.reason.message : silentRes.reason}` : null,
       adminsRes.status === 'rejected' ? `房管列表: ${adminsRes.reason instanceof Error ? adminsRes.reason.message : adminsRes.reason}` : null,
-      keywordsRes.status === 'rejected' ? `屏蔽词: ${keywordsRes.reason instanceof Error ? keywordsRes.reason.message : keywordsRes.reason}` : null,
+      keywordsRes.status === 'rejected' ? `屏蔽词：${getClientErrorMessage(keywordsRes.reason, '加载失败', 'bili')}` : null,
     ].filter(Boolean)
     if (failures.length > 0) {
       toast.warning('部分场控数据加载失败', { description: failures.join('；') })
     }
   } catch (err) {
-    toast.error('拉取场控数据失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('拉取场控数据失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     loading.value = false
   }
@@ -98,7 +100,7 @@ async function handleQuickBan() {
     banUidInput.value = ''
     await refreshAll()
   } catch (err) {
-    toast.error('禁言失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('禁言失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   } finally {
     banning.value = false
   }
@@ -111,7 +113,7 @@ async function handleUnban(item: SilentUserItem) {
     silentUsers.value = silentUsers.value.filter((u) => u.tuid !== item.tuid)
     toast.success(`已解除 ${item.tname || item.tuid} 的禁言`)
   } catch (err) {
-    toast.error('解除禁言失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('解除禁言失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -128,7 +130,7 @@ async function handleApplySilentMode() {
     }
     toast.success(labelMap[silentMode.value])
   } catch (err) {
-    toast.error('设置直播间发言门槛失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('设置直播间发言门槛失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   } finally {
     applyingSilentMode.value = false
   }
@@ -147,7 +149,7 @@ async function handleAddAdmin() {
     adminUidInput.value = ''
     await refreshAll()
   } catch (err) {
-    toast.error('任命房管失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('任命房管失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   } finally {
     addingAdmin.value = false
   }
@@ -160,7 +162,7 @@ async function handleRemoveAdmin(admin: RoomAdminItem) {
     roomAdmins.value = roomAdmins.value.filter((a) => a.uid !== admin.uid)
     toast.success(`已撤销 ${admin.uname || admin.uid} 的房管权限`)
   } catch (err) {
-    toast.error('撤销房管失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('撤销房管失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -174,7 +176,7 @@ async function handleAddKeyword() {
     newKeywordInput.value = ''
     await refreshAll()
   } catch (err) {
-    toast.error('添加屏蔽词失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('添加屏蔽词失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   } finally {
     addingKeyword.value = false
   }
@@ -187,7 +189,7 @@ async function handleDeleteKeyword(kw: string) {
     shieldKeywords.value = shieldKeywords.value.filter((item) => item.keyword !== kw)
     toast.success(`已移除屏蔽词「${kw}」`)
   } catch (err) {
-    toast.error('删除屏蔽词失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('删除屏蔽词失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -233,7 +235,7 @@ onMounted(() => {
             <FormField label="目标 UID">
               <Input
                 v-model="banUidInput"
-                placeholder="输入 B 站 UID"
+                placeholder="输入 B站 UID"
                 @keyup.enter="handleQuickBan"
               />
             </FormField>
@@ -444,7 +446,7 @@ onMounted(() => {
         <CardTitle class="text-xs font-semibold">
           直播间屏蔽词 ({{ shieldKeywords.length }})
         </CardTitle>
-        <CardDescription class="text-[11px]">命中的弹幕与 SC 将在 B 站侧被自动拦截</CardDescription>
+        <CardDescription class="text-[11px]">命中的弹幕与 SC 将在 B站侧被自动拦截</CardDescription>
       </CardHeader>
       <CardContent class="p-3 space-y-3">
         <div class="flex items-center gap-2 max-w-md">

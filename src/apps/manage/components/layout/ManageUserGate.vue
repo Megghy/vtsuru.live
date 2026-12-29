@@ -104,7 +104,7 @@ onMounted(async () => {
   try {
     await auth.getAuthInfo()
   } catch (error) {
-    message.error(getUserErrorMessage(error, '无法载入 B 站账户'))
+    message.error(getUserErrorMessage(error, '无法载入 B站账户'))
   }
 })
 </script>
@@ -116,7 +116,7 @@ onMounted(async () => {
   >
     <BrandLoader
       size="lg"
-      sublabel="正在载入 Bilibili 账户"
+      sublabel="正在载入B站账户"
     />
   </div>
 
@@ -194,13 +194,13 @@ onMounted(async () => {
           />
         </div>
         <CardTitle class="text-base">
-          {{ auth.isInvalid ? 'Bilibili 认证已失效' : '先完成 Bilibili 认证' }}
+          {{ auth.isInvalid ? 'B站认证已失效' : '先完成B站认证' }}
         </CardTitle>
         <CardDescription class="text-xs">认证后即可查看积分、订单、投稿、点播与互动记录。</CardDescription>
       </CardHeader>
       <CardFooter class="flex justify-center p-0 pt-6">
         <Button @click="router.push(buildBiliAuthRoute(route.fullPath))">
-          {{ auth.isInvalid ? '重新认证' : accountInfo.id ? '绑定 Bilibili' : 'B 站弹幕一键认证' }}
+          {{ auth.isInvalid ? '重新认证' : accountInfo.id ? '绑定B站账号' : 'B站弹幕一键认证' }}
         </Button>
       </CardFooter>
     </Card>

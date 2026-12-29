@@ -3,6 +3,7 @@ import OBSWebSocket from 'obs-websocket-js'
 import { computed, onUnmounted, ref } from 'vue'
 
 import { fetchObsFilterCapabilities, syncObsSourceFilters } from '@/shared/obs/obsWebsocketFilters'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import {
   fetchObsSceneItems,
   fetchObsSourceScreenshot,
@@ -224,7 +225,7 @@ export function useObsLocalBridge() {
       }
       if (!disposed && token === connectToken) {
         resetState()
-        error.value = err instanceof Error ? err.message : '连接客户端 RPC 失败'
+        error.value = getUserErrorMessage(err, '连接桌面客户端失败')
       }
       return false
     } finally {
@@ -295,7 +296,7 @@ export function useObsLocalBridge() {
         await createdObs.disconnect().catch(() => {})
       }
       if (!disposed && token === connectToken) {
-        error.value = err instanceof Error ? err.message : '直连 OBS WebSocket 失败'
+        error.value = getUserErrorMessage(err, '直连 OBS WebSocket 失败')
         resetState()
       }
       return false
@@ -468,10 +469,10 @@ export function useObsLocalBridge() {
       try {
         return await rpcClient.rpc.obsStageFilterAsset(params)
       } catch (err) {
-        return { ok: false, message: err instanceof Error ? err.message : '客户端版本暂不支持滤镜资产落盘' }
+        return { ok: false, message: getUserErrorMessage(err, '客户端版本暂不支持写入滤镜文件') }
       }
     }
-    return { ok: false, message: '需要运行并连接 VTsuru 桌面客户端才能自动落盘 LUT / Shader 文件' }
+    return { ok: false, message: '需连接桌面客户端以自动写入本地 LUT / Shader 文件' }
   }
 
   async function refreshVtsStatus(): Promise<RpcVtsStatus | null> {
@@ -493,12 +494,12 @@ export function useObsLocalBridge() {
     try {
       return await rpcClient.rpc.vtsRunSceneAction(params)
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) }
+      return { ok: false, message: getUserErrorMessage(err, '执行 VTube Studio 联动动作失败') }
     }
   }
 
   const transportLabel = computed(() => {
-    if (transport.value === 'client-rpc') return connected.value ? '客户端 RPC 已连接' : '客户端未连 OBS'
+    if (transport.value === 'client-rpc') return connected.value ? '桌面客户端已连接' : '桌面客户端未连 OBS'
     if (transport.value === 'direct-ws') return connected.value ? '浏览器直连 OBS' : '直连已断开'
     return '未连接 OBS'
   })

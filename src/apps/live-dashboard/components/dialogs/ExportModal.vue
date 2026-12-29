@@ -19,7 +19,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Separator } from '@/shared/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import type { ExportFormat } from '../../core/archive'
 import {
@@ -101,7 +101,7 @@ async function handleExport() {
     message.success(`已导出 ${count} 条记录（${format.value.toUpperCase()}）`)
     ui.exportOpen = false
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '导出失败')
+    message.error(getUserErrorMessage(error, '导出失败'))
   } finally {
     busy.value = false
   }
@@ -122,7 +122,7 @@ function handleImport() {
         await refreshPreview()
         message.success(`已导入并恢复 ${count} 条历史记录`)
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '导入归档失败')
+        message.error(getUserErrorMessage(error, '导入归档失败'))
       } finally {
         busy.value = false
       }

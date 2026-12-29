@@ -16,6 +16,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
@@ -78,7 +79,7 @@ async function loadCustomVoices() {
       provider.setCustomVoices(resp.data as MimoCustomVoiceInfo[])
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '加载自定义音色失败')
+    toast.error(getUserErrorMessage(error, '加载自定义音色失败'))
   }
 }
 
@@ -196,7 +197,7 @@ watch(
 
     <SectionField
       label="自定义 API Key (可选)"
-      hint="填写后将直接从浏览器调用 MiMo API, 不经过本站服务器, 速度更快"
+      hint="填写后将直接从浏览器调用 MiMo API，不经过本站服务器，响应更快"
     >
       <Input
         v-model="settings.providers.mimo.mimoApiKey"

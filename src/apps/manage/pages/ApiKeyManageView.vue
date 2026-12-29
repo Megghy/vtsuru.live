@@ -433,7 +433,7 @@ function statusBadgeVariant(code: number) {
 
           <Empty
             v-else-if="keys.length === 0"
-            description="暂未创建 API Key，点击上方按钮即可新建"
+            description="暂未创建 API Key"
           />
 
           <div

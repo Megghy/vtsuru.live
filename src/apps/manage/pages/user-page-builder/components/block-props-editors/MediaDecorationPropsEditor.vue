@@ -396,7 +396,7 @@ function enableFeedbackEmbed(enabled: boolean) {
   >
     <PropsGrid>
       <FormField
-        label="嵌入链接 (支持 Bilibili / YouTube)"
+        label="嵌入链接（支持B站 / YouTube）"
         class="span-full"
       >
         <Input

@@ -395,7 +395,7 @@ watchDebounced(
 async function addVideo() {
   const rawVideo = addModel.value.video?.trim() ?? ''
   if (!isValidBiliVideoInput(rawVideo)) {
-    toast.error('请输入有效的 B 站视频链接、BV 号、AV 号或 b23.tv 短链')
+    toast.error('请输入有效的B站视频链接、BV 号、AV 号或 b23.tv 短链')
     return
   }
   if (isPreviewPending.value) {
@@ -417,11 +417,11 @@ async function addVideo() {
     !addModel.value.name?.trim() &&
     !(addModel.value.uId && addModel.value.uId > 0)
   ) {
-    toast.error('此征集限制每人推荐数量，请至少填写推荐人昵称或 B 站 UID')
+    toast.error('此征集限制每人推荐数量，请至少填写推荐人昵称或B站 UID')
     return
   }
   if (!isBiliAuthed.value && addModel.value.uId != null && addModel.value.uId <= 0) {
-    toast.error('B 站 UID 必须为正整数')
+    toast.error('B站 UID 必须为正整数')
     return
   }
   if (table.value?.requireDescription && !addModel.value.description?.trim()) {
@@ -805,8 +805,8 @@ onUnmounted(() => {
                 v-else-if="!table.allowUnregisteredUser && !isBiliAuthed"
                 class="py-8 flex flex-col items-center text-center gap-3"
               >
-                <h3 class="text-base font-semibold">需要绑定 B 站账号</h3>
-                <p class="text-xs text-muted-foreground">绑定 B 站账号后即可参与本次视频征集，完成后将自动返回此页。</p>
+                <h3 class="text-base font-semibold">需要绑定B站账号</h3>
+                <p class="text-xs text-muted-foreground">绑定B站账号后即可参与本次视频征集，完成后将自动返回此页。</p>
                 <Button @click="router.push({ name: 'bili-auth', query: { redirect: route.fullPath } })">前往绑定</Button>
               </div>
 
@@ -823,7 +823,7 @@ onUnmounted(() => {
                     size="xs"
                     class="font-normal text-muted-foreground"
                   >
-                    无需绑定 B 站账号
+                    无需绑定B站账号
                   </Badge>
                 </div>
 
@@ -833,7 +833,7 @@ onUnmounted(() => {
                 >
                   <Input
                     v-model="addModel.video"
-                    placeholder="粘贴 B 站视频链接、BV 号或 b23.tv 短链"
+                    placeholder="粘贴B站视频链接、BV 号或 b23.tv 短链"
                     size="default"
                   />
                 </FormField>

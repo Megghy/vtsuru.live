@@ -588,7 +588,7 @@ function safeHref(url?: string | null): string | undefined {
       </div>
     </section>
 
-    <!-- 3. B 站最新投稿 -->
+    <!-- 3. B站最新投稿 -->
     <section
       v-if="spaceVideos.length"
       class="ias-section"
@@ -649,7 +649,7 @@ function safeHref(url?: string | null): string | undefined {
       </div>
     </section>
 
-    <!-- 4. B 站近期动态 -->
+    <!-- 4. B站近期动态 -->
     <section
       v-if="spaceDynamics.length"
       class="ias-section"

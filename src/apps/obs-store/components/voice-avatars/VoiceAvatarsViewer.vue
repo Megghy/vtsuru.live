@@ -698,7 +698,7 @@ const vadSliderValue = computed({
         </div>
 
         <div class="text-[11px] text-muted-foreground">
-          点击头像即可切换「模拟说话」测试 OBS 亮灯效果，点击右侧区域编辑成员资料
+          点击头像可模拟说话亮灯，选中成员可编辑资料
         </div>
 
         <div class="space-y-1.5 max-h-[210px] overflow-y-auto scrollbar-thin pr-0.5">

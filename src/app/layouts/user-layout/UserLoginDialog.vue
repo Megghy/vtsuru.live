@@ -21,10 +21,10 @@ const emit = defineEmits<{ openAudience: [] }>()
           class="bg-primary/5 border-primary/20"
         >
           <AlertDescription>
-            <div class="text-center text-xs">查积分、订单、棉花糖、投稿与点播记录，发一条 B 站弹幕即可一键登录。</div>
+            <div class="text-center text-xs">查看积分、订单、提问、投稿与点播记录，发送一条B站弹幕即可登录。</div>
             <div class="flex justify-center mt-2">
               <Button @click="emit('openAudience')">
-                {{ isAudienceAuthed ? '进入用户中心' : 'B 站弹幕一键登录' }}
+                {{ isAudienceAuthed ? '进入用户中心' : 'B站弹幕登录' }}
               </Button>
             </div>
           </AlertDescription>

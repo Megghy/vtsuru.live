@@ -96,11 +96,11 @@ export function selectInitialSettings(
 function createSavedSnapshot(options: UseUserPageStateLoaderOptions) {
   try {
     return JSON.stringify(options.settings.value)
-  } catch (error) {
+  } catch {
     options.settings.value = deepCloneJson(options.settings.value)
     if (!options.jsonSanitizedNotified.value) {
       options.jsonSanitizedNotified.value = true
-      options.notifyError(`配置包含不可序列化的值，已自动清理：${(error as Error).message || String(error)}`)
+      options.notifyError('部分配置项格式异常，已自动清理')
     }
     return JSON.stringify(options.settings.value)
   }

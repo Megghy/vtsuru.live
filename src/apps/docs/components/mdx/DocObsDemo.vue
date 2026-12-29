@@ -57,9 +57,9 @@ onBeforeUnmount(() => {
     <div class="flex-between border-b border-border bg-muted/40 px-3.5 py-2">
       <div class="flex items-center gap-2 text-xs font-semibold text-foreground">
         <Sparkles class="size-3.5 text-brand" />
-        <span>实时交互演示（模拟 OBS 透明源效果）</span>
+        <span>模拟 OBS 透明源效果</span>
       </div>
-      <span class="rounded-sm bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand">可点击体验</span>
+      <span class="rounded-sm bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand">交互演示</span>
     </div>
 
     <div class="grid gap-4 p-4 sm:grid-cols-[1fr_auto] sm:items-center bg-inset/45">

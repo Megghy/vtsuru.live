@@ -31,6 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import type { useObsLocalBridge } from '../../composables/useObsLocalBridge'
 import type { ObsSceneDocument } from '../../types'
@@ -96,7 +97,11 @@ const isConnected = computed(() => props.bridge.connected.value)
 
 async function handleCopySlotUrl(url: string, label: string) {
   await copy(url)
-  toast.success(`已复制「${label}」浏览器源链接`)
+  toast.success(
+    props.authToken
+      ? `已复制「${label}」浏览器源链接（含账号访问凭证，请勿公开分享）`
+      : `已复制「${label}」浏览器源链接`,
+  )
 }
 
 async function handleConnectClient() {
@@ -113,7 +118,7 @@ async function handleConnectClient() {
 async function handleConnectDirect() {
   const ok = await props.bridge.connectDirect()
   if (ok) toast.success('已直连本地 OBS WebSocket')
-  else toast.error(props.bridge.error.value || '直连 OBS 失败')
+  else toast.error(getUserErrorMessage(props.bridge.error.value, '直连 OBS 失败'))
 }
 
 async function handlePullReferences() {
@@ -122,7 +127,7 @@ async function handlePullReferences() {
     props.bridge.showReferenceOverlay.value = true
     toast.success(`已拉取「${props.bridge.referenceSceneName.value}」的 ${items.length} 个本地源布局作为参考框`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '拉取本地 OBS 源布局失败')
+    toast.error(getUserErrorMessage(err, '拉取本地 OBS 源布局失败'))
   }
 }
 
@@ -154,7 +159,7 @@ async function handlePushToObs() {
           toast.warning(res.warnings.join('；'))
         }
       } else {
-        toast.error(res.message || '同步分层布局到 OBS 失败')
+        toast.error(getUserErrorMessage(res.message, '同步分层布局到 OBS 失败'))
       }
       return
     }
@@ -169,7 +174,7 @@ async function handlePushToObs() {
     if (res.ok) {
       toast.success(res.message || '已写入本地 OBS')
     } else {
-      toast.error(res.message || '写入本地 OBS 失败')
+      toast.error(getUserErrorMessage(res.message, '写入本地 OBS 失败'))
     }
   } finally {
     pushingSource.value = false

@@ -9,6 +9,7 @@ import { cookie } from '@/api/auth'
 import { BiliAuthCodeStatusType } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { useDanmakuClient } from './useDanmakuClient'
 import { useWebFetcher } from './useWebFetcher'
@@ -143,16 +144,16 @@ export const useWebAutoRecorder = defineStore('WebAutoRecorder', () => {
     switch (status.value) {
       case 'recording':
         return uploadedEventCount.value > 0
-          ? `当前页面正在将直播弹幕自动记录到场次（已上报 ${uploadedEventCount.value} 条）。关闭页面将标记录制中断。`
-          : '当前页面已连接服务端，开播后将自动记录直播间弹幕到场次。'
+          ? `当前页面正在自动记录直播弹幕到场次（已记录 ${uploadedEventCount.value} 条）。关闭页面将标记录制中断。`
+          : '当前页面已连接录制服务，开播后将自动记录直播间弹幕到场次。'
       case 'connecting':
-        return '正在连接服务端弹幕录制通道。'
+        return '正在连接弹幕录制服务。'
       case 'standby':
         return standbyReason.value || '检测到桌面客户端在线，网页端已自动让位，避免重复记录。'
       case 'follower':
-        return '当前浏览器已由其他主标签页负责弹幕连接与录制，无需重复上报。'
+        return '当前浏览器已由其他标签页负责弹幕连接与录制，无需重复开启。'
       case 'error':
-        return lastError.value || '连接服务端录制通道失败，将自动重试。'
+        return getUserErrorMessage(lastError.value, '连接弹幕录制服务失败，将自动重试。')
       case 'off':
         return '已关闭网页自动记录弹幕，仅在运行桌面客户端或 OBS 采集页时记录直播场次弹幕。'
       default:

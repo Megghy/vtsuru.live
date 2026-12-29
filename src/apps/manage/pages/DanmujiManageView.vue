@@ -45,7 +45,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { formatUserError, useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 import { copyToClipboard } from '@/shared/utils'
 
 const message = useMessage()
@@ -186,7 +186,7 @@ function applyRemoteCssUrl() {
   }
   config.value.style.remoteCssUrl = url
   remoteCssDraft.value = url
-  message.success('已载入外部 BLC / 弹幕样式 CSS，记得点击「保存设置」同步到 OBS')
+  message.success('已载入外部弹幕样式，请保存设置以同步到 OBS')
 }
 
 function insertModeTemplate() {
@@ -227,7 +227,7 @@ async function loadConfig() {
       config.value = normalizeDanmujiConfig(result.data)
       serverSnapshot.value = JSON.stringify(config.value)
     } else if (result.status !== 'notfound') {
-      message.error(result.msg || '读取云端配置失败')
+      message.error(getUserErrorMessage(result.msg, '读取云端配置失败'))
     }
   } finally {
     isLoading.value = false
@@ -259,7 +259,7 @@ async function saveConfig() {
   try {
     if (await UploadConfig('danmuji-config', JSON.parse(snapshot))) {
       serverSnapshot.value = snapshot
-      message.success('样式与规则已保存，OBS 将即时热更新')
+      message.success('样式与规则已保存，OBS 将自动更新')
     } else {
       message.error('保存失败')
     }
@@ -283,14 +283,14 @@ onActivated(() => {
 <template>
   <div class="space-y-4 w-full">
     <ManagePageHeader
-      title="弹幕姬"
-      subtitle="边调样式，边看效果。预览与 OBS 使用同一套渲染。"
+      title="弹幕机"
+      subtitle="预览与 OBS 使用同一套渲染"
     >
       <template #action>
         <div class="flex items-center gap-2">
           <ObsQuickPushButton
             :url="obsUrl"
-            default-source-name="VTsuru - 弹幕姬"
+            default-source-name="VTsuru - 弹幕机"
             :width="sourceWidth"
             :height="sourceHeight"
             :fit-canvas="false"

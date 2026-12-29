@@ -125,7 +125,7 @@ async function cleanupUnused() {
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2">
           <Image class="size-4 text-brand" />
-          {{ selectable ? '选择已上传素材' : '个人 PNGtuber 素材库' }}
+          {{ selectable ? '选择已上传素材' : '个人 PNGTuber 素材库' }}
         </DialogTitle>
         <DialogDescription>
           共 {{ assets.length }} 个素材，合计 {{ formatBytes(totalBytes) }}（含循环与单次播放版本），其中

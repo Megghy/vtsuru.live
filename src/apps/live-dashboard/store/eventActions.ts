@@ -1,7 +1,7 @@
 import { AddBiliBlackList, DelBiliBlackList, isInBiliBlackList } from '@/api/account'
 import type { APIRoot } from '@/api/client-types'
 import { useTranslate } from '@/shared/composables/useTranslate'
-import { formatUserError } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import type { DashboardEvent } from '../core/types'
@@ -10,7 +10,7 @@ import { useDashboardUi } from './ui'
 
 function report(resp: APIRoot<unknown>, success: string) {
   if (resp.code === 200) window.$message.success(success)
-  else window.$message.error(resp.message)
+  else window.$message.error(getUserErrorMessage(resp.message, '操作失败'))
 }
 
 /** 右键菜单与用户菜单共用的事件操作，结果在此统一提示 */

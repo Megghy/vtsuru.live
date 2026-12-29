@@ -26,6 +26,7 @@ import {
   REQUIRED_CLIENT_VERSION,
 } from '@/shared/config'
 import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
@@ -99,20 +100,20 @@ function startDanmakuClientInitFlow() {
         setInitStageSafely('弹幕客户端初始化完成')
       } else {
         warn(`[init] 弹幕客户端初始化失败: ${result.message}`)
-        toast.error('弹幕客户端初始化失败', {
+        toast.error('事件采集初始化失败', {
           id: loadingToastId,
-          description: result.message || '请稍后重试',
+          description: getClientErrorMessage(result.message, '请检查网络或重新连接'),
         })
-        setInitStageSafely('弹幕客户端初始化失败')
+        setInitStageSafely('事件采集初始化失败')
       }
     })
     .catch((error) => {
       warn(`[init] 弹幕客户端初始化异常: ${error}`)
-      toast.error('弹幕客户端初始化异常', {
+      toast.error('事件采集初始化失败', {
         id: loadingToastId,
-        description: `${error}`,
+        description: getClientErrorMessage(error, '请稍后重试'),
       })
-      setInitStageSafely('弹幕客户端初始化失败')
+      setInitStageSafely('事件采集初始化失败')
     })
 }
 
@@ -326,7 +327,7 @@ export async function checkUpdate(manual = false): Promise<boolean> {
   } catch (error) {
     warn(`[更新检查] 检查更新失败: ${error}`)
     if (manual) {
-      toast.error('检查更新失败', { description: `${error}` })
+      toast.error('检查更新失败', { description: getClientErrorMessage(error, '请检查网络连接后重试') })
     }
     return false
   } finally {
@@ -391,7 +392,7 @@ async function handleUpdateInstall(update: NonNullable<Awaited<ReturnType<typeof
   } catch (error) {
     warn(`[更新] 安装更新失败: ${error}`)
     toast.dismiss(UPDATE_PROGRESS_ID)
-    toast.error('更新失败', { description: `更新安装失败: ${error}`, duration: 5000 })
+    toast.error('更新安装失败', { description: getClientErrorMessage(error, '请稍后重试或前往官网下载'), duration: 5000 })
   } finally {
     isInstallingUpdate.value = false
   }
@@ -648,7 +649,7 @@ export async function initDanmakuClient() {
 
   if (!settings.settings.enableEventFetcher) {
     info('EventFetcher 功能已禁用, 跳过弹幕客户端初始化')
-    return { success: true, message: 'EventFetcher 已禁用' }
+    return { success: true, message: '事件采集已禁用' }
   }
 
   isInitingDanmakuClient.value = true
@@ -667,8 +668,8 @@ export async function initDanmakuClient() {
             result = await initOpenLive()
           } else {
             info('未设置bilibili cookie, 跳过弹幕客户端初始化')
-            toast.warning('未设置 Bilibili Cookie，已跳过弹幕客户端初始化', { duration: 5000 })
-            result = { success: false, message: '未设置bilibili cookie' }
+            toast.warning('未登录 B站账号，已跳过事件采集初始化', { duration: 5000 })
+            result = { success: false, message: '未登录 B站账号' }
           }
         } else {
           const resp = await callStartDanmakuClient()

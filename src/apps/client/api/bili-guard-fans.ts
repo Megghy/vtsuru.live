@@ -179,7 +179,7 @@ function defaultPriceByGuardMsg(msg: '舰长' | '提督' | '总督'): number {
 }
 
 function estimatePriceFromHamster(hamster: number, msg: '舰长' | '提督' | '总督'): number {
-  // B 站常规分成 50%，1000 金仓鼠 = 1 元主播分成，对应观众支付 2 元（即 hamster / 500）
+  // B站常规分成 50%，1000 金仓鼠 = 1 元主播分成，对应观众支付 2 元（即 hamster / 500）
   if (Number.isFinite(hamster) && hamster > 0) {
     return Math.round((hamster / 500) * 100) / 100
   }
@@ -378,7 +378,7 @@ export async function fetchAnchorGuardStream(options: {
       await sleepWithAbort(delay, options.signal)
     }
 
-    throw new Error(`拉取 ${monthLabel} 流水超时，B 站后台仍在生成数据，请稍后重试`)
+    throw new Error(`拉取 ${monthLabel} 流水超时，B站后台仍在生成数据，请稍后重试`)
   }
 
   for (let i = 0; i < slices.length; i++) {

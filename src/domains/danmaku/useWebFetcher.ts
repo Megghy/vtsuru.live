@@ -15,6 +15,7 @@ import { onDanmakuConnectionAlert, onReceivedNotification } from '@/apps/client/
 import { getHubBaseUrl, isDev, isTauri } from '@/shared/config'
 import type { DirectClientAuthInfo } from '@/shared/services/DanmakuClients/DirectClient'
 import { message as uiMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 
 import { useDanmakuClient } from './useDanmakuClient'
 import {
@@ -119,15 +120,15 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
 
       let danmakuResult = await connectDanmakuClient(type, directAuthInfo)
       if (!danmakuResult?.success) {
-        const reason = danmakuResult?.message || '无法连接到弹幕服务器'
+        const reason = getUserErrorMessage(danmakuResult?.message, '无法连接到弹幕服务器')
         window.$notification?.create({
-          title: '弹幕客户端启动失败',
+          title: '弹幕连接失败',
           content: reason,
           type: 'error',
           duration: 5000,
         })
         if (isFromClient) {
-          onDanmakuConnectionAlert('弹幕客户端启动失败', reason)
+          onDanmakuConnectionAlert('弹幕连接失败', reason)
         }
       }
       while (!danmakuResult?.success) {
@@ -262,9 +263,10 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     console.log(`${prefix.value}被服务器断开连接: ${message}`)
     disconnectedByServer = true
     serverDisconnectReason.value = message
-    uiMessage.error(`被服务器要求断开连接: ${message}`)
+    const displayReason = getUserErrorMessage(message, '连接已被服务端断开')
+    uiMessage.error(formatUserError('连接已断开', displayReason))
     if (isFromClient) {
-      onDanmakuConnectionAlert('弹幕连接被服务器断开', message)
+      onDanmakuConnectionAlert('弹幕连接已断开', displayReason)
     }
     if (signalRClient.value === connection || pendingConnection === connection) await Stop()
   }
@@ -363,7 +365,8 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
           const reason = error?.message || '未知原因'
           console.error(`${prefix.value}与服务器连接关闭: ${reason}. 10秒后将自动重启`)
           if (isFromClient) {
-            onDanmakuConnectionAlert('与服务端弹幕枢纽断开连接', `${reason}，将在 10 秒后自动重连`)
+            const displayReason = getUserErrorMessage(error, '网络波动或连接中断')
+            onDanmakuConnectionAlert('弹幕服务连接中断', `${displayReason}，将在 10 秒后自动重连`)
           }
           state.value = 'connecting'
           signalRClient.value = undefined

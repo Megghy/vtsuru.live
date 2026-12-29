@@ -19,7 +19,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Tag } from '@/shared/ui/tag'
-import { canvasToBlob, useMessage } from '@/shared/utils'
+import { canvasToBlob, formatUserError, useMessage } from '@/shared/utils'
 
 type LayoutMode = 'vertical' | 'horizontal' | 'grid'
 type FitMode = 'contain' | 'cover' | 'stretch'
@@ -326,7 +326,7 @@ async function exportImage() {
     })
     message.success(`已导出 ${formatFileSize(blob.size)}`)
   } catch (error) {
-    message.error(`导出失败：${error instanceof Error ? error.message : error}`)
+    message.error(formatUserError('导出失败', error))
   } finally {
     exporting.value = false
   }

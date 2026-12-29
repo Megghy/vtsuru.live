@@ -38,6 +38,9 @@ import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { formatUserError } from '@/shared/utils'
+
+import { useObsWorkbench } from '../../sync/previewContext'
 
 import GiftTypewriterDisplay from './GiftTypewriterDisplay.vue'
 import {
@@ -143,7 +146,7 @@ function addTier() {
     stampText: '特别感谢',
     stampColor: '#dc2626',
     stickerUrl: '',
-    comments: ['感谢这份温暖的礼物！'],
+    comments: ['感谢这份温暖的礼物'],
   }
   void updateState({ tiers: [...list, next] })
 }
@@ -181,10 +184,10 @@ async function handleTierStickerUpload(event: Event, tierId: string) {
       patchTier(tierId, { stickerUrl: url })
       toast.success('贴纸已上传')
     } else {
-      toast.error(res.message || '上传失败')
+      toast.error(formatUserError('上传失败', res.message))
     }
   } catch (err) {
-    toast.error(`上传失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('上传失败', err))
   } finally {
     uploadingTierId.value = null
   }
@@ -199,7 +202,7 @@ function addTsunderePhrase() {
   const next: TypewriterTsunderePhrase = {
     id: `ts-${Date.now().toString(36)}`,
     slip: '才不是在等你来呢',
-    correction: '其实一直都很高兴见到你！',
+    correction: '其实一直都很高兴见到你',
   }
   void updateState({ tsunderePhrases: [...list, next] })
 }
@@ -289,7 +292,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('请先在弹幕姬或中控台连接直播间以接收实时事件')
+        toast.warning('请先在弹幕机或中控台连接直播间以接收实时事件')
       }
     } else {
       unbindDanmaku()
@@ -298,7 +301,17 @@ watch(
   { immediate: true },
 )
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'gift') handleSimulate('normal')
+    else if (kind === 'sc') handleSimulate('tsundere')
+    else if (kind === 'guard') handleSimulate('ssr')
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   unbindDanmaku()
 })
 
@@ -315,7 +328,7 @@ const splitLines = (text: string) =>
     title="礼物打字机"
     version="v1.0"
     obs-path="/obs-store/gift-typewriter"
-    recommended-size="520 × 480 px"
+    recommended-size="560 × 460 px"
     :channel-id="channelId"
     :is-syncing="isSyncing"
     :last-sync-error="lastSyncError"

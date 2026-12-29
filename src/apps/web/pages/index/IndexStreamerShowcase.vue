@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
           </h2>
 
           <p class="mt-3 text-sm text-muted-foreground sm:text-base">
-            点击卡片访问对方搭建的公开主页，或点右上角直达 B 站直播间。
+            可访问主播的公开主页，或直接前往B站直播间。
           </p>
         </div>
 
@@ -538,12 +538,12 @@ onBeforeUnmount(() => {
                       :href="`https://live.bilibili.com/${room.roomId}`"
                       target="_blank"
                       rel="noreferrer"
-                      :aria-label="`打开 ${room.uname || room.name} 的${hasReserve(room) ? '直播间预告' : ' B 站直播间'}`"
+                      :aria-label="`打开 ${room.uname || room.name} 的${hasReserve(room) ? '直播间预告' : 'B站直播间'}`"
                     >
                       <ExternalLink class="size-3.5" />
                     </a>
                   </TooltipTrigger>
-                  <TooltipContent>{{ hasReserve(room) ? '打开直播间预告' : '打开 B 站直播间' }}</TooltipContent>
+                  <TooltipContent>{{ hasReserve(room) ? '打开直播间预告' : '打开B站直播间' }}</TooltipContent>
                 </Tooltip>
               </article>
             </div>

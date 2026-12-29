@@ -73,7 +73,7 @@ import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Separator } from '@/shared/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
-import { isDarkMode } from '@/shared/utils'
+import { getUserErrorMessage, isDarkMode } from '@/shared/utils'
 import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
@@ -234,14 +234,14 @@ async function login() {
     if (!result) {
       toast.error('无效的 Token')
     } else if (!result.isBiliAuthed) {
-      toast.error('B站主播码未绑定, 请先在网站管理页进行绑定')
+      toast.error('直播身份码未绑定，请先在主播后台完成绑定')
     } else {
       toast.success('登录成功')
       ACCOUNT.value = result
     }
   } catch (error) {
     console.error('Login failed:', error)
-    toast.error('发生未知错误，请稍后再试或联系管理员。')
+    toast.error(getUserErrorMessage(error, '登录失败，请稍后重试'))
   } finally {
     isLoadingAccount.value = false
   }
@@ -305,7 +305,7 @@ const menuGroups: ClientMenuGroup[] = [
     label: '形象与语音',
     items: [
       { key: 'vts', name: 'client-vts', label: 'VTS 控制', icon: Smile },
-      { key: 'pngtuber', name: 'client-pngtuber', label: 'PNGtuber', icon: Sparkles },
+      { key: 'pngtuber', name: 'client-pngtuber', label: 'PNGTuber', icon: Sparkles },
       { key: 'read-danmaku', name: 'client-read-danmaku', label: '读弹幕', icon: Mic },
       {
         key: 'transcription',
@@ -327,7 +327,7 @@ const menuGroups: ClientMenuGroup[] = [
     key: 'system',
     label: '连接与系统',
     items: [
-      { key: 'fetcher', name: 'client-fetcher', label: 'EventFetcher', icon: CloudUpload },
+      { key: 'fetcher', name: 'client-fetcher', label: '事件采集', icon: CloudUpload },
       { key: 'account-manage', name: 'client-account-manage', label: '账号与凭据', icon: UserCog },
       { key: 'settings', name: 'client-settings', label: '设置', icon: Settings },
     ],
@@ -398,7 +398,7 @@ onMounted(() => {
           <CardContent class="space-y-4">
             <FormField
               label="Token"
-              description="获取方式：登录网页端后，在「管理后台主页」的个人信息卡片下方复制 Token。"
+              description="登录网页端管理后台，在「总览」页的「Token」卡片中点击复制。"
             >
               <template #extra>
                 <Button
@@ -454,7 +454,7 @@ onMounted(() => {
                   variant="ghost"
                   :size="siderCollapsed ? 'icon-xs' : 'xs'"
                   :class="siderCollapsed ? 'rounded-full' : 'px-1.5 gap-1.5 min-w-0'"
-                  aria-label="EventFetcher 状态"
+                  aria-label="事件采集状态"
                   @click="router.push({ name: 'client-fetcher' })"
                 >
                   <CheckCircle2
@@ -474,7 +474,7 @@ onMounted(() => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">
-                <div>EventFetcher 状态</div>
+                <div>事件采集状态</div>
                 <div class="text-[11px] text-muted-foreground">
                   {{ webfetcher.state === 'connected' ? '运行中 · 点击查看' : '未运行 / 连接断开 · 点击查看' }}
                 </div>
@@ -731,7 +731,7 @@ onMounted(() => {
             <span class="truncate">
               当前桌面客户端版本 (v{{ clientVersion }}) 低于推荐版本 (v{{
                 REQUIRED_CLIENT_VERSION
-              }})，部分新功能（如诊断/语音转写/本地 RPC）可能受限。
+              }})，部分本地功能（如诊断、语音转写与网页联动）可能受限。
             </span>
           </div>
           <Button

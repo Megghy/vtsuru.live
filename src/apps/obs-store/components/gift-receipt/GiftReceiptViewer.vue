@@ -45,6 +45,9 @@ import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { formatUserError } from '@/shared/utils'
+
+import { useObsWorkbench } from '../../sync/previewContext'
 
 import GiftReceiptDisplay from './GiftReceiptDisplay.vue'
 import {
@@ -160,7 +163,7 @@ watch(
       try {
         await set(key, plainItems)
       } catch (err) {
-        toast.error(`本地收据归档保存失败：${err instanceof Error ? err.message : String(err)}`)
+        toast.error(formatUserError('本地收据归档保存失败', err))
       }
     }
   },
@@ -175,7 +178,7 @@ async function persistArchive(items: ReceiptItem[], key = archiveStorageKey.valu
   try {
     await set(key, plainItems)
   } catch (err) {
-    toast.error(`本地收据归档保存失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('本地收据归档保存失败', err))
   }
 }
 
@@ -237,7 +240,7 @@ async function handleExportPng() {
     saveAs(blob, `gift-receipt-${Date.now()}.png`)
     toast.success('已导出高清长小票 PNG')
   } catch (err) {
-    toast.error(`导出失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('导出失败', err))
   } finally {
     exportingPng.value = false
   }
@@ -289,7 +292,7 @@ async function handleImportJson(event: Event) {
     }
     toast.success(`已导入恢复 ${valid.length} 条收据记录`)
   } catch (err) {
-    toast.error(`导入失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('导入失败', err))
   }
 }
 
@@ -341,10 +344,10 @@ async function handleStickerUpload(event: Event, tierId: string) {
       patchStickerTier(tierId, { imageUrl: url })
       toast.success('贴纸已上传')
     } else {
-      toast.error(res.message || '上传失败')
+      toast.error(formatUserError('上传失败', res.message))
     }
   } catch (err) {
-    toast.error(`上传失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('上传失败', err))
   } finally {
     uploadingTierId.value = null
   }
@@ -436,7 +439,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('请先在弹幕姬或中控台连接直播间以接收实时事件')
+        toast.warning('请先在弹幕机或中控台连接直播间以接收实时事件')
       }
     } else {
       unbindDanmaku()
@@ -445,7 +448,17 @@ watch(
   { immediate: true },
 )
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'gift') handleSimulate('normal')
+    else if (kind === 'sc') handleSimulate('sc')
+    else if (kind === 'guard') handleSimulate('zongdu')
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   unbindDanmaku()
 })
 </script>
@@ -724,7 +737,7 @@ onUnmounted(() => {
 
           <ScrollArea class="h-52 rounded-md border border-border bg-card p-2">
             <div v-if="archiveItems.length === 0" class="py-8 text-center text-[11px] text-muted-foreground">
-              暂无收据记录，点击上方按钮可模拟出票
+              暂无收据记录
             </div>
             <div v-else class="space-y-1.5">
               <div

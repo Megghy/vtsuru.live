@@ -146,7 +146,7 @@ function formatExact(time: number) {
                 {{ item.senderBiliAuthInfo?.name || 'B站认证' }}
               </Badge>
             </TooltipTrigger>
-            <TooltipContent>已完成 B 站身份认证</TooltipContent>
+            <TooltipContent>已完成B站身份认证</TooltipContent>
           </Tooltip>
 
           <Badge

@@ -3,7 +3,7 @@ import { Check, Copy, IdCard, Loader2, ShieldCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
 import { useAccount } from '@/api/account'
 import { updateFanCardSettings } from '@/api/fanProfile'
 import { Button } from '@/shared/ui/button'
@@ -71,7 +71,7 @@ async function handleSave() {
       emit('update:open', false)
       toast.success('已保存粉丝自填名片设置')
     } else {
-      toast.error(res.message || '保存设置失败')
+      toast.error(getUserErrorMessage(res.message, '保存设置失败'))
     }
   } finally {
     saving.value = false
@@ -100,7 +100,7 @@ async function handleSave() {
           v-model="localEnabled"
           type="switch"
           title="接收粉丝自填名片"
-          description="开启后，观众可在你的个人展示页递交或更新粉丝名片"
+          description="开启后，观众可在你的个人主页递交或更新粉丝名片"
         />
 
         <FormField

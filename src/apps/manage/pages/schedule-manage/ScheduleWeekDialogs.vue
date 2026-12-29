@@ -136,7 +136,7 @@ function changeDay(day: string) {
     <DialogContent class="sm:max-w-md">
       <DialogHeader>
         <DialogTitle class="text-base"> 复制周程 </DialogTitle>
-        <DialogDescription class="text-xs"> 只复制手工行程，B 站同步预约不受影响。 </DialogDescription>
+        <DialogDescription class="text-xs"> 只复制手工行程，B站同步预约不受影响。 </DialogDescription>
       </DialogHeader>
 
       <div class="space-y-3 py-2">

@@ -4,7 +4,7 @@ import type { ObsLiveEventType } from '../registry/types'
 
 export interface ObsWorkbenchContext {
   sourceUrl?: string
-  simulate?: (kind: ObsLiveEventType) => void
+  simulate?: (kind: ObsLiveEventType) => void | boolean
 }
 
 export const obsWorkbenchKey: InjectionKey<ObsWorkbenchContext> = Symbol('obs-workbench')

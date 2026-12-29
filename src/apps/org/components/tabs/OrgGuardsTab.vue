@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgGuards } from '../../api'
 import { useOrgContext } from '../../composables/useOrgContext'
@@ -64,7 +64,7 @@ async function load() {
     const gid = groupFilter.value === 'all' ? undefined : Number(groupFilter.value)
     data.value = unwrapOk(await getOrgGuards(ctx.orgId.value, { groupId: gid }), '加载大航海数据失败')
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载大航海数据失败'
+    const msg = getUserErrorMessage(err, '加载大航海数据失败')
     error.value = msg
     toast.error(msg)
   } finally {

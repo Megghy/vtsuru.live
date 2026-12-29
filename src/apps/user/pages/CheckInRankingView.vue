@@ -276,7 +276,7 @@ async function handleCheckIn() {
     }
     const res = response.data
     if (!res.success) {
-      toast.warning(res.message || '今日已完成签到')
+      toast.warning(getUserErrorMessage(res.message, '今日已完成签到'))
       void loadViewerStatus()
       return
     }
@@ -287,7 +287,7 @@ async function handleCheckIn() {
       points: res.points,
       todayRank: res.todayRank,
     }
-    toast.success(res.message || '今日签到成功')
+    toast.success(getUserErrorMessage(res.message, '今日签到成功'))
     await Promise.all([loadCheckInRanking(), loadViewerStatus()])
   } catch (error) {
     toast.error(getUserErrorMessage(error, '签到失败'))
@@ -372,9 +372,9 @@ watch(isBiliAuthed, () => {
                 连续签到 {{ myStatus.consecutiveDays }} 天 · 累计 {{ myStatus.totalDays }} 天 · 当前积分
                 {{ myStatus.points.toLocaleString() }}
               </span>
-              <span v-else>已绑定 B 站账号，可在本频道签到。</span>
+              <span v-else>已绑定B站账号，可在本频道签到。</span>
             </template>
-            <span v-else>绑定 B 站账号后即可网页签到并累计连续签到积分。</span>
+            <span v-else>绑定B站账号后即可网页签到并累计连续签到积分。</span>
           </div>
         </div>
 
@@ -399,7 +399,7 @@ watch(isBiliAuthed, () => {
             v-else
             @click="goBiliAuth"
           >
-            绑定 B 站账号并签到
+            绑定B站账号并签到
           </Button>
         </div>
       </CardContent>

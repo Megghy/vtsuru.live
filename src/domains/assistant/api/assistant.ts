@@ -415,7 +415,7 @@ export async function streamMessage(
     }),
     signal,
   })
-  if (!resp.ok || !resp.body) throw new Error(`AI 服务调用失败 (${resp.status})`)
+  if (!resp.ok || !resp.body) throw new Error(`请求失败 (${resp.status})`)
 
   const reader = resp.body.getReader()
   const decoder = new TextDecoder()

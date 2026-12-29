@@ -51,7 +51,7 @@ const manageRoute: RouteRecordRaw = {
           path: 'qa',
           name: 'bili-user-qa',
           component: async () => import('@/apps/account/pages/viewer/ViewerQaView.vue'),
-          meta: { title: '我的棉花糖', workspace: 'user', pageWidth: 'lg', requiresBiliAuth: false },
+          meta: { title: '我的提问', workspace: 'user', pageWidth: 'lg', requiresBiliAuth: false },
         },
         {
           path: 'video-collect',
@@ -212,7 +212,7 @@ const manageRoute: RouteRecordRaw = {
       name: 'manage-pngtuber',
       component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberViewer.vue'),
       meta: {
-        title: 'PNGtuber',
+        title: 'PNGTuber',
         keepAlive: true,
         pageWidth: 'xl',
       },

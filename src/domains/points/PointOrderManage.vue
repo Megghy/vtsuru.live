@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { objectsToCSV, toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 type OrderQuickView = 'all' | 'pending' | 'inProgress' | 'shipped' | 'needTracking' | 'completed' | 'closed'
 
@@ -298,10 +299,10 @@ async function deleteOrder() {
       orders.value = orders.value.filter((o) => !ids.includes(o.id))
       selectedItem.value = []
     } else {
-      toast.error(`删除失败: ${data.message}`)
+      toast.error(formatUserError('删除失败', data.message))
     }
   } catch (err) {
-    toast.error(`删除失败: ${err}`)
+    toast.error(formatUserError('删除失败', err))
   }
 }
 
@@ -380,7 +381,7 @@ async function batchUpdateOrderStatus() {
     batchCancelReason.value = ''
     showStatusModal.value = false
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : `更新失败: ${err}`)
+    toast.error(formatUserError('更新失败', err))
   } finally {
     isBatchSubmitting.value = false
   }
@@ -440,7 +441,7 @@ function exportData() {
 
     toast.success('导出成功')
   } catch (error) {
-    toast.error(`导出失败: ${error}`)
+    toast.error(formatUserError('导出失败', error))
   }
 }
 
@@ -521,7 +522,7 @@ onUnmounted(() => {
             <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
             <Input
               v-model="searchKeyword"
-              placeholder="搜订单号 / 用户 / 礼物 / 单号"
+              placeholder="搜索订单号 / 用户 / 礼物 / 单号"
               class="pl-8"
             />
           </div>

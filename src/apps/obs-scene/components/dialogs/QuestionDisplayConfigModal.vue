@@ -23,6 +23,7 @@ import {
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { ObsModuleLayer } from '../../types'
@@ -62,7 +63,7 @@ const SAMPLE_SHORT_QUESTION: ResponseQAInfo = {
   sender: { id: 0, name: '星月旅人' } as ResponseQAInfo['sender'],
   target: { id: 0, name: '主播' } as ResponseQAInfo['target'],
   question: {
-    message: '晚上好呀！今天直播间的排版和配色好好看，请问平时播前都会准备什么饮品呢？',
+    message: '晚上好呀，今天直播间的排版和配色很好看，请问平时播前都会准备什么饮品呢？',
   } as ResponseQAInfo['question'],
   isEdited: false,
   sendAt: Date.now(),
@@ -76,16 +77,16 @@ const SAMPLE_SHORT_QUESTION: ResponseQAInfo = {
 const SAMPLE_LONG_QUESTION: ResponseQAInfo = {
   id: -2,
   canFollowUp: false,
-  sender: { id: 0, name: '匿名棉花糖' } as ResponseQAInfo['sender'],
+  sender: { id: 0, name: '匿名提问' } as ResponseQAInfo['sender'],
   target: { id: 0, name: '主播' } as ResponseQAInfo['target'],
   question: {
     message:
-      '最近一直在追每场杂谈和歌回，感觉状态越来越稳啦！\n\n顺便想问问这周有没有计划开点歌专场或者观众互动小游戏？如果可以的话想提前点一首轻快一点的曲子，祝今天直播顺利开心～',
+      '最近一直在追每场杂谈和歌回，感觉状态越来越稳了。\n\n顺便想问问这周有没有计划开点歌专场或者观众互动小游戏？如果可以的话想提前点一首轻快一点的曲子，祝今天直播顺利～',
   } as ResponseQAInfo['question'],
   isEdited: false,
   sendAt: Date.now(),
   isAnonymous: true,
-  anonymousName: '匿名棉花糖',
+  anonymousName: '匿名提问',
   isSenderBiliAuthed: false,
   isPinned: false,
   likeCount: 0,
@@ -170,7 +171,7 @@ async function loadCurrentState() {
     }
     sampleMode.value = 'short'
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载提问箱设置失败')
+    toast.error(getUserErrorMessage(err, '加载提问箱设置失败'))
   } finally {
     loading.value = false
   }
@@ -201,7 +202,7 @@ async function handleSave() {
     toast.success('提问箱样式已保存并同步到场景与 OBS')
     emit('update:open', false)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存失败')
+    toast.error(getUserErrorMessage(err, '保存失败'))
   } finally {
     saving.value = false
   }

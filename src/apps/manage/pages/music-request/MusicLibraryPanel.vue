@@ -32,7 +32,7 @@ import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
-import { formatUserError, useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 const message = useMessage()
@@ -100,7 +100,7 @@ async function addCandidateToLibrary(song: ResponseSongModel) {
       message.success(`已添加《${song.name}》到闲置曲库`)
       await musicRequestStore.loadLibrary()
     } else {
-      message.error(res.message || '添加失败')
+      message.error(getUserErrorMessage(res.message, '添加失败'))
     }
   } catch (err) {
     message.error(formatUserError('添加失败', err))
@@ -116,7 +116,7 @@ async function delMusic(song: ResponseSongModel) {
       message.success(`已删除歌曲: ${song.name}`)
       await musicRequestStore.loadLibrary()
     } else {
-      message.error(res.message || '删除失败')
+      message.error(getUserErrorMessage(res.message, '删除失败'))
     }
   } catch (err) {
     message.error(formatUserError('删除失败', err))
@@ -130,7 +130,7 @@ async function clearOriginMusics() {
       message.success('已清空闲置曲库')
       musicRequestStore.originMusics = []
     } else {
-      message.error(res.message || '清空失败')
+      message.error(getUserErrorMessage(res.message, '清空失败'))
     }
   } catch (err) {
     message.error(formatUserError('清空失败', err))
@@ -162,7 +162,7 @@ async function syncFromMySongList() {
         message.success(`同步完成：${parts.join('，')}`)
         await musicRequestStore.loadLibrary()
       } else {
-        message.error(addRes.message || '导入失败')
+        message.error(getUserErrorMessage(addRes.message, '导入失败'))
       }
     } else {
       message.warning('我的歌单中暂无歌曲可同步')
@@ -203,7 +203,7 @@ async function loadNeteasePlaylist() {
         `成功解析 ${res.songs.length} 首歌曲${res.source === 'local' ? '（通过本机网易云凭据）' : ''}`,
       )
     } else {
-      message.error(res.message || '获取网易云歌单失败')
+      message.error(getUserErrorMessage(res.message, '获取网易云歌单失败'))
     }
   } catch (err) {
     message.error(formatUserError('拉取失败', err))
@@ -236,7 +236,7 @@ async function confirmImportNetease() {
       neteaseSongs.value = []
       await musicRequestStore.loadLibrary()
     } else {
-      message.error(res.message || '导入失败')
+      message.error(getUserErrorMessage(res.message, '导入失败'))
     }
   } catch (err) {
     message.error(formatUserError('导入失败', err))

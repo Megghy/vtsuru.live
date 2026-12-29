@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 interface OptionItem {
   label: string
@@ -107,7 +108,7 @@ function applyNeteaseCandidate(matched: ResponseSongModel, forceOverwrite = fals
   }
   neteaseCandidates.value = []
   if (filled === 0) {
-    toast.info(`已选择《${matched.name}》，当前字段均已填写无需补充`)
+    toast.info(`已选择《${matched.name}》，当前信息已完整，无需补充`)
   } else {
     toast.success(`已从网易云《${matched.name}》补充 ${filled} 项信息`)
   }
@@ -137,7 +138,7 @@ async function handleMatchNetease() {
       neteaseCandidates.value = searchResult.data
     }
   } catch (err) {
-    toast.error(`匹配失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('匹配失败', err))
   } finally {
     isMatchingNetease.value = false
   }
@@ -264,7 +265,7 @@ defineExpose({ open, close, loading })
               <SongTagChipInput
                 :model-value="model.language ?? []"
                 :options="languageOptions"
-                placeholder="输入语言或点击下方已有"
+                placeholder="输入语言，或从下方选项中选择"
                 @update:model-value="model.language = $event"
               />
             </FormField>

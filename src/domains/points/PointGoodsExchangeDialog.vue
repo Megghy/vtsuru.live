@@ -29,6 +29,7 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import PointGoodsPreviewPlayer from './PointGoodsPreviewPlayer.vue'
@@ -315,7 +316,7 @@ async function buyGoods() {
     )
 
     if (data.code !== 200) {
-      toast.error(`兑换失败: ${data.message}`)
+      toast.error(formatUserError('兑换失败', data.message))
       return
     }
 
@@ -324,7 +325,7 @@ async function buyGoods() {
     show.value = false
     emit('success', [data.data])
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `兑换出错: ${error}`)
+    toast.error(formatUserError('兑换失败', error))
   } finally {
     isLoading.value = false
   }

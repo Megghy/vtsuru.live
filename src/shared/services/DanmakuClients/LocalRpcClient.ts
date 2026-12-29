@@ -8,6 +8,7 @@ import { clearInterval, clearTimeout, setInterval, setTimeout } from 'worker-tim
 import type { RpcClient } from '@/shared/rpc/client'
 import { connectLocalFetcher, probeLocalFetcher } from '@/shared/rpc/client'
 import { DANMAKU_EVENT_NAMES } from '@/shared/rpc/contract'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import DanmakuEventEmitter from './DanmakuEventEmitter'
 
@@ -28,7 +29,7 @@ export default class LocalRpcClient extends DanmakuEventEmitter {
     const health = await probeLocalFetcher()
     if (!health) {
       this.state = 'disconnected'
-      return { success: false, message: '未检测到本地 eventfetcher' }
+      return { success: false, message: '未检测到运行中的桌面客户端' }
     }
 
     try {
@@ -47,7 +48,7 @@ export default class LocalRpcClient extends DanmakuEventEmitter {
       this.state = 'disconnected'
       this.rpcClient?.close()
       this.rpcClient = undefined
-      return { success: false, message: err?.message || String(err) }
+      return { success: false, message: getUserErrorMessage(err, '连接本地桌面客户端失败') }
     }
   }
 

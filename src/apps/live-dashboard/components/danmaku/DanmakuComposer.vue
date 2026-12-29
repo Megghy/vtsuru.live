@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { formatUserError } from '@/shared/utils'
 
 import { useDashboardUi } from '../../store/ui'
 
@@ -73,9 +74,7 @@ async function send(text?: string) {
         ui.replyDraft = ''
       }
     } else {
-      toast.error('发送弹幕失败', {
-        description: res.error || '发送失败',
-      })
+      toast.error(formatUserError('发送弹幕失败', res.error))
     }
   } finally {
     sending.value = false

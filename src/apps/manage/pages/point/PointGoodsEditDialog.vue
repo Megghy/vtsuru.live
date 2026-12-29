@@ -32,6 +32,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tag } from '@/shared/ui/tag'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import GoodsDeliverySection from './goods-dialog/GoodsDeliverySection.vue'
 import { GOODS_TYPE_HINTS } from './goods-dialog/goodsFieldHints'
@@ -248,12 +249,12 @@ async function updateGoods(): Promise<ResponsePointGoodModel | null> {
       open.value = false
       return saved
     } else {
-      toast.error(res.message || '保存失败')
+      toast.error(getUserErrorMessage(res.message, '保存失败'))
       return null
     }
   } catch (err) {
     console.error(err)
-    toast.error('保存失败')
+    toast.error(getUserErrorMessage(err, '保存失败'))
     return null
   } finally {
     isLoading.value = false
@@ -533,7 +534,7 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
             <section class="space-y-3">
               <div class="flex-between border-b pb-1">
                 <span class="text-xs font-semibold text-muted-foreground">试听 / 试看预览</span>
-                <span class="text-[11px] text-muted-foreground">公开展示 · 最多 5 个（音视频 / B 站链接）</span>
+                <span class="text-[11px] text-muted-foreground">公开展示 · 最多 5 个（音视频 / B站链接）</span>
               </div>
               <GoodsPreviewSection
                 v-model="goodsPreviews"

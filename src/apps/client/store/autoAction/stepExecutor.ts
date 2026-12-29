@@ -3,6 +3,8 @@
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { sendCustomClientNotification } from '@/apps/client/data/notification'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
 import { canUseVts, isTauri } from '@/shared/config'
@@ -230,10 +232,10 @@ export function previewActionStep(
       return { ok: true, preview: `播放音效：${cfg.audioSource}` }
     }
     case ActionType.PNGTUBER_EXPRESSION: {
-      if (!cfg.pngtuberExpressionId?.trim()) return { ok: false, preview: '', reason: '尚未选择 PNGtuber 表情' }
+      if (!cfg.pngtuberExpressionId?.trim()) return { ok: false, preview: '', reason: '尚未选择 PNGTuber 表情' }
       return {
         ok: true,
-        preview: `切换 PNGtuber 表情 ${cfg.pngtuberExpressionId} (${cfg.pngtuberDurationMs ?? 5000}ms)`,
+        preview: `切换 PNGTuber 表情 ${cfg.pngtuberExpressionId} (${cfg.pngtuberDurationMs ?? 5000}ms)`,
       }
     }
     case ActionType.OBS_WIDGET_ACTION: {
@@ -547,7 +549,8 @@ export async function executeActionStep(params: {
           rule.triggerType,
         )
         if (!res.ok) {
-          toast.error('自动弹幕发送失败', { description: res.error ? `${res.error}｜${message}` : message, duration: 5000 })
+          const safeErr = res.error ? getClientErrorMessage(res.error, '发送失败', 'bili') : ''
+          toast.error('自动弹幕发送失败', { description: safeErr ? `${safeErr}｜${message}` : message, duration: 5000 })
         }
         return { ok: res.ok, summary: message, error: res.ok ? undefined : res.error || '发送失败' }
       }
@@ -591,7 +594,8 @@ export async function executeActionStep(params: {
         if (res.ok && !isTest) {
           onGuardPrivateMsgSent?.(rule, context)
         } else if (!res.ok) {
-          toast.error('自动私信发送失败', { description: res.error ? `${res.error}｜${message}` : message, duration: 5000 })
+          const safeErr = res.error ? getClientErrorMessage(res.error, '发送失败', 'bili') : ''
+          toast.error('自动私信发送失败', { description: safeErr ? `${safeErr}｜${message}` : message, duration: 5000 })
         }
         return { ok: res.ok, summary: message, error: res.ok ? undefined : res.error || '发送失败' }
       }
@@ -599,7 +603,7 @@ export async function executeActionStep(params: {
       case ActionType.PLAY_AUDIO: {
         const { executePlayAudioConfig } = await import('./modules/audioPlayer')
         const source = await executePlayAudioConfig(cfg)
-        const summary = `PLAY_AUDIO ${source}`
+        const summary = `播放音效：${source}`
         void logCommandHistory(rule.id, rule.name || '播放音效', summary, true, undefined, step.actionType, rule.triggerType)
         return { ok: true, summary }
       }
@@ -607,8 +611,8 @@ export async function executeActionStep(params: {
       case ActionType.PNGTUBER_EXPRESSION: {
         const { executePngtuberConfig } = await import('./modules/pngtuber')
         await executePngtuberConfig(cfg)
-        const summary = `PNGtuber ${cfg.pngtuberChannel || 'default'} / ${cfg.pngtuberExpressionId || ''} (${cfg.pngtuberDurationMs ?? 5000}ms)`
-        void logCommandHistory(rule.id, rule.name || 'PNGtuber 表情', summary, true, undefined, step.actionType, rule.triggerType)
+        const summary = `PNGTuber ${cfg.pngtuberChannel || 'default'} / ${cfg.pngtuberExpressionId || ''} (${cfg.pngtuberDurationMs ?? 5000}ms)`
+        void logCommandHistory(rule.id, rule.name || 'PNGTuber 表情', summary, true, undefined, step.actionType, rule.triggerType)
         return { ok: true, summary }
       }
 
@@ -803,9 +807,14 @@ export async function executeActionStep(params: {
       }
     }
   } catch (cause) {
-    const errMsg = cause instanceof Error ? cause.message : String(cause)
+    const domain = VTS_ACTION_TYPES.has(step.actionType)
+      ? 'vts'
+      : OBS_ACTION_TYPES.has(step.actionType)
+        ? 'obs'
+        : 'generic'
+    const errMsg = getClientErrorMessage(cause, '执行动作失败', domain)
     console.error(`[AutoAction] 动作 ${step.actionType} 执行失败:`, cause)
-    void logCommandHistory(rule.id, rule.name || step.actionType, getActionMeta(step.actionType).label, false, errMsg, step.actionType, rule.triggerType)
+    void logCommandHistory(rule.id, rule.name || getActionMeta(step.actionType).label, getActionMeta(step.actionType).label, false, errMsg, step.actionType, rule.triggerType)
     if (isTest) toast.error(errMsg)
     return { ok: false, summary: getActionMeta(step.actionType).label, error: errMsg }
   }

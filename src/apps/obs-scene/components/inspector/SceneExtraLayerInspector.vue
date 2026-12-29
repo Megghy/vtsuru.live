@@ -17,6 +17,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { MarqueeImageItem, MarqueeLayer, SlideshowLayer } from '../../types'
@@ -91,7 +92,7 @@ async function handleMultiImageUpload(e: Event) {
       toast.success(`已上传 ${uploadedCount} 张图片`)
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '上传图片失败')
+    toast.error(getUserErrorMessage(err, '上传图片失败'))
   } finally {
     uploadingMulti.value = false
   }
@@ -129,7 +130,7 @@ function removeImageItem(id: string) {
   >
     <div class="flex items-center gap-1 text-xs font-semibold text-foreground">
       <span>走马灯设置</span>
-      <SceneHelpTip text="支持多条文字公告或图片贴纸无缝循环滚动，适合直播间底部公告栏与赞助展示。" />
+      <SceneHelpTip text="支持多条文字公告或图片贴纸连续循环滚动，适合直播间底部公告栏与赞助展示。" />
     </div>
 
     <FormField label="内容类型">

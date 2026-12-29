@@ -17,6 +17,7 @@ import {
 } from '@/shared/rpc/desktopBridge'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils, message, showUndoToast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 
 import { createMusicRequestCommands } from './musicRequestCommands'
 import { type Music } from './musicRequestHelpers'
@@ -407,7 +408,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     } catch (err) {
       settings.value = prevSettings
       if (!options?.silent) {
-        message.error(`保存设置失败: ${err instanceof Error ? err.message : String(err)}`)
+        message.error(formatUserError('保存设置失败', err))
       }
       return false
     }
@@ -883,10 +884,10 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     nextMusic()
   }
 
-  /** 将点歌观众加入 B 站黑名单并取消当前待播 */
+  /** 将点歌观众加入B站黑名单并取消当前待播 */
   async function blockUser(info: WaitMusicInfo) {
     if (!isLoggedIn.value || (!info.from?.uid && !info.from?.oid)) {
-      message.warning(`观众「${info.from?.name || '未知'}」暂无有效 UID/OpenID，请改用屏蔽歌名关键词`)
+      message.warning(`观众「${info.from?.name || '未知'}」缺少可识别的账号信息，请改用屏蔽歌名关键词`)
       return
     }
     try {
@@ -894,12 +895,12 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       const res = await AddBiliBlackList(ouid, info.from.name)
       if (res.code === 200) {
         cancelWaiting(info)
-        message.success(`已将观众「${info.from.name}」加入 B 站黑名单`)
+        message.success(`已将观众「${info.from.name}」加入B站黑名单`)
       } else {
-        message.error(res.message || '拉黑失败')
+        message.error(getUserErrorMessage(res.message, '拉黑失败'))
       }
     } catch (err) {
-      message.error(`拉黑失败: ${err instanceof Error ? err.message : String(err)}`)
+      message.error(formatUserError('拉黑失败', err))
     }
   }
 

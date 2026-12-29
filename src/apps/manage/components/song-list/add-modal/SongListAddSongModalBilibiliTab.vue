@@ -11,7 +11,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   existingSongs: ResponseSongModel[]
@@ -85,10 +85,10 @@ async function handleSearch() {
     })
     results.value = res.data
     if (results.value.length === 0) {
-      message.warning('未找到匹配的 B 站视频音频')
+      message.warning('未找到匹配的 B站视频音频')
     }
   } catch (err) {
-    message.error(`搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('搜索失败', err))
   } finally {
     emit('loadingChange', false)
   }
@@ -113,7 +113,7 @@ async function togglePages(song: ResponseSongModel) {
       message.info('未能读取该视频的分P列表')
     }
   } catch (err) {
-    message.error(`读取分P失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('读取分 P 失败', err))
   } finally {
     loadingBvid.value = null
   }
@@ -139,7 +139,7 @@ async function togglePlay(song: ResponseSongModel, page?: BilibiliPageItem) {
       { requireCors: false, allowFallback: false },
     )
     if (!resolved.url) {
-      message.warning('未获取到可播放的 B 站音频流（桌面端可直接使用已登录 B 站凭据解析）')
+      message.warning('未获取到可播放的 B站音频流（桌面端可直接使用已登录 B站凭据解析）')
       return
     }
     stopAudio()
@@ -150,7 +150,7 @@ async function togglePlay(song: ResponseSongModel, page?: BilibiliPageItem) {
     playingKey.value = key
     await audioEl.play()
   } catch (err) {
-    message.error(`试听失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('试听失败', err))
     stopAudio()
   } finally {
     loadingAudioKey.value = null
@@ -173,13 +173,13 @@ async function handleAdd(song: ResponseSongModel, page?: BilibiliPageItem) {
   try {
     const res = await addSongsToSongList([target], SongPlatform.Bilibili)
     if (res.code !== 200) {
-      message.error(`添加失败: ${res.message}`)
+      message.error(formatUserError('添加失败', res.message))
       return
     }
     message.success(`已添加《${target.name}》`)
     emit('added', res.data as unknown as ResponseSongModel[])
   } catch (err) {
-    message.error(`添加失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('添加失败', err))
   } finally {
     emit('loadingChange', false)
   }

@@ -155,7 +155,7 @@ function eventTypeLabel(t: EventDataTypes) {
           variant="outline"
         >
           <ExternalLink class="size-3 mr-1" />
-          B 站空间
+          B站空间
         </Button>
       </div>
     </div>

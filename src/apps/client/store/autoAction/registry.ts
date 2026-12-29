@@ -219,7 +219,7 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
     label: '签到成功',
     shortLabel: '签到',
     group: 'interactive_tools',
-    description: '观众弹幕签到成功时触发，可配合 live.elapsedMinutes 做早鸟分支',
+    description: '观众弹幕签到成功时触发，可结合开播时长配置早鸟分支',
     defaultName: '签到成功回复',
     defaultActionType: ActionType.SEND_DANMAKU,
     defaultTemplate: '@{{user.name}} 签到成功，获得 {{checkin.points}} 积分，连续签到 {{checkin.consecutiveDays}} 天',
@@ -237,7 +237,7 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
   [TriggerType.CHECK_IN_DUPLICATE]: {
     type: TriggerType.CHECK_IN_DUPLICATE,
     label: '重复签到',
-    shortLabel: '重签',
+    shortLabel: '重复签到',
     group: 'interactive_tools',
     description: '观众今日已签到过再次发送签到命令时触发',
     defaultName: '重复签到提醒',
@@ -305,7 +305,7 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
   [TriggerType.SONG_START]: {
     type: TriggerType.SONG_START,
     label: '开始演唱',
-    shortLabel: '开唱',
+    shortLabel: '演唱',
     group: 'interactive_tools',
     description: '歌单切到“正在演唱”时触发',
     defaultName: '开始演唱播报',
@@ -435,13 +435,13 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
   },
   [TriggerType.COOKIE_INVALID]: {
     type: TriggerType.COOKIE_INVALID,
-    label: 'Cookie 失效',
+    label: 'B站凭据失效',
     shortLabel: '凭据失效',
     group: 'schedule_lifecycle',
-    description: '主账号 B 站 Cookie 检测失效时触发告警',
-    defaultName: 'Cookie 失效告警',
+    description: '主账号 B站登录凭据失效时触发提醒',
+    defaultName: 'B站凭据失效提醒',
     defaultActionType: ActionType.SEND_NOTIFICATION,
-    defaultTemplate: '账号 {{system.accountName}} 的 B 站 Cookie 已失效，请及时重新登录',
+    defaultTemplate: '账号 {{system.accountName}} 的 B站登录凭据已失效，请及时重新登录',
     hasUser: false,
     hasEvent: false,
     supportsBatching: false,
@@ -454,11 +454,11 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
   },
   [TriggerType.MANUAL_SHORTCUT]: {
     type: TriggerType.MANUAL_SHORTCUT,
-    label: '快捷键 / RPC 手动触发',
+    label: '快捷键 / 外部手动触发',
     shortLabel: '手动',
     group: 'manual',
-    description: '通过工具箱全局热键、命令面板或本地 RPC（如 Stream Deck）手动触发',
-    defaultName: '快捷整活流程',
+    description: '通过全局热键、命令面板或本地接口（如 Stream Deck）手动触发',
+    defaultName: '快捷触发流程',
     defaultActionType: ActionType.PLAY_AUDIO,
     defaultTemplate: '手动触发流程完成',
     hasUser: false,
@@ -468,7 +468,7 @@ export const TRIGGER_REGISTRY: Record<TriggerType, TriggerMeta> = {
     defaultPauseInTianXuan: false,
     variables: [
       { path: 'manual.source', placeholder: '{{manual.source}}', label: '触发来源 (shortcut/rpc/ui)', valueType: 'string' },
-      { path: 'manual.eventKey', placeholder: '{{manual.eventKey}}', label: 'RPC 事件标识', valueType: 'string' },
+      { path: 'manual.eventKey', placeholder: '{{manual.eventKey}}', label: '外部事件标识', valueType: 'string' },
     ],
   },
 }
@@ -488,7 +488,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   },
   [ActionType.SEND_PRIVATE_MSG]: {
     type: ActionType.SEND_PRIVATE_MSG,
-    label: '发送 B 站私信',
+    label: '发送 B站私信',
     shortLabel: '发私信',
     group: 'danmaku',
     badgeClass: 'border-violet-500/40 text-violet-600 dark:text-violet-400 bg-violet-500/10',
@@ -512,7 +512,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_NOTIFY]: {
     type: ActionType.OBS_NOTIFY,
     label: 'OBS 浮窗通知',
-    shortLabel: 'OBS通知',
+    shortLabel: 'OBS 通知',
     group: 'notify',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     needsTemplate: true,
@@ -548,8 +548,8 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   },
   [ActionType.PNGTUBER_EXPRESSION]: {
     type: ActionType.PNGTUBER_EXPRESSION,
-    label: 'PNGtuber：切换表情',
-    shortLabel: 'PNGtuber',
+    label: 'PNGTuber：切换表情',
+    shortLabel: 'PNGTuber',
     group: 'media',
     badgeClass: 'border-pink-500/40 text-pink-600 dark:text-pink-400 bg-pink-500/10',
   },
@@ -563,7 +563,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_HOTKEY]: {
     type: ActionType.VTS_HOTKEY,
     label: 'VTS：触发热键',
-    shortLabel: 'VTS热键',
+    shortLabel: 'VTS 热键',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -572,7 +572,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_EXPRESSION]: {
     type: ActionType.VTS_EXPRESSION,
     label: 'VTS：切换表情',
-    shortLabel: 'VTS表情',
+    shortLabel: 'VTS 表情',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -582,7 +582,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_PRESET]: {
     type: ActionType.VTS_PRESET,
     label: 'VTS：应用机位预设',
-    shortLabel: 'VTS机位',
+    shortLabel: 'VTS 机位',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -591,7 +591,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_DROP_ITEM]: {
     type: ActionType.VTS_DROP_ITEM,
     label: 'VTS：掉落道具',
-    shortLabel: 'VTS道具',
+    shortLabel: 'VTS 道具',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -600,7 +600,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_PARAM_ADD]: {
     type: ActionType.VTS_PARAM_ADD,
     label: 'VTS：注入参数',
-    shortLabel: 'VTS参数',
+    shortLabel: 'VTS 参数',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -609,7 +609,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_MACRO]: {
     type: ActionType.VTS_MACRO,
     label: 'VTS：运行组合宏',
-    shortLabel: 'VTS宏',
+    shortLabel: 'VTS 宏',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -618,7 +618,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_ACCESSORY]: {
     type: ActionType.VTS_ACCESSORY,
     label: 'VTS：配饰显隐',
-    shortLabel: 'VTS配饰',
+    shortLabel: 'VTS 配饰',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -628,7 +628,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_COLOR_TINT]: {
     type: ActionType.VTS_COLOR_TINT,
     label: 'VTS：模型染色',
-    shortLabel: 'VTS染色',
+    shortLabel: 'VTS 染色',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -638,7 +638,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.VTS_POST_PROCESSING]: {
     type: ActionType.VTS_POST_PROCESSING,
     label: 'VTS：后处理滤镜',
-    shortLabel: 'VTS滤镜',
+    shortLabel: 'VTS 滤镜',
     group: 'vts',
     badgeClass: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     requiresDesktop: true,
@@ -648,7 +648,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SWITCH_SCENE]: {
     type: ActionType.OBS_SWITCH_SCENE,
     label: 'OBS：切换本地场景',
-    shortLabel: 'OBS场景',
+    shortLabel: 'OBS 场景',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -663,7 +663,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SOURCE_VISIBLE]: {
     type: ActionType.OBS_SOURCE_VISIBLE,
     label: 'OBS：控制源显隐',
-    shortLabel: 'OBS源',
+    shortLabel: 'OBS 来源',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -672,7 +672,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_FILTER_ENABLED]: {
     type: ActionType.OBS_FILTER_ENABLED,
     label: 'OBS：控制滤镜开关',
-    shortLabel: 'OBS滤镜',
+    shortLabel: 'OBS 滤镜',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -681,7 +681,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SET_MUTE]: {
     type: ActionType.OBS_SET_MUTE,
     label: 'OBS：音频静音控制',
-    shortLabel: 'OBS静音',
+    shortLabel: 'OBS 静音',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -690,7 +690,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SET_VOLUME]: {
     type: ActionType.OBS_SET_VOLUME,
     label: 'OBS：设置音频音量',
-    shortLabel: 'OBS音量',
+    shortLabel: 'OBS 音量',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -698,7 +698,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SET_TEXT]: {
     type: ActionType.OBS_SET_TEXT,
     label: 'OBS：修改文本源内容',
-    shortLabel: 'OBS文本',
+    shortLabel: 'OBS 文本',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
@@ -709,14 +709,14 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.OBS_SAVE_REPLAY]: {
     type: ActionType.OBS_SAVE_REPLAY,
     label: 'OBS：保存高光回放缓存',
-    shortLabel: 'OBS回放',
+    shortLabel: 'OBS 回放',
     group: 'obs',
     badgeClass: 'border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
     requiresObs: true,
   },
   [ActionType.BAN_USER]: {
     type: ActionType.BAN_USER,
-    label: 'B 站场控：禁言触发用户',
+    label: 'B站场控：禁言触发用户',
     shortLabel: '禁言',
     group: 'moderation',
     badgeClass: 'border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10',
@@ -725,18 +725,18 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   },
   [ActionType.PUBLISH_DYNAMIC]: {
     type: ActionType.PUBLISH_DYNAMIC,
-    label: 'B 站动态：发布动态',
+    label: 'B站动态：发布动态',
     shortLabel: '发动态',
     group: 'moderation',
     badgeClass: 'border-fuchsia-500/40 text-fuchsia-600 dark:text-fuchsia-400 bg-fuchsia-500/10',
     requiresCookie: true,
     needsTemplate: true,
-    templateTitle: 'B 站动态正文模板',
+    templateTitle: 'B站动态正文模板',
     templateDescription: '发布的动态文字内容，支持 {{live.title}}、{{date.formatted}} 等变量',
   },
   [ActionType.DELETE_LIVE_DYNAMIC]: {
     type: ActionType.DELETE_LIVE_DYNAMIC,
-    label: 'B 站动态：删除本次开播动态',
+    label: 'B站动态：删除本次开播动态',
     shortLabel: '删动态',
     group: 'moderation',
     badgeClass: 'border-fuchsia-500/40 text-fuchsia-600 dark:text-fuchsia-400 bg-fuchsia-500/10',
@@ -753,7 +753,7 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
   [ActionType.CALL_RULE]: {
     type: ActionType.CALL_RULE,
     label: '调用其他规则 (子流程)',
-    shortLabel: '调规则',
+    shortLabel: '调用规则',
     group: 'notify',
     badgeClass: 'border-cyan-500/40 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10',
   },

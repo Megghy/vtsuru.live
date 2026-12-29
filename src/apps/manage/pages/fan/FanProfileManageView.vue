@@ -43,6 +43,7 @@ import {
   toggleFanStar,
 } from '@/api/fanProfile'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { getUserErrorMessage } from '@/shared/utils'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
@@ -245,7 +246,7 @@ async function fetchList() {
         }
       }
     } else {
-      toast.error(res.message || '获取粉丝列表失败')
+      toast.error(getUserErrorMessage(res.message, '获取粉丝列表失败'))
     }
   } finally {
     loading.value = false
@@ -372,7 +373,7 @@ async function handleToggleStar(fan: FanListItem) {
     toast.success(next ? `已将「${fan.displayName}」设为重点粉丝` : `已取消「${fan.displayName}」的重点粉丝`)
   } else {
     fan.isStarred = !next
-    toast.error(res.message || '重点粉丝设置失败')
+    toast.error(getUserErrorMessage(res.message, '重点粉丝设置失败'))
   }
 }
 
@@ -398,7 +399,7 @@ async function runBatchUpdate(payload: {
       broadcastFanProfileSync('batch')
       scheduleFetchList()
     } else {
-      toast.error(res.message || '批量更新失败')
+      toast.error(getUserErrorMessage(res.message, '批量更新失败'))
     }
   } finally {
     batchSubmitting.value = false
@@ -438,7 +439,7 @@ async function handleExportBackup() {
       saveAs(blob, `vtsuru-fan-profiles-${dateTag}.json`)
       toast.success(`已导出 ${res.data.count} 份粉丝档案备份`)
     } else {
-      toast.error(res.message || '导出失败')
+      toast.error(getUserErrorMessage(res.message, '导出失败'))
     }
   } finally {
     exporting.value = false

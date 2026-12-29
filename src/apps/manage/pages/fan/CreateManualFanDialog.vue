@@ -24,6 +24,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
+import { getUserErrorMessage } from '@/shared/utils'
 
 defineProps<{
   open: boolean
@@ -62,7 +63,7 @@ function resetForm() {
 async function handleCreate() {
   const uidNum = Number(uid.value.trim())
   if (!Number.isInteger(uidNum) || uidNum <= 0) {
-    toast.warning('请输入有效的纯数字 B 站 UID')
+    toast.warning('请输入有效的纯数字 B站 UID')
     return
   }
   creating.value = true
@@ -86,7 +87,7 @@ async function handleCreate() {
       broadcastFanProfileSync('updated', res.data.canonicalOUId)
       emit('created', res.data)
     } else {
-      toast.error(res.message || '建档失败')
+      toast.error(getUserErrorMessage(res.message, '建档失败'))
     }
   } finally {
     creating.value = false
@@ -106,14 +107,14 @@ async function handleCreate() {
           手动添加粉丝档案
         </DialogTitle>
         <DialogDescription class="text-xs">
-          输入 B 站 UID 即可提前建档，尚未在直播间发过弹幕也能记录称呼、生日与注意事项，后续发言会自动合并。
+          输入 B站 UID 即可提前建档，尚未在直播间发过弹幕也能记录称呼、生日与注意事项，后续发言会自动合并。
         </DialogDescription>
       </DialogHeader>
 
       <div class="space-y-3 py-1">
         <div class="grid grid-cols-2 gap-2.5">
           <FormField
-            label="B 站 UID"
+            label="B站 UID"
             required
           >
             <Input
@@ -140,7 +141,7 @@ async function handleCreate() {
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
-          <FormField label="B 站昵称（选填）">
+          <FormField label="B站昵称（选填）">
             <Input
               v-model="name"
               placeholder="原昵称"

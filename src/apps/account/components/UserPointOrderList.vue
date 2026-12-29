@@ -144,7 +144,7 @@ async function downloadPrivateAttachment(orderId: number, fileId: number) {
     if (res.code === 200 && res.data) {
       window.open(res.data, '_blank', 'noopener,noreferrer')
     } else {
-      toast.error(res.message || '获取下载链接失败')
+      toast.error(getUserErrorMessage(res.message, '获取下载链接失败'))
     }
   } catch {
     toast.error('获取下载链接失败')
@@ -192,7 +192,7 @@ async function submitCancelOrder() {
       { headers: Object.fromEntries(await auth.getBiliAuthHeaders()) },
     )
     if (res.code !== 200 || !res.data) {
-      toast.error(res.message || '取消订单失败')
+      toast.error(getUserErrorMessage(res.message, '取消订单失败'))
       return
     }
     detail.value = res.data
@@ -220,7 +220,7 @@ async function submitUpdateAddress() {
       { headers: Object.fromEntries(await auth.getBiliAuthHeaders()) },
     )
     if (res.code !== 200 || !res.data) {
-      toast.error(res.message || '修改地址失败')
+      toast.error(getUserErrorMessage(res.message, '修改地址失败'))
       return
     }
     detail.value = res.data
@@ -244,7 +244,7 @@ async function submitConfirmReceipt(target?: ResponsePointOrder2UserModel) {
       { headers: Object.fromEntries(await auth.getBiliAuthHeaders()) },
     )
     if (res.code !== 200 || !res.data) {
-      toast.error(res.message || '确认收货失败')
+      toast.error(getUserErrorMessage(res.message, '确认收货失败'))
       return
     }
     if (detail.value?.id === res.data.id) {

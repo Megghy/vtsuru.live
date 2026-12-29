@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 const open = defineModel<boolean>('open', { required: true })
 
@@ -90,7 +90,7 @@ async function loadGuards() {
     guards.value = await fetchActiveGuardMembers(true)
     guardLoaded.value = true
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载在舰成员失败')
+    toast.error(getUserErrorMessage(err, '加载在舰成员失败'))
   } finally {
     loadingGuards.value = false
   }
@@ -174,7 +174,7 @@ async function handleSubmit() {
   let recipients: ManualGrantRecipient[] = []
   if (recipientMode.value === 'uid') {
     if (parsedUids.value.valid.length === 0) {
-      toast.error('请输入至少一个有效的 B 站 UID')
+      toast.error('请输入至少一个有效的 B站 UID')
       return
     }
     recipients = parsedUids.value.valid.map((uId) => ({ uId }))
@@ -222,7 +222,7 @@ async function handleSubmit() {
     open.value = false
     emit('granted')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '手动发放失败')
+    toast.error(getUserErrorMessage(err, '手动发放失败'))
   } finally {
     submitting.value = false
   }
@@ -238,7 +238,7 @@ async function handleSubmit() {
           手动定向发放礼物
         </DialogTitle>
         <DialogDescription class="text-xs text-muted-foreground">
-          直接将礼物发放到指定观众的待领取信箱，未认证观众完成 B 站认证后将自动认领，无需手动积分兑换。
+          直接将礼物发放到指定观众的待领取信箱，未认证观众完成 B站认证后将自动认领，无需手动积分兑换。
         </DialogDescription>
       </DialogHeader>
 
@@ -336,7 +336,7 @@ async function handleSubmit() {
             class="w-full"
           >
             <TabsList class="w-full grid grid-cols-2">
-              <TabsTrigger value="uid">按 B 站 UID 输入</TabsTrigger>
+              <TabsTrigger value="uid">按 B站 UID 输入</TabsTrigger>
               <TabsTrigger value="guard">从当前在舰成员勾选</TabsTrigger>
             </TabsList>
 
@@ -347,7 +347,7 @@ async function handleSubmit() {
               <Textarea
                 v-model="rawUidText"
                 rows="4"
-                placeholder="输入 B 站 UID，支持换行、逗号或空格分隔批量发放（单次最多 200 人）"
+                placeholder="输入 B站 UID，支持换行、逗号或空格分隔批量发放（单次最多 200 人）"
                 class="font-mono text-xs resize-none"
               />
               <div class="flex-between text-[11px] text-muted-foreground">

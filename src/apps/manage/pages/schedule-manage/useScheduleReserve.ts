@@ -7,7 +7,7 @@ import {
   postApiScheduleBiliReserveAutoSync,
   postApiScheduleBiliReserveRefresh,
 } from '@/api/generated/schedule/schedule'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 export function useScheduleReserve(accountInfo: ReturnType<typeof useAccount>, message: ReturnType<typeof useMessage>) {
   const biliReserve = ref<ResponseBiliLiveReserveModel>({
@@ -35,7 +35,7 @@ export function useScheduleReserve(accountInfo: ReturnType<typeof useAccount>, m
         }
       }
     } catch {
-      message.error('加载 B 站预约失败')
+      message.error('加载 B站预约失败')
     }
   }
 
@@ -45,9 +45,9 @@ export function useScheduleReserve(accountInfo: ReturnType<typeof useAccount>, m
       const response = await postApiScheduleBiliReserveRefresh()
       if (response.code === 200 && response.data) {
         biliReserve.value = response.data
-        message.success('已刷新 B 站预约')
+        message.success('已刷新 B站预约')
       } else {
-        message.error(response.message || '刷新失败')
+        message.error(getUserErrorMessage(response.message, '刷新失败'))
       }
     } catch {
       message.error('刷新失败')
@@ -69,7 +69,7 @@ export function useScheduleReserve(accountInfo: ReturnType<typeof useAccount>, m
         }
         message.success(enable ? '已开启写入日程表' : '已关闭写入日程表')
       } else {
-        message.error(response.message || '设置失败')
+        message.error(getUserErrorMessage(response.message, '设置失败'))
       }
     } catch {
       message.error('设置失败')

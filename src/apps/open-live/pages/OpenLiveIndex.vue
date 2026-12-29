@@ -22,7 +22,7 @@ const accountInfo = useAccount()
     >
       <OpenLivePageHeader
         title="开放平台"
-        description="直播互动、弹幕姬与创作工具"
+        description="直播互动、弹幕机与创作工具"
       />
     </Card>
 
@@ -121,7 +121,7 @@ const accountInfo = useAccount()
       >
         <div>
           <CardHeader class="p-4">
-            <CardTitle>弹幕姬</CardTitle>
+            <CardTitle>弹幕机</CardTitle>
           </CardHeader>
           <CardContent class="p-4 text-xs text-muted-foreground">
             实时展示弹幕、礼物、舰长与醒目留言，可直接调整样式和过滤规则。
@@ -175,7 +175,7 @@ const accountInfo = useAccount()
           :to="{ name: 'client-download' }"
           class="text-primary font-medium hover:underline underline-offset-2"
         >
-          VTsuru 桌面客户端 / EventFetcher </RouterLink
+          VTsuru 桌面客户端 </RouterLink
         >。
       </AlertDescription>
     </Alert>
@@ -186,7 +186,7 @@ const accountInfo = useAccount()
     >
       <OpenLivePageHeader title="还有更多">
         <template #description>
-          <span class="text-xs text-muted-foreground"> 舰长积分、动态抽奖、视频征集、歌单、棉花糖、日程表... </span>
+          <span class="text-xs text-muted-foreground"> 舰长积分、动态抽奖、视频征集、歌单、提问箱、日程表... </span>
         </template>
         <template #actions>
           <Button

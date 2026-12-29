@@ -41,6 +41,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { Empty } from '@/shared/ui/empty'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
@@ -267,7 +268,7 @@ async function loadJournal() {
   } catch (err) {
     if (seq !== fetchSeq || !open.value) return
     data.value = null
-    loadError.value = err instanceof Error ? err.message : '加载回顾手账失败'
+    loadError.value = getUserErrorMessage(err, '加载回顾手账失败')
   } finally {
     if (seq === fetchSeq) loading.value = false
   }
@@ -389,7 +390,7 @@ async function handleImagePicked(
     }
   } catch (err) {
     if (target !== 'portrait' || myPortraitSeq === portraitUploadSeq) {
-      toast.error(err instanceof Error ? err.message : '读取图片失败')
+      toast.error(getUserErrorMessage(err, '读取图片失败'))
     }
   }
 }

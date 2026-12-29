@@ -5,6 +5,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { ThemeType } from '@/api/client-types'
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
 import ClientBackupPanel from '@/apps/client/components/settings/ClientBackupPanel.vue'
@@ -125,9 +127,9 @@ watch(isStartOnBoot, async (newValue, oldValue) => {
     }
   } catch (err) {
     console.error('Failed to update autostart status:', err)
-    errorMsg.value = `设置开机启动失败: ${err instanceof Error ? err.message : '未知错误'}`
+    errorMsg.value = formatClientError('设置开机启动失败', err)
     isStartOnBoot.value = oldValue
-    toast.error('设置开机启动失败')
+    toast.error(errorMsg.value)
   } finally {
     isUpdatingAutostart.value = false
   }
@@ -209,8 +211,8 @@ const notificationItems: Array<{ type: NotificationType; title: string; desc: st
   },
   {
     type: 'cookie-invalid',
-    title: 'B 站 Cookie 失效通知',
-    desc: '检测到主账号 B 站凭据过期或验证失败时立即提醒',
+    title: 'B站 Cookie 失效通知',
+    desc: '检测到主账号 B站凭据过期或验证失败时立即提醒',
   },
   {
     type: 'live-status',
@@ -262,8 +264,8 @@ function handleTitleClick() {
   if (titleClickCount.value === 10) {
     if (isTauri()) {
       invoke('open_dev_tools')
-        .then(() => toast.success('已打开 Dev Tools'))
-        .catch((e) => toast.error(`打开 Dev Tools 失败: ${e}`))
+        .then(() => toast.success('已打开开发者工具'))
+        .catch((e) => toast.error(formatClientError('打开开发者工具失败', e)))
     } else {
       toast.info('当前为浏览器环境，请直接按 F12 打开开发者工具')
     }
@@ -535,7 +537,7 @@ function handleTitleClick() {
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              title="试听提示音"
+                              aria-label="试听提示音"
                               @click="previewNotificationSound"
                             >
                               <Volume2 class="size-3.5" />
@@ -618,7 +620,7 @@ function handleTitleClick() {
                   <CardContent class="px-4 pb-4 flex flex-col gap-3.5">
                     <div class="flex flex-col gap-1">
                       <div class="flex items-center gap-2">
-                        <span class="font-bold text-base text-foreground"> VTsuru EventFetcher </span>
+                        <span class="font-bold text-base text-foreground"> VTsuru 桌面客户端 </span>
                         <Tag variant="secondary"> v{{ currentVersion }} </Tag>
                       </div>
                       <span class="text-xs text-muted-foreground">

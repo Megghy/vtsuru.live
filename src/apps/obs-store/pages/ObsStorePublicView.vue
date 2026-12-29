@@ -29,8 +29,8 @@ const selectedComponent = computed(() => {
 
 const seoTitle = computed(() =>
   selectedComponent.value
-    ? `${selectedComponent.value.name} · OBS 组件商店 · VTsuru`
-    : 'OBS 组件商店 · 免登录在线试玩 · VTsuru',
+    ? `${selectedComponent.value.name} · OBS 组件库 · VTsuru`
+    : 'OBS 组件库 · 免登录在线试玩 · VTsuru',
 )
 
 const availableComponentCount = obsComponentList.filter((item) => item.status !== 'planned').length
@@ -38,7 +38,7 @@ const availableComponentCount = obsComponentList.filter((item) => item.status !=
 const seoDescription = computed(() =>
   selectedComponent.value
     ? `${selectedComponent.value.name}：${selectedComponent.value.shortDescription} 免登录在线交互试玩，登录后一键复制 OBS 浏览器源链接。`
-    : `免登录在线试玩 VTsuru ${availableComponentCount} 款 OBS 直播组件：PNGtuber、3D 打字猫、物理大转盘、游戏手柄投屏、键鼠显示、耐久目标与事件播报。`,
+    : `免登录在线试玩 VTsuru ${availableComponentCount} 款 OBS 直播组件：PNGTuber、小猫打字、大转盘、游戏手柄投屏、键鼠显示、耐久目标与事件播报。`,
 )
 
 const seoImage = computed(() => (typeof window !== 'undefined' ? `${window.location.origin}/docs-images/obs-store.png` : ''))
@@ -73,7 +73,7 @@ function goManageObsStore() {
             <span class="flex size-8 items-center justify-center rounded-lg bg-brand/12 ring-1 ring-brand/25">
               <vtb class="size-5" />
             </span>
-            <span class="text-sm font-bold tracking-tight">VTSURU</span>
+            <span class="text-sm font-bold tracking-tight">VTsuru</span>
           </RouterLink>
           <span
             aria-hidden="true"
@@ -82,7 +82,7 @@ function goManageObsStore() {
             /
           </span>
           <span class="truncate text-xs font-medium text-muted-foreground">
-            {{ selectedComponent ? selectedComponent.name : 'OBS 组件商店' }}
+            {{ selectedComponent ? selectedComponent.name : 'OBS 组件库' }}
           </span>
         </div>
 
@@ -109,7 +109,7 @@ function goManageObsStore() {
             class="gap-1.5"
             @click="goManageObsStore"
           >
-            <span>进入工作台</span>
+            <span>进入主播后台</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
           <Button

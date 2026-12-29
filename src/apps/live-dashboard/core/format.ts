@@ -41,7 +41,7 @@ export function paidSummary(event: DashboardEvent) {
   return event.msg
 }
 
-/** B 站 SC 价格档位配色 */
+/** B站 SC 价格档位配色 */
 export function superChatTier(price: number) {
   if (price >= 2000) return { header: '#ab1a32', body: '#e54d4d' }
   if (price >= 1000) return { header: '#c35a1d', body: '#e09443' }

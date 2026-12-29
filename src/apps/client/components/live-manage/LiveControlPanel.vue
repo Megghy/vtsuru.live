@@ -223,7 +223,7 @@ function handleSubAreaChange(val: any) {
           <!-- 标题 -->
           <FormField
             label="直播间标题"
-            :hint="c.titleChanged.value ? '已修改未同步到 B 站' : undefined"
+            :hint="c.titleChanged.value ? '已修改未同步到 B站' : undefined"
             :extra="`${(c.liveTitle.value || '').length} / 40`"
           >
             <Input
@@ -238,7 +238,7 @@ function handleSubAreaChange(val: any) {
           <!-- 分区 (大类 + 子分区) -->
           <FormField
             label="直播分区"
-            :hint="c.areaChanged.value ? '已修改未同步到 B 站' : undefined"
+            :hint="c.areaChanged.value ? '已修改未同步到 B站' : undefined"
           >
             <div class="grid grid-cols-2 gap-2">
               <!-- 一级大类 -->

@@ -37,6 +37,7 @@ import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/sha
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
 import { copyToClipboard, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 
 import AddressDisplay from './AddressDisplay.vue'
 import PointGoodsItem from './PointGoodsItem.vue'
@@ -179,7 +180,7 @@ async function confirmCancelOrder() {
     emit('updated', [target.id])
     toast.success('订单已取消，积分与库存已退回')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `取消订单失败: ${error}`)
+    toast.error(formatUserError('取消订单失败', error))
   } finally {
     actionLoading.value = false
   }
@@ -200,10 +201,10 @@ async function saveSellerNote() {
       emit('updated', [target.id])
       toast.success('内部备注已保存')
     } else {
-      toast.error(res.message || '保存备注失败')
+      toast.error(getUserErrorMessage(res.message, '保存备注失败'))
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `保存备注失败: ${error}`)
+    toast.error(formatUserError('保存备注失败', error))
   } finally {
     savingNote.value = false
   }
@@ -289,7 +290,7 @@ async function updateStatus(ids: number[], status: PointOrderStatus) {
     emit('updated', ids)
     toast.success('订单状态已更新')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `更新订单失败: ${error}`)
+    toast.error(formatUserError('更新订单失败', error))
   } finally {
     actionLoading.value = false
   }
@@ -322,7 +323,7 @@ async function saveExpress(andMarkShipped = false) {
     emit('updated', [target.id])
     toast.success(andMarkShipped ? '已保存物流单号并标记发货' : '物流信息已更新')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `更新物流信息失败: ${error}`)
+    toast.error(formatUserError('更新物流信息失败', error))
   } finally {
     actionLoading.value = false
   }

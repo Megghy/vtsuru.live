@@ -557,7 +557,7 @@ function handleJumpToCheckInRules(trigger: TriggerType) {
         <div>
           <AlertTitle>B站账号凭据未就绪</AlertTitle>
           <AlertDescription class="mt-0.5">
-            发弹幕、私信与禁言动作暂无法执行；本地音效、PNGtuber、OBS 与 VTS 联动规则不受影响。
+            发弹幕、私信与禁言动作暂无法执行；本地音效、PNGTuber、OBS 与 VTS 联动规则不受影响。
           </AlertDescription>
         </div>
         <Button
@@ -713,7 +713,7 @@ function handleJumpToCheckInRules(trigger: TriggerType) {
                 {{ effectiveActiveRulesCount }} 条
               </span>
             </div>
-            <SimpleTooltip content="点击配置发弹幕与私信的默认 B 站账号">
+            <SimpleTooltip content="点击配置发弹幕与私信的默认 B站账号">
               <button
                 type="button"
                 class="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-xs transition-colors hover:bg-muted/60"

@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { FormField } from '@/shared/ui/form-field'
 import { Textarea } from '@/shared/ui/textarea'
 import { objectsToCSV, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 
 import { parseExpressCsvRows } from './pointExpressCsv'
 
@@ -102,7 +103,7 @@ async function onFileSelected(event: Event) {
   try {
     rawInput.value = await file.text()
   } catch (err) {
-    toast.error(`读取文件失败: ${err}`)
+    toast.error(formatUserError('读取文件失败', err))
   } finally {
     input.value = ''
   }
@@ -139,13 +140,13 @@ async function submitImport() {
     emit('updated', updatedOrderIds, updates, markShipped.value)
 
     if (errors?.length) {
-      toast.warning(`已更新 ${updatedCount} 笔订单，${errors.length} 笔跳过: ${errors[0]}`)
+      toast.warning(`已更新 ${updatedCount} 笔订单，${errors.length} 笔跳过：${getUserErrorMessage(errors[0], '数据无效')}`)
     } else {
       toast.success(`已成功回填 ${updatedCount} 笔订单的快递单号`)
     }
     open.value = false
   } catch (err) {
-    toast.error(`导入失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('导入失败', err))
   } finally {
     isSubmitting.value = false
   }

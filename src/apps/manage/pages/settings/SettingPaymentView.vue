@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 const DanmakuStorageView = defineComponent({
   setup() {
-    return () => h('div', { class: 'pt-3 border-t border-border text-xs text-muted-foreground' }, 'WIP...')
+    return () => h('div', { class: 'pt-3 border-t border-border text-xs text-muted-foreground' }, '功能开发中')
   },
 })
 
@@ -44,7 +44,7 @@ onMounted(() => {
       variant="default"
     >
       <AlertTitle>开发中</AlertTitle>
-      <AlertDescription> 增值服务面板正在开发中（WIP） </AlertDescription>
+      <AlertDescription>增值服务面板正在开发中</AlertDescription>
     </Alert>
 
     <template v-else>

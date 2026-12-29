@@ -10,7 +10,7 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Spin } from '@/shared/ui/spin'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgLiveDetail } from '../api'
 import { useOrgContext } from '../composables/useOrgContext'
@@ -41,7 +41,7 @@ async function loadDetail(liveId: string) {
     detail.value = data
   } catch (err) {
     if (seq !== loadSeq || targetOrgId !== ctx.orgId.value) return
-    toast.error(err instanceof Error ? err.message : '加载场次详情失败')
+    toast.error(getUserErrorMessage(err, '加载场次详情失败'))
   } finally {
     if (seq === loadSeq) {
       loading.value = false

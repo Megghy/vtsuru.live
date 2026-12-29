@@ -86,7 +86,7 @@ const emit = defineEmits<{
         class="gap-1.5"
         @click="emit('openCurrent')"
       >
-        在 B 站打开并继续
+        在B站打开并继续
         <ArrowRight class="size-3.5" />
       </Button>
     </div>

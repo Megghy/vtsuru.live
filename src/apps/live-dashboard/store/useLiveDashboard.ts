@@ -10,6 +10,7 @@ import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { fetchOfficialLiveStats, officialLiveStats } from '@/shared/services/officialLiveStats'
 import { getDeletedSuperChatIds } from '@/shared/utils/danmakuWindowEvents'
+import { getUserErrorMessage } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import { clearArchive, pruneArchive } from '../core/archive'
@@ -471,7 +472,7 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
         const res = await obsStore.saveReplayBuffer()
         replaySaved = replaySaved || res.ok
         if (!res.ok && saveReplay && !replaySaved) {
-          toast.warning(res.message)
+          toast.warning(getUserErrorMessage(res.message, '保存 OBS 回放失败'))
         }
       } catch {
         // 客户端 OBS Store 加载失败时不阻塞本地打点

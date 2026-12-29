@@ -31,6 +31,7 @@ import {
   type TranscriptionStatus,
 } from '@/shared/models/transcription'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import { isTranscriptionProfileConfigured, useTranscriptionSettings } from './useTranscriptionSettings'
 
@@ -502,7 +503,7 @@ export const useTranscription = defineStore('transcription', () => {
     const profile = settingsStore.activeProfile
     if (!profile) throw new Error('请选择转写配置')
     if (webFetcher.state !== 'connected' || !webFetcher.signalRClient) {
-      throw new Error('EventFetcher 未连接，无法创建本站归档会话')
+      throw new Error('事件采集未连接，无法创建转写归档会话')
     }
     if (profile.provider === 'tencent' && (!profile.appId || !profile.secretId || !profile.secretKey)) {
       throw new Error('请填写完整的腾讯云凭据')
@@ -533,7 +534,7 @@ export const useTranscription = defineStore('transcription', () => {
     if (stale(epoch)) throw new Error('转写已停止')
     if (sessionId.value) return
     const connection = webFetcher.signalRClient
-    if (!connection) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
+    if (!connection) throw new Error('事件采集未连接，无法创建转写归档会话')
     status.value = { ...status.value, message: '正在创建转写归档会话' }
     const args = [profile.provider, profileModel(profile), profile.language, profile.hotwords ?? []] as const
     let startResult: StartSessionResult
@@ -567,7 +568,7 @@ export const useTranscription = defineStore('transcription', () => {
 
     try {
       setupCorrectionSubscription()
-      if (!webFetcher.signalRClient) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
+      if (!webFetcher.signalRClient) throw new Error('事件采集未连接，无法创建转写归档会话')
       // 先完成音频源就绪，再在 openPipeline 内建档并连接识别服务，避免音频源失败产生 0s 空会话
       await openPipeline(profile, epoch)
       startUploadTimer()
@@ -577,8 +578,9 @@ export const useTranscription = defineStore('transcription', () => {
       await closePipeline()
       await closeArchiveSession().catch(() => undefined)
       stopping = false
-      status.value = { running: false, phase: 'error', message: String(error) }
-      runtimeError.value = String(error)
+      const safeError = getClientErrorMessage(error, '语音转写启动失败，请检查音频源与识别配置', 'transcription')
+      status.value = { running: false, phase: 'error', message: safeError }
+      runtimeError.value = safeError
       throw error
     }
   }
@@ -676,7 +678,7 @@ export const useTranscription = defineStore('transcription', () => {
                 }
                 const connection = webFetcher.signalRClient
                 if (webFetcher.state !== 'connected' || !connection || !sessionId.value) {
-                  throw new Error('EventFetcher 未连接或归档会话未就绪，无法签发本站转写令牌')
+                  throw new Error('事件采集未连接或归档会话未就绪，无法获取转写令牌')
                 }
                 const issued = await connection.invoke<IssueBuiltinTokenResult>(
                   'IssueBuiltinTranscriptToken',
@@ -741,13 +743,13 @@ export const useTranscription = defineStore('transcription', () => {
             const ffmpegReady = await isFfmpegAvailable()
             if (stale(epoch)) return
             if (!ffmpegReady) {
-              const reason = micError instanceof Error ? micError.message : String(micError)
+              const reason = getClientErrorMessage(micError, '无法启动麦克风采集', 'transcription')
               throw new Error(`本地麦克风不可用（${reason}），且未找到 FFmpeg 无法回退到直播间音频流`, {
                 cause: micError,
               })
             }
             ffmpegVerified = true
-            const reason = micError instanceof Error ? micError.message : String(micError)
+            const reason = getClientErrorMessage(micError, '无法启动麦克风采集', 'transcription')
             sessionForcedStream = true
             sessionFallbackMessage = `本地麦克风不可用（${reason}），已自动回退到直播间音频流`
             fellBackThisAttempt = true
@@ -931,9 +933,7 @@ export const useTranscription = defineStore('transcription', () => {
       return
     }
     reconnects++
-    const detail =
-      stderrLine.value && !String(error).includes(stderrLine.value) ? `${error}（${stderrLine.value}）` : String(error)
-    runtimeError.value = detail
+    runtimeError.value = getClientErrorMessage(error, '语音转写连接中断，正在重试', 'transcription')
     status.value = {
       ...status.value,
       running: true,
@@ -1011,7 +1011,7 @@ export const useTranscription = defineStore('transcription', () => {
 
   async function failRuntime(error: unknown) {
     if (stopping) return
-    runtimeError.value = String(error)
+    runtimeError.value = getClientErrorMessage(error, '语音转写运行异常', 'transcription')
     if (stopTask) return stopTask
     stopTask = runStop(true, error)
     return stopTask
@@ -1093,7 +1093,7 @@ export const useTranscription = defineStore('transcription', () => {
     if (!sessionId.value || pendingSegments.length === 0) return
     const connection = webFetcher.signalRClient
     if (!connection) {
-      pauseArchive('EventFetcher 已断开，归档暂停，转写仍在继续')
+      pauseArchive('事件采集已断开，归档暂停，转写仍在继续')
       return
     }
 
@@ -1118,7 +1118,7 @@ export const useTranscription = defineStore('transcription', () => {
         uploaded = true
       })
       .catch((error) => {
-        pauseArchive(String(error))
+        pauseArchive(getClientErrorMessage(error, '字幕归档上传失败，稍后将重试', 'transcription'))
         console.error(`上传转写字幕失败: ${error}`)
       })
       .finally(() => (flushTask = undefined))
@@ -1140,7 +1140,7 @@ export const useTranscription = defineStore('transcription', () => {
     await flush(true)
     if (pendingSegments.length) throw new Error(uploadError.value || '仍有字幕未完成归档')
     const connection = webFetcher.signalRClient
-    if (!connection) throw new Error('EventFetcher 已断开，无法结束转写归档会话')
+    if (!connection) throw new Error('事件采集已断开，无法结束转写归档会话')
     const result = await connection.invoke<HubResult>('EndTranscriptSession', currentSessionId)
     if (!result.Success) throw new Error(result.Message)
     sessionId.value = undefined

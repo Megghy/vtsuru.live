@@ -25,6 +25,7 @@ import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../../constants'
 import { createDefaultProject, getAvailablePageModeOptions } from '../../editorPageConfig'
@@ -110,7 +111,7 @@ function renameCurrentPage() {
     editor.renamePage(editor.currentKey.value, pageSlug.value)
   } catch (error) {
     pageSlug.value = editor.currentKey.value
-    editor.message.error((error as Error).message || String(error))
+    editor.message.error(getUserErrorMessage(error, '修改页面标识失败'))
   }
 }
 

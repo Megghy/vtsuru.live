@@ -73,7 +73,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard, objectsToCSV, useMessage } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, objectsToCSV, useMessage } from '@/shared/utils'
 import {
   buildBiliVideoUrl,
   formatVideoDuration,
@@ -249,7 +249,7 @@ async function loadData() {
     if (seq !== loadSeq) return
     console.error(error)
     videoDetail.value = undefined
-    message.error(error instanceof Error ? error.message : '征集详情加载失败')
+    message.error(getUserErrorMessage(error, '征集详情加载失败'))
   } finally {
     if (seq === loadSeq) isLoading.value = false
   }
@@ -269,7 +269,7 @@ async function handleBiliCollectionImport(items: BiliCollectionVideoItem[]) {
     message.success(`导入完成：${parts.join('，')}`)
     await loadData()
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '批量导入失败')
+    message.error(getUserErrorMessage(err, '批量导入失败'))
   } finally {
     isBiliImporting.value = false
   }
@@ -302,7 +302,7 @@ async function setStatus(status: VideoStatus, video: VideoCollectInfo, reason?: 
     message.success('审核状态已更新')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '审核操作失败')
+    message.error(getUserErrorMessage(error, '审核操作失败'))
   } finally {
     videoOperation.value = undefined
   }
@@ -374,7 +374,7 @@ async function executeBatchSetStatus(status: VideoStatus, targets: VideoCollectI
     await loadData()
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '批量更新失败')
+    message.error(getUserErrorMessage(error, '批量更新失败'))
   } finally {
     isBatchUpdating.value = false
   }
@@ -390,7 +390,7 @@ async function handleRemoveVideo(video: VideoCollectInfo) {
     message.success('投稿已删除')
     await loadData()
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '删除投稿失败')
+    message.error(getUserErrorMessage(error, '删除投稿失败'))
   } finally {
     videoOperation.value = undefined
   }
@@ -405,7 +405,7 @@ async function handleRemoveSender(video: VideoCollectInfo, senderIndex: number) 
     message.success('推荐记录已移除')
     await loadData()
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '移除推荐记录失败')
+    message.error(getUserErrorMessage(error, '移除推荐记录失败'))
   } finally {
     videoOperation.value = undefined
   }
@@ -444,7 +444,7 @@ async function updateTable(model: RequestVideoTable) {
     message.success('征集信息已更新')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '更新失败')
+    message.error(getUserErrorMessage(error, '更新失败'))
   } finally {
     tableOperation.value = undefined
   }
@@ -461,7 +461,7 @@ async function toggleCollection() {
     message.success(finish ? '征集已结束' : '征集已重新开启')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '状态更新失败')
+    message.error(getUserErrorMessage(error, '状态更新失败'))
   } finally {
     tableOperation.value = undefined
   }
@@ -477,7 +477,7 @@ async function deleteTable() {
     await router.replace({ name: 'manage-videoCollect' })
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '删除失败')
+    message.error(getUserErrorMessage(error, '删除失败'))
   } finally {
     tableOperation.value = undefined
     deleteModalVisible.value = false
@@ -1068,10 +1068,10 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
       @submit="updateTable"
     />
 
-    <!-- 从 B 站收藏夹 / 合集批量导入 -->
+    <!-- 从 B站收藏夹 / 合集批量导入 -->
     <BiliCollectionImportDialog
       v-model:open="biliImportModalVisible"
-      title="从 B 站收藏夹 / 合集批量导入征集表"
+      title="从 B站收藏夹 / 合集批量导入征集表"
       description="支持公开收藏夹、UP 主合集链接或 BV 号，单次最多勾选 100 个视频导入当前征集表"
       :max-select="100"
       @confirm="handleBiliCollectionImport"

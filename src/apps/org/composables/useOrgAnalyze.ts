@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 
 import { unwrapOk } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgAnalyze } from '../api'
 import type { AnalyzeData } from '../types'
@@ -73,7 +73,7 @@ export function useOrgAnalyze(ctx: OrgContext) {
         '加载分析数据失败',
       )
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '加载分析数据失败'
+      const msg = getUserErrorMessage(err, '加载分析数据失败')
       error.value = msg
       toast.error(msg)
     } finally {

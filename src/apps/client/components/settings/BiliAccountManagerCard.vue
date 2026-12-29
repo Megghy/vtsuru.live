@@ -11,6 +11,7 @@ import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager
 import type { CookieCloudConfig } from '@/apps/client/store/useBiliCookie'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { formatClientError } from '@/apps/client/utils/clientError'
 import { isTauri } from '@/shared/config'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
@@ -156,7 +157,7 @@ async function startQRCodeLogin() {
         if (login.status === 'confirmed') {
           await accountManager.addOrUpdateAccount(login.cookie, login.refresh_token, newAccountAlias.value || undefined)
           safeTauriLog.info('多账号池扫码登录成功')
-          toast.success('新账号已成功添加至账号池！')
+          toast.success('新账号已添加至账号池')
           finishQRCodeLogin()
           showAddModal.value = false
           newAccountAlias.value = ''
@@ -177,7 +178,7 @@ async function startQRCodeLogin() {
 
 async function handleManualAdd() {
   if (!isTauri()) {
-    toast.warning('B 站账号管理仅支持在桌面客户端中进行')
+    toast.warning('B站账号管理仅支持在桌面客户端中进行')
     return
   }
   if (!manualCookieInput.value.trim()) {
@@ -195,7 +196,7 @@ async function handleManualAdd() {
     manualAliasInput.value = ''
     showAddModal.value = false
   } catch (err: any) {
-    toast.error(`添加失败: ${err?.message || String(err)}`)
+    toast.error(formatClientError('添加账号失败', err, 'bili'))
   }
 }
 
@@ -210,7 +211,7 @@ async function handleCloudImport() {
     toast.success('从 CookieCloud 导入账号成功')
     showAddModal.value = false
   } catch (err: any) {
-    toast.error(`导入失败: ${err?.message || String(err)}`)
+    toast.error(formatClientError('导入账号失败', err, 'bili'))
   } finally {
     isSyncingCloud.value = false
   }
@@ -238,12 +239,12 @@ async function handleRefreshSingle(acc: BiliAccountItem) {
     toast.info(`正在尝试为 [${acc.name}] 换票续期...`)
     const success = await accountManager.refreshAccountIfNeeded(acc.id, true)
     if (success) {
-      toast.success(`[${acc.name}] 凭据已成功自动续期！`)
+      toast.success(`[${acc.name}] 凭据已自动续期`)
     } else {
       toast.info(`[${acc.name}] 当前凭证正常有效，暂无需续期`)
     }
   } catch (err: any) {
-    toast.error(`续期失败: ${err.message}`)
+    toast.error(formatClientError('续期失败', err, 'bili'))
   }
 }
 
@@ -292,7 +293,7 @@ async function handleRemoveAccount(id: string) {
           <div class="flex items-center gap-2">
             <User class="size-5 text-primary" />
             <div>
-              <CardTitle>B 站多账号管理池</CardTitle>
+              <CardTitle>B站多账号管理池</CardTitle>
               <div class="text-xs text-muted-foreground mt-0.5">
                 可任意添加多个 B
                 站账号，灵活指定主播号（主管开播与禁言）与自动化号（自动发送欢迎、感谢、回复与定时弹幕）
@@ -410,7 +411,7 @@ async function handleRemoveAccount(id: string) {
       v-if="accountManager.accounts.length === 0"
       class="py-10 text-center bg-popover rounded-lg border border-dashed border-border"
     >
-      <Empty description="账号池中暂无 B 站账号">
+      <Empty description="账号池中暂无 B站账号">
         <Button
           class="mt-3"
           @click="
@@ -630,7 +631,7 @@ async function handleRemoveAccount(id: string) {
     <Dialog v-model:open="showAddModal">
       <DialogContent class="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle class="text-base">添加 B 站账号至账号池</DialogTitle>
+          <DialogTitle class="text-base">添加 B站账号至账号池</DialogTitle>
         </DialogHeader>
 
         <Tabs

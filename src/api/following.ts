@@ -7,6 +7,8 @@ import {
 } from '@/api/generated/following/following'
 import type { FollowState } from '@/api/generated/model'
 
+import { getUserErrorMessage } from '@/shared/utils/userError'
+
 import { ACCOUNT } from './account'
 import { unwrapOk } from './query'
 export async function setFollowing(id: number, following: boolean) {
@@ -36,7 +38,7 @@ export function useFollowingStates(ids: MaybeRefOrGetter<number[]>) {
         states.value = Object.fromEntries(result.map((state) => [state.id, state]))
       } catch (cause) {
         if (controller.signal.aborted) return
-        error.value = (cause as Error).message
+        error.value = getUserErrorMessage(cause, '加载关注状态失败')
         throw cause
       }
     },

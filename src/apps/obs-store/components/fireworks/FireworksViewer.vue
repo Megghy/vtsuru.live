@@ -36,6 +36,8 @@ import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
+import { useObsWorkbench } from '../../sync/previewContext'
+
 import FireworksDisplay from './FireworksDisplay.vue'
 import {
   DEFAULT_FIREWORKS_STATE,
@@ -113,7 +115,7 @@ function handleSingleTest() {
     itemName: '璀璨烟花',
     count: 1,
     price: Math.max(50, state.value.minSingleYuan || 50),
-    message: '愿今晚星光璀璨！',
+    message: '愿今晚星光璀璨',
     burstCount: 1,
     timestamp: Date.now(),
   })
@@ -265,7 +267,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('请先在弹幕姬或中控台连接直播间以接收实时事件')
+        toast.warning('请先在弹幕机或中控台连接直播间以接收实时事件')
       }
     } else {
       unbindDanmaku()
@@ -274,7 +276,28 @@ watch(
   { immediate: true },
 )
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'gift' || kind === 'sc' || kind === 'guard') {
+      dispatchLaunch({
+        id: `sim-fw-${Date.now()}`,
+        user: '测试观众',
+        badge: kind === 'guard' ? '舰长' : undefined,
+        guardLevel: kind === 'guard' ? 3 : 0,
+        itemName: kind === 'guard' ? '舰长' : kind === 'sc' ? '醒目留言 SC' : '璀璨烟花',
+        count: 1,
+        price: kind === 'guard' ? 198 : kind === 'sc' ? 30 : 10,
+        message: kind === 'sc' ? '祝直播顺利' : '',
+        burstCount: kind === 'guard' ? 3 : 1,
+        timestamp: Date.now(),
+      })
+    }
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   unbindDanmaku()
 })
 </script>

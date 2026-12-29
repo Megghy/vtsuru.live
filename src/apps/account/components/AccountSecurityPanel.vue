@@ -218,7 +218,7 @@ defineExpose({ reset })
           <div class="flex flex-col min-w-0">
             <strong class="text-xs font-medium text-foreground">登录密码</strong>
             <span class="text-xs text-muted-foreground">
-              {{ hasPassword ? '定期更新密码可以降低账号风险' : '当前为 B 站弹幕一键登录账号，可按需设置密码' }}
+              {{ hasPassword ? '定期更新密码可以降低账号风险' : '当前为B站弹幕登录账号，可按需设置密码' }}
             </span>
           </div>
         </div>
@@ -306,7 +306,7 @@ defineExpose({ reset })
           {{
             hasPassword
               ? '请输入当前密码以及两次新密码。'
-              : '设置密码后，可使用用户名或 B 站 UID 加密码登录。'
+              : '设置密码后，可使用用户名或B站 UID 加密码登录。'
           }}
         </DialogDescription>
       </DialogHeader>

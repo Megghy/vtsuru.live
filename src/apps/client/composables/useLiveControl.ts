@@ -17,6 +17,7 @@ import { isLiveStreaming, roomInfo } from '@/apps/client/data/info'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import { useLiveCover } from './useLiveCover'
 
@@ -174,13 +175,13 @@ export function useLiveControl() {
       })
 
       if (response.code === 0) {
-        toast.success('直播间公告更新成功！')
+        toast.success('直播间公告已更新')
       } else {
-        toast.error(`更新公告失败: ${response.message || '未知错误'}`)
+        toast.error(formatClientError('更新公告失败', response.message, 'bili'))
       }
     } catch (err: any) {
       console.error('更新直播间公告失败:', err)
-      toast.error(`更新公告失败: ${err.message || err}`)
+      toast.error(formatClientError('更新公告失败', err, 'bili'))
     } finally {
       isUpdatingAnnouncement.value = false
     }
@@ -219,7 +220,7 @@ export function useLiveControl() {
         build: liveVersionInfo.value?.build || 9432,
       })
 
-      // 统一识别 B 站各类人脸认证风控（60024 / 60043 / need_face_auth / 含人脸文案等）
+      // 统一识别 B站各类人脸认证风控（60024 / 60043 / need_face_auth / 含人脸文案等）
       let faceAuth = resolveStartLiveFaceAuth(response)
       if (faceAuth && !faceAuth.qrContent) {
         const uid = await getMainManageUid(accountInfo.value.biliId)
@@ -232,7 +233,7 @@ export function useLiveControl() {
         faceAuthChallenge.value = faceAuth
         faceAuthQrCode.value = faceAuth.qrContent
         showFaceAuthModal.value = true
-        toast.warning(faceAuth.reason || '需要进行人脸认证')
+        toast.warning(getClientErrorMessage(faceAuth.reason, '需要进行人脸认证', 'bili'))
         return
       }
 
@@ -250,7 +251,7 @@ export function useLiveControl() {
           console.error('保存推流信息失败:', err)
         }
 
-        toast.success('开播成功！')
+        toast.success('已开播')
 
         // 设置直播状态
         isLiving.value = true
@@ -281,12 +282,12 @@ export function useLiveControl() {
           void useBiliDynamicAutomation().handleLiveStarted(liveTitle.value || roomInfo.value?.title, roomId)
         })
       } else {
-        toast.error(`开播失败: ${response.message || response.msg}`)
+        toast.error(formatClientError('开播失败', response.message || response.msg, 'bili'))
         console.error('开播失败详情:', response)
       }
     } catch (err: any) {
       console.error('开播失败:', err)
-      toast.error(`开播失败: ${err.message || err}`)
+      toast.error(formatClientError('开播失败', err, 'bili'))
     } finally {
       isStartingLive.value = false
     }
@@ -322,11 +323,11 @@ export function useLiveControl() {
         }
         await handleStartLive()
       } else {
-        toast.error(`更新直播间信息失败: ${response.message || response.msg}`)
+        toast.error(formatClientError('更新直播间信息失败', response.message || response.msg, 'bili'))
       }
     } catch (err: any) {
       console.error('更新直播间信息失败:', err)
-      toast.error(`更新直播间信息失败: ${err.message || err}`)
+      toast.error(formatClientError('更新直播间信息失败', err, 'bili'))
     }
   }
 
@@ -357,7 +358,7 @@ export function useLiveControl() {
       })
 
       if (response.code === 0) {
-        toast.success('下播成功！')
+        toast.success('已下播')
 
         // 设置直播状态
         isLiving.value = false
@@ -379,11 +380,11 @@ export function useLiveControl() {
           void useBiliDynamicAutomation().handleLiveEnded()
         })
       } else {
-        toast.error(`下播失败: ${response.message || response.msg}`)
+        toast.error(formatClientError('下播失败', response.message || response.msg, 'bili'))
       }
     } catch (err: any) {
       console.error('下播失败:', err)
-      toast.error(`下播失败: ${err.message || err}`)
+      toast.error(formatClientError('下播失败', err, 'bili'))
     }
   }
 
@@ -410,7 +411,7 @@ export function useLiveControl() {
       })
 
       if (response.code === 0) {
-        toast.success('直播间信息更新成功！')
+        toast.success('直播间信息已更新')
         if (roomInfo.value) {
           if (liveTitle.value) {
             roomInfo.value.title = liveTitle.value
@@ -421,11 +422,11 @@ export function useLiveControl() {
           }
         }
       } else {
-        toast.error(`更新失败: ${response.message || response.msg}`)
+        toast.error(formatClientError('更新直播间信息失败', response.message || response.msg, 'bili'))
       }
     } catch (err: any) {
       console.error('更新直播间信息失败:', err)
-      toast.error(`更新失败: ${err.message || err}`)
+      toast.error(formatClientError('更新直播间信息失败', err, 'bili'))
     }
   }
 

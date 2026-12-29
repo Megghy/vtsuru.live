@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import type { VtsConfig } from './config'
 import type { VtsConnection } from './connection'
@@ -34,7 +35,7 @@ export function startVtsObsLink(config: VtsConfig, conn: VtsConnection, ops: Vts
         timer = undefined
         if (!config.obsLinkConfig.value.enabled || !conn.connected.value) return
         ops.applyPreset(presetId).catch((err) => {
-          conn.lastError.value = err instanceof Error ? err.message : String(err)
+          conn.lastError.value = getClientErrorMessage(err, '应用 VTube Studio 机位预设失败', 'vts')
         })
       }, debounceMs)
     },

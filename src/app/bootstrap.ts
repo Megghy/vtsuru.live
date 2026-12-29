@@ -22,6 +22,7 @@ import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytic
 import { FRONTEND_OVERLAY_RELOAD_EVENT, markFrontendUpdatePending } from '@/shared/services/frontendUpdate'
 import { persistedGetItemRaw, persistedSetItemRaw, whenPersistedReady } from '@/shared/storage/persist'
 import { isObsRoutePath } from '@/shared/utils/network'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
@@ -83,22 +84,22 @@ function showAPIFailoverNotification() {
   if (!isAutomaticAPIFailover.value || isObsOverlay()) return
 
   let switching = false
-  toast.warning('当前使用备用 API', {
-    description: '上次启动时主 API 无法访问，点击按钮可切回主 API。',
+  toast.warning('当前正在使用备用线路', {
+    description: '主线路恢复后可切回',
     duration: 10000,
     action: {
-      label: '切回主 API',
+      label: '切回主线路',
       onClick: async () => {
         if (switching) return
         switching = true
-        toast.info('正在切回主 API...')
+        toast.info('正在切回主线路...')
         try {
           await setSelectedAPIKey('main')
           location.reload()
         } catch (error) {
           console.warn('[vtsuru] 切回主 API 失败', error)
           switching = false
-          toast.error('切回失败，请到管理页「API 设置」中手动切换。')
+          toast.error('切回失败，请在管理后台总览页「API 节点设置」中手动切换')
         }
       },
     },
@@ -174,6 +175,7 @@ async function InitOther() {
     if (now - lastDemoToastAt < 2500) return
     lastDemoToastAt = now
     toast.info('体验模式仅供浏览', {
+      id: 'vtsuru-demo-readonly',
       description: msg,
       duration: 5000,
       action: {
@@ -213,7 +215,7 @@ async function InitOther() {
   if (wantsDemo && !(account.value.id > 0)) {
     const demoRes = await enterDemoMode()
     if (!demoRes.ok) {
-      toast.error(demoRes.message || '暂时无法进入体验模式')
+      toast.error(getUserErrorMessage(demoRes.message, '暂时无法进入体验模式'))
       isLoadingAccount.value = false
     }
     if (typeof window !== 'undefined') {
@@ -305,7 +307,7 @@ function InitVersionCheck() {
             location.reload()
           } else {
             toast.info('发现新的版本更新', {
-              description: `版本: ${currentVersion}，是否现在刷新?`,
+              description: `版本 ${currentVersion}，刷新页面后生效`,
               duration: 15000,
               action: {
                 label: '刷新',

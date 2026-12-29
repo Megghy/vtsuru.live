@@ -141,7 +141,7 @@ function connectSinglePort(
     let opened = false
     let settled = false
 
-    const rejectOnce = (reason = `无法连接本地 eventfetcher (:${port})`) => {
+    const rejectOnce = (reason = '无法连接本地桌面客户端') => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -150,7 +150,7 @@ function connectSinglePort(
 
     const timer = setTimeout(() => {
       if (settled) return
-      rejectOnce(`连接本地 eventfetcher (:${port}) 超时`)
+      rejectOnce('连接本地桌面客户端超时')
       ws.close()
     }, timeoutMs)
 
@@ -214,5 +214,5 @@ export async function connectLocalFetcher(
     }
   }
   commitActiveRpcPort(null, epoch)
-  throw new Error('无法连接本地 eventfetcher')
+  throw new Error('无法连接本地桌面客户端')
 }

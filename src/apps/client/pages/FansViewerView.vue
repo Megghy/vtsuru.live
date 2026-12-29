@@ -4,6 +4,8 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { useAccount } from '@/api/account'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
@@ -81,7 +83,7 @@ function getVmid(): number {
 async function loadData(page = 1, append = false) {
   const vmid = getVmid()
   if (!vmid) {
-    toast.error('未获取到主播 UID，请先绑定或登录 B 站账号')
+    toast.error('未获取到主播 UID，请先绑定或登录 B站账号')
     return
   }
 
@@ -115,7 +117,7 @@ async function loadData(page = 1, append = false) {
     // 触发后台轻量并发队列拉取粉丝量
     void runStatFetch()
   } catch (err) {
-    toast.error(`加载粉丝列表失败: ${String(err)}`)
+    toast.error(formatClientError('加载粉丝列表失败', err, 'bili'))
   } finally {
     isLoading.value = false
     isLoadingMore.value = false
@@ -147,7 +149,7 @@ async function handleLoadMore() {
 }
 
 /**
- * 一键获取完全部粉丝 (受 B 站接口限制最多前 1,000 位)
+ * 一键获取完全部粉丝 (受 B站接口限制最多前 1,000 位)
  */
 async function handleFetchAll() {
   if (isFetchingAll.value) {
@@ -159,7 +161,7 @@ async function handleFetchAll() {
 
   const vmid = getVmid()
   if (!vmid) {
-    toast.error('未获取到主播 UID，请先绑定或登录 B 站账号')
+    toast.error('未获取到主播 UID，请先绑定或登录 B站账号')
     return
   }
 
@@ -216,7 +218,7 @@ async function handleFetchAll() {
     // 后台轻量限流并发解析粉丝数量
     void runStatFetch()
   } catch (err) {
-    toast.error(`一键获取失败: ${String(err)}`)
+    toast.error(formatClientError('批量获取粉丝失败', err, 'bili'))
   } finally {
     isFetchingAll.value = false
   }
@@ -232,7 +234,7 @@ async function handleFollow(item: BiliFollowerItem) {
     item.attribute = 6
     toast.success(`已成功回关 [${item.uname}]`)
   } catch (err) {
-    toast.error(`回关失败: ${String(err)}`)
+    toast.error(formatClientError('回关失败', err, 'bili'))
   } finally {
     item.isFollowingAction = false
   }
@@ -436,8 +438,7 @@ onMounted(async () => {
       </div>
 
       <p class="text-xs text-muted-foreground leading-normal">
-        按粉丝体量洞察关注你的粉丝与大V同行，快速发现未回关用户并一键互关（受 B 站官方接口限制，最多仅可获取最新 1,000
-        位粉丝）
+        按粉丝量筛选关注你的观众与同行，快速查看未回关用户并回关（受 B站接口限制，最多获取最新 1,000 位粉丝）
       </p>
     </div>
 

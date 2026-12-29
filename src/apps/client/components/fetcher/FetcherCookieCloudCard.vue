@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { formatClientError } from '@/apps/client/utils/clientError'
 import { isTauri } from '@/shared/config'
 
 // Fix vue-tsc type inference issue in template inline functions
@@ -49,7 +50,7 @@ async function setCookieCloud() {
     await biliCookie.setCookieCloudConfig(cookieCloudData.value)
     showToast.success('Cookie Cloud 配置已保存')
   } catch (err: any) {
-    showToast.error(err?.message || String(err) || '保存配置失败')
+    showToast.error(formatClientError('保存配置失败', err, 'bili'))
   } finally {
     isLoadingCookiecloud.value = false
   }
@@ -75,7 +76,7 @@ async function manualSyncFromCloud() {
     }
   } catch (err: any) {
     safeTauriLog.error(`手动同步 Cookie 失败: ${err}`)
-    showToast.error(`同步失败: ${err?.message || String(err) || '未知错误'}`)
+    showToast.error(formatClientError('同步失败', err, 'bili'))
   } finally {
     isSyncingFromCloud.value = false
   }
@@ -101,7 +102,7 @@ async function manualCheckCookie() {
     }
   } catch (err: any) {
     safeTauriLog.error(`手动检查 Cookie 失败: ${err}`)
-    showToast.error(`检查失败: ${err?.message || String(err) || '未知错误'}`)
+    showToast.error(formatClientError('检查失败', err, 'bili'))
   } finally {
     isCheckingCookie.value = false
   }
@@ -149,7 +150,7 @@ async function handleClearCookieCloudConfig() {
         size="sm"
         variant="info"
       >
-        <AlertDescription class="m-0"> 设置 CookieCloud 后扫码登陆的登陆信息将被覆盖 </AlertDescription>
+        <AlertDescription class="m-0"> 设置 CookieCloud 后，原有扫码登录的凭据将被覆盖 </AlertDescription>
       </Alert>
 
       <div class="space-y-3">

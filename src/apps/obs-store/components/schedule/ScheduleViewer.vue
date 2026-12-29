@@ -217,7 +217,6 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
 
         <SettingRow
           title="隐藏无安排日期"
-          description="开启后仅显示有直播计划的日期"
           variant="compact"
           type="switch"
           :model-value="state.hideEmptyDays"

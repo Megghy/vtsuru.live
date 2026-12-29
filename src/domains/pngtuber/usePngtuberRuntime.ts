@@ -3,6 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useAccount } from '@/api/account'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { DEFAULT_PNGTUBER_RUNTIME } from './types'
 import type { PngtuberRuntime } from './types'
@@ -86,7 +87,7 @@ export function usePngtuberRuntime(
     try {
       await publishToTopic('audio', { volume, isSpeaking: speaking, source })
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      error.value = getUserErrorMessage(cause, '立绘状态同步失败')
     } finally {
       isPublishing = false
     }
@@ -119,7 +120,7 @@ export function usePngtuberRuntime(
       await bus.unsubscribe(topic.value)
       await bus.subscribe(topic.value)
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      error.value = getUserErrorMessage(cause, '重新连接失败，请稍后重试')
     }
   }
 

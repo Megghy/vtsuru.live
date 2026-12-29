@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   existingSongs: ResponseSongModel[]
@@ -89,7 +89,7 @@ async function togglePlayFivesingSong(song: ResponseSongModel) {
     playingKey.value = key
     await audioEl.play()
   } catch (err) {
-    message.error(`播放失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('播放失败', err))
     stopAudio()
   } finally {
     isGettingFivesingSongPlayUrl.value = ''
@@ -112,7 +112,7 @@ async function getFivesingSearchList() {
       filter: Number(fivesingFilter.value),
     })
     if (res.code !== 200) {
-      message.error(res.message || '5sing 搜索失败')
+      message.error(getUserErrorMessage(res.message, '5sing 搜索失败'))
       return
     }
     fivesingResults.value = res.data ?? []
@@ -120,7 +120,7 @@ async function getFivesingSearchList() {
       message.warning('搜索结果为空')
     }
   } catch (err) {
-    message.error(`搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('搜索失败', err))
   } finally {
     emit('loadingChange', false)
   }
@@ -131,7 +131,7 @@ async function addFivesingSongs(song: ResponseSongModel) {
   try {
     const data = await addSongsToSongList([song], SongPlatform.FiveSing)
     if (data.code !== 200) {
-      message.error(`添加失败: ${data.message}`)
+      message.error(formatUserError('添加失败', data.message))
       return
     }
     message.success(`已添加《${song.name}》`)

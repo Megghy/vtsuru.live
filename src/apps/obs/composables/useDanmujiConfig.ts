@@ -137,7 +137,7 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
         const result = await DownloadConfig<unknown>('danmuji-config')
         if (result.status === 'success') cloud.value = normalizeDanmujiConfig(result.data)
         else if (result.status === 'notfound') cloud.value = normalizeDanmujiConfig()
-        else throw new Error(result.msg || '读取弹幕姬配置失败')
+        else throw new Error(result.msg || '读取弹幕机配置失败')
         hash = nextHash
       }
     } catch (error) {

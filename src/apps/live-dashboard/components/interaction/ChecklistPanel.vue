@@ -12,6 +12,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import IconAction from '../layout/IconAction.vue'
 import PanelShell from '../layout/PanelShell.vue'
@@ -95,7 +96,7 @@ async function importTodaySchedule() {
     items.value = [...items.value, ...appended]
     toast.success(`已导入 ${appended.length} 条今日日程`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导入日程失败')
+    toast.error(getUserErrorMessage(err, '导入日程失败'))
   } finally {
     importing.value = false
   }

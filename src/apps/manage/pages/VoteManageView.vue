@@ -71,7 +71,7 @@ const channelStatus = computed<{ label: string; tone: 'online' | 'web' | 'offlin
     return { label: '桌面客户端在线', tone: 'online' }
   }
   if (danmakuClient.connected) {
-    return { label: '网页弹幕桥接收票中', tone: 'web' }
+    return { label: '网页端接收计票中', tone: 'web' }
   }
   return { label: '未连接弹幕源', tone: 'offline' }
 })
@@ -355,7 +355,7 @@ onMounted(() => {
       <div>
         <h1 class="text-lg font-semibold tracking-tight text-foreground">弹幕投票</h1>
         <p class="text-xs text-muted-foreground">
-          支持单选改票、多选防刷、大航海加权、粉丝牌门槛、礼物贡献 PK、平票处理与 OBS 外观设置
+          支持单选、多选、大航海加权、粉丝牌门槛、礼物计票、平票处理与 OBS 展示
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">

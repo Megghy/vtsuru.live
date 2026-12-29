@@ -55,7 +55,7 @@ export enum ActionType {
   OBS_SET_VOLUME = 'obs_set_volume', // OBS 音频源音量设置
   OBS_SET_TEXT = 'obs_set_text', // OBS 文本源修改内容
   BAN_USER = 'ban_user', // 直播间禁言触发用户
-  PUBLISH_DYNAMIC = 'publish_dynamic', // 发布 B 站动态
+  PUBLISH_DYNAMIC = 'publish_dynamic', // 发布 B站动态
   DELETE_LIVE_DYNAMIC = 'delete_live_dynamic', // 删除本次开播自动发布的动态
   SAVE_STREAM_CLIP = 'save_stream_clip', // 保存直播流本地高能回溯切片
   CALL_RULE = 'call_rule', // 调用其他规则（子流程复用）
@@ -214,7 +214,7 @@ export interface ActionStepConfig {
   webhookHeadersJson?: string
   webhookBodyTemplate?: string
 
-  // --- B 站场控 / 动态 / 直播流切片配置 ---
+  // --- B站场控 / 动态 / 直播流切片配置 ---
   banHours?: number // -1 永久, 0 本场, 1-720 小时
   banSkipGuard?: boolean // 默认 true，跳过大航海用户
   dynamicPinOnPublish?: boolean // 发布后置顶

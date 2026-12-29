@@ -50,7 +50,7 @@ import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Separator } from '@/shared/ui/separator'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 export interface RichTextUploadResult {
   src: string
@@ -209,7 +209,7 @@ async function uploadAndInsertFiles(files: File[]) {
           .run()
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '图片上传失败')
+      toast.error(getUserErrorMessage(e, '图片上传失败'))
     } finally {
       uploadingCount.value = Math.max(0, uploadingCount.value - 1)
     }

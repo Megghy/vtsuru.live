@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { computed, ref, watch } from 'vue'
 
 import type { UserPagesSettings } from '@/domains/user-page/types'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { deepCloneJson } from './editorHelpers'
 import type { UserPageValidationIssue } from './validateUserPagesSettings'
@@ -30,7 +31,7 @@ function createLiveValidator(options: UseUserPageAutoSaveOptions, liveIssues: Re
 function serializeSettings(options: UseUserPageAutoSaveOptions, sanitizing: Ref<boolean>) {
   try {
     return JSON.stringify(options.settings.value)
-  } catch (error) {
+  } catch {
     if (sanitizing.value) return null
     sanitizing.value = true
     try {
@@ -38,11 +39,11 @@ function serializeSettings(options: UseUserPageAutoSaveOptions, sanitizing: Ref<
       const snapshot = JSON.stringify(options.settings.value)
       if (!options.jsonSanitizedNotified.value) {
         options.jsonSanitizedNotified.value = true
-        options.notifyError(`配置包含不可序列化的值，已自动清理：${(error as Error).message || String(error)}`)
+        options.notifyError('部分配置项格式异常，已自动清理')
       }
       return snapshot
     } catch (sanitizeError) {
-      options.error.value = (sanitizeError as Error).message || String(sanitizeError)
+      options.error.value = getUserErrorMessage(sanitizeError, '配置保存异常，请检查修改后重试')
       return null
     } finally {
       sanitizing.value = false

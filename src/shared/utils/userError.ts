@@ -1,9 +1,12 @@
 import { QueryRequestError } from '@/api/query'
 
 const TECHNICAL_ERROR_PATTERN =
-  /\b(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|EvalError|DOMException|AbortError|NetworkError|AxiosError|FetchError|Failed to fetch|Load failed|Network request failed|Unexpected token|Unexpected end of JSON|is not a function|Cannot read propert(?:y|ies)|Cannot destructure|undefined is not|null is not|ERR_[A-Z0-9_]+|ECONN[A-Z]+|ETIMEDOUT|ENOTFOUND|Empty \d{3} response|HTTP\s*\d{3}|status code \d{3})\b|无效的\s*API\s*地址|^\[object\s+\w+\]$|"\w+"\s*:|^\s*at\s+\S+\s*\(/im
+  /\b(?:TypeError|ReferenceError|SyntaxError|RangeError|URIError|EvalError|DOMException|AbortError|NetworkError|AxiosError|FetchError|SecurityError|NotAllowedError|NotFoundError|InvalidStateError|Failed to fetch|Load failed|Network request failed|Unexpected token|Unexpected end of JSON|is not a function|Cannot read propert(?:y|ies)|Cannot destructure|undefined is not|null is not|ERR_[A-Z0-9_]+|net::ERR_[A-Z0-9_]+|ECONN[A-Z]+|ETIMEDOUT|ENOTFOUND|ENOENT|EACCES|EPERM|EADDRINUSE|EPIPE|EHOSTUNREACH|ENETUNREACH|Empty \d{3} response|HTTP\s*\d{3}|status(?:\s+code)?[:\s]+\d{3}|timeout of \d+\w*|os error \d+|serde_json|reqwest::|tauri::|anyhow::|panicked at|System\.[A-Za-z0-9_.]+Exception|SqlException|StackExchange\.Redis|SQLSTATE|Npgsql|PostgreSQL|close code \d+|WebSocket\s+(?:closed|error|failed|is already|connection)|Bad Request|Unauthorized|Forbidden|Not Found|Bad Gateway|Service Unavailable|Gateway Timeout|Internal Server Error|Payload Too Large|Too Many Requests|Method Not Allowed|Unprocessable Entity|socket hang up|connection refused|connection reset|broken pipe|timed out|EOF while|\d+\s*bytes)\b|\b[A-Za-z0-9_]+(?:Exception|Error)\s*:|[（(](?:code[:：\s]*)?-?\d{3,}[)）]|无效的\s*API\s*地址|^\[object\s+\w+\]$|"\w+"\s*:|^\s*at\s+\S+\s*\(|<!doctype\s+html|<html\b/im
 
-const HTTP_STATUS_MESSAGE_PATTERN = /^请求失败\s*\((\d{3})\)$/
+// 拦截中文前缀后拼接的底层英文异常短句（如 "保存失败: failed to decode response"），不误伤全大写或专有名词（如 "OBS WebSocket API"）
+const EMBEDDED_ENGLISH_SENTENCE_PATTERN = /\b(?:[A-Z][a-z]+|[a-z]{2,})\s+[a-z]{2,}\s+[a-z]{2,}\b/
+
+const HTTP_STATUS_MESSAGE_PATTERN = /^(?:请求失败|(?:请求|保存|加载|操作|上传)[^:：()（）]{0,18}|[^:：()（）]{1,20})\s*\(([45]\d{2})\)$/
 const CJK_CHAR_PATTERN = /[\u4e00-\u9fff]/
 
 function mapHttpStatusToMessage(status: number, fallback: string): string {
@@ -11,6 +14,7 @@ function mapHttpStatusToMessage(status: number, fallback: string): string {
   if (status === 403) return '暂无操作权限'
   if (status === 404) return '请求的内容不存在'
   if (status === 408) return '请求超时，请稍后重试'
+  if (status === 413) return '上传文件过大，请压缩后重试'
   if (status === 429) return '操作过于频繁，请稍后重试'
   if (status >= 500) return '服务暂时不可用，请稍后重试'
   return fallback
@@ -20,6 +24,7 @@ export function isSafeUserErrorMessage(text: string): boolean {
   const trimmed = text.trim()
   if (!trimmed || trimmed.length > 160 || trimmed.includes('\n')) return false
   if (TECHNICAL_ERROR_PATTERN.test(trimmed)) return false
+  if (EMBEDDED_ENGLISH_SENTENCE_PATTERN.test(trimmed)) return false
   return CJK_CHAR_PATTERN.test(trimmed)
 }
 

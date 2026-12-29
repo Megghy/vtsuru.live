@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -149,7 +149,7 @@ async function recognizeOne(task: ImageTask) {
     })
     return true
   } catch (e: any) {
-    message.error(`识别失败: ${e?.message ?? e}`)
+    message.error(formatUserError('识别失败', e))
     return false
   } finally {
     task.processing = false
@@ -244,7 +244,7 @@ async function translateTask(task: ImageTask) {
       chars: task.fullText.length,
     })
   } catch (e: any) {
-    message.error(`翻译失败: ${e?.message ?? e}`)
+    message.error(formatUserError('翻译失败', e))
   }
 }
 </script>

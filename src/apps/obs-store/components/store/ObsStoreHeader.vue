@@ -36,7 +36,7 @@ const statusOptions: { label: string; value: ObsComponentStatus | 'all' }[] = [
     <div class="flex justify-between items-start gap-4 max-md:flex-col max-md:items-stretch">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="m-0 text-lg font-semibold text-foreground leading-tight">OBS 独立组件</h1>
+          <h1 class="m-0 text-lg font-semibold text-foreground leading-tight">OBS 组件库</h1>
           <Badge
             variant="secondary"
             size="xs"

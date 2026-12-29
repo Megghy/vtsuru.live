@@ -19,7 +19,7 @@ import {
 } from '@/shared/ui/dialog'
 import { Progress } from '@/shared/ui/progress'
 import { ScrollArea } from '@/shared/ui/scroll-area'
-import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 
 const props = defineProps<{
   open: boolean
@@ -150,10 +150,10 @@ async function applyUpdates() {
       matchedDrafts.value = []
       emit('update:open', false)
     } else {
-      toast.error(res.message || '批量保存失败')
+      toast.error(getUserErrorMessage(res.message, '批量保存失败'))
     }
   } catch (err) {
-    toast.error(`批量保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('批量保存失败', err))
   } finally {
     isSaving.value = false
   }

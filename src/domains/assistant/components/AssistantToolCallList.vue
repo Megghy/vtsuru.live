@@ -2,6 +2,8 @@
 import { ChevronDown, CircleAlert, CircleCheck, Loader2 } from 'lucide-vue-next'
 import { computed, reactive, ref } from 'vue'
 
+import { getUserErrorMessage } from '@/shared/utils'
+
 import type { AssistantToolEvent } from '../api/assistant'
 
 const props = defineProps<{ tools: AssistantToolEvent[] }>()
@@ -115,26 +117,20 @@ function formatDuration(ms?: number): string {
         </button>
 
         <div
-          v-if="isOpen(tool)"
+          v-if="isOpen(tool) && (tool.error || tool.summary)"
           class="pt-0 pr-2.5 pb-2 pl-8"
         >
           <p
             v-if="tool.error"
             class="m-0 leading-relaxed break-words text-destructive text-xs"
           >
-            {{ tool.error }}
+            {{ getUserErrorMessage(tool.error, '执行失败，请稍后重试') }}
           </p>
           <p
             v-else-if="tool.summary"
             class="m-0 leading-relaxed break-words text-muted-foreground text-xs"
           >
             {{ tool.summary }}
-          </p>
-          <p
-            v-else
-            class="m-0 leading-relaxed break-words text-muted-foreground/70 text-[11px] font-mono"
-          >
-            {{ tool.name }}
           </p>
         </div>
       </div>

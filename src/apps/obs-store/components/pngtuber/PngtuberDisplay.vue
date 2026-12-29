@@ -217,7 +217,7 @@ function source(id: string, src: string) {
 function imageError(src: string) {
   if (!src) return
   failed.value = new Set([...failed.value, src])
-  report(src, `立绘素材加载失败：${src}`)
+  report(src, '立绘素材加载失败，请检查图片链接或重新上传')
 }
 
 const empty = computed(() => {

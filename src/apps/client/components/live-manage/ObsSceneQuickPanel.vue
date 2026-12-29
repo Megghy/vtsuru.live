@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { formatClientError } from '@/apps/client/utils/clientError'
+
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useObsSceneControl } from '@/apps/client/store/useObsSceneControl'
 import ObsSceneRenderer from '@/apps/obs-scene/components/layers/ObsSceneRenderer.vue'
@@ -86,7 +88,7 @@ async function handleSwitchSubScene(sceneId: string) {
   try {
     await sceneCtrl.switchSubScene(sceneCtrl.selectedProjectId, sceneId)
   } catch (err) {
-    toast.error(`切换子场景失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('切换子场景失败', err, 'obs'))
   }
 }
 
@@ -95,7 +97,7 @@ async function handleSyncLayout() {
   try {
     await sceneCtrl.syncCurrentLayoutToObs(sceneCtrl.selectedProjectId, sceneCtrl.activeSceneId)
   } catch (err) {
-    toast.error(`同步布局失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('同步布局失败', err, 'obs'))
   }
 }
 
@@ -112,7 +114,7 @@ function openSceneEditor() {
     <div class="px-3 py-2 border-b border-border flex-between gap-2 flex-wrap bg-muted/20">
       <div class="flex items-center gap-2 min-w-0">
         <Layers class="size-3.5 text-primary shrink-0" />
-        <span class="text-xs font-semibold text-foreground truncate">VTsuru 场景编辑器联动 (obs-scene)</span>
+        <span class="text-xs font-semibold text-foreground truncate">VTsuru 云端场景联动</span>
         <Badge
           v-if="sceneCtrl.selectedProject"
           :variant="sceneCtrl.selectedProject.hasPublished ? 'success' : 'secondary'"
@@ -147,7 +149,7 @@ function openSceneEditor() {
           size="icon-xs"
           variant="ghost"
           :disabled="sceneCtrl.loadingProjects || sceneCtrl.loadingDetail"
-          title="刷新云端场景项目"
+          aria-label="刷新云端场景项目"
           @click="sceneCtrl.refreshProjects(true)"
         >
           <RefreshCw

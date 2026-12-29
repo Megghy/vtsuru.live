@@ -41,6 +41,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Progress } from '@/shared/ui/progress'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 import { escapeCsvCell } from '@/shared/utils/csv'
 import type { HighlightEntry } from '@/shared/utils/liveHighlights'
 import {
@@ -103,8 +104,8 @@ async function analyzeDanmakuSentiment() {
     sentimentReport.value = await getLiveDanmakuSentiment(props.live.liveId, abort.signal)
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return
-    sentimentError.value = err instanceof Error ? err.message : String(err)
-    toast.error(`弹幕情绪分析失败: ${sentimentError.value}`)
+    sentimentError.value = getUserErrorMessage(err, '弹幕情绪分析失败')
+    toast.error(formatUserError('弹幕情绪分析失败', err))
   } finally {
     if (sentimentAbort === abort) {
       sentimentLoading.value = false
@@ -403,7 +404,7 @@ async function exportRecapLongImage() {
     saveAs(blob, `live-recap-${props.live.liveId || Date.now()}.png`)
     toast.success('已保存本场复盘长图 PNG')
   } catch (err) {
-    toast.error(`复盘长图导出失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('复盘长图导出失败', err))
   } finally {
     exportingImage.value = false
   }
@@ -478,7 +479,7 @@ async function copyHighlightComment() {
     return
   }
   await copy(text)
-  toast.success(`已复制 ${mergedHighlights.value.length} 条 B 站时间轴评论`)
+  toast.success(`已复制 ${mergedHighlights.value.length} 条 B站时间轴评论`)
 }
 
 function downloadHighlightSrt() {
@@ -873,7 +874,7 @@ function downloadHighlightSrt() {
         v-else-if="!sentimentReport"
         class="py-4 text-center text-xs text-muted-foreground"
       >
-        点击右上角按钮分析本场弹幕正负向占比、时段情绪走势与高光弹幕
+        尚未分析，可查看本场弹幕正负向占比、时段情绪走势与高光弹幕
       </div>
 
       <div

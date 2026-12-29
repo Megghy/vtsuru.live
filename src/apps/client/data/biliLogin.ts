@@ -96,8 +96,8 @@ export async function getLoginInfoAsync(qrcodeKey: string): Promise<QRCodeLoginI
 }
 
 /**
- * 从 B 站扫码成功的跳转 url (crossDomain) query 参数中提取核心登录凭证
- * B 站官方以此方式向跨域/原生宿主安全传递 Cookie
+ * 从 B站扫码成功的跳转 url (crossDomain) query 参数中提取核心登录凭证
+ * B站官方以此方式向跨域/原生宿主安全传递 Cookie
  */
 export function extractCookieFromUrl(targetUrl: string): Map<string, string> {
   const map = new Map<string, string>()

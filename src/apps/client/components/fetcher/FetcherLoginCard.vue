@@ -9,6 +9,7 @@ import { getLoginInfoAsync, getLoginUrlDataAsync } from '@/apps/client/data/bili
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useSettings } from '@/apps/client/store/useSettings'
 import { safeOpenExternalUrl, safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { formatClientError } from '@/apps/client/utils/clientError'
 import { isTauri } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -94,7 +95,7 @@ async function startLogin() {
           toast.success('登录成功')
         } catch (setErr) {
           safeTauriLog.error(`保存 Cookie 失败: ${String(setErr)}`)
-          toast.error(`登录验证失败: ${String(setErr)}`)
+          toast.error(formatClientError('登录验证失败', setErr, 'bili'))
         } finally {
           finishLogin()
           await biliCookie.check()

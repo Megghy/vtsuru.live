@@ -3,6 +3,7 @@ import { VTubeStudioError } from 'vtubestudio'
 import { ref } from 'vue'
 
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 export type VtsOpKind =
   | 'connect'
@@ -66,14 +67,15 @@ export interface VtsOpRecord {
 const HISTORY_LIMIT = 200
 
 function normalizeOpError(err: unknown): { error: string; errorCode?: string } {
+  const friendly = getClientErrorMessage(err, '操作失败', 'vts')
   if (err instanceof VTubeStudioError) {
     const errorID = (err.data as { errorID?: number | string } | undefined)?.errorID
-    return { error: err.message, errorCode: `VTS_API:${errorID ?? 'UNKNOWN'}` }
+    return { error: friendly, errorCode: `VTS_API:${errorID ?? 'UNKNOWN'}` }
   }
   if (err instanceof Error) {
-    return { error: err.message, errorCode: err.message.includes('WebSocket') ? 'WS' : undefined }
+    return { error: friendly, errorCode: err.message.includes('WebSocket') ? 'WS' : undefined }
   }
-  return { error: String(err), errorCode: 'UNKNOWN' }
+  return { error: friendly, errorCode: 'UNKNOWN' }
 }
 
 export function createVtsHistory() {

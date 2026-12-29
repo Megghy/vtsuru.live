@@ -21,12 +21,12 @@ const router = useRouter()
 const alertConfig = computed(() =>
   props.variant === 'home'
     ? {
-        title: '需重新登录 B 站账号',
-        message: '检测到 B 站 Cookie 已失效，客户端功能将受限。',
+        title: '需重新登录 B站账号',
+        message: '检测到 B站登录凭据已失效，部分客户端功能将受限。',
       }
     : {
-        title: 'EventFetcher 需要有效的 B 站 Cookie',
-        message: '请尽快同步或重新登录 Cookie，以保证事件采集稳定运行。',
+        title: '事件采集需要有效的 B站登录凭据',
+        message: '请尽快同步或重新扫码登录，以保证直播间事件稳定采集。',
       },
 )
 
@@ -50,12 +50,12 @@ const goToSettings = () => {
       <p>{{ alertConfig.message }}</p>
       <p>如果已经部署 CookieCloud，请尝试重新同步；否则请重新扫码登录。</p>
       <div class="mt-2 flex flex-wrap gap-2">
-        <Button @click="goToFetcher"> 前往 EventFetcher </Button>
+        <Button @click="goToFetcher"> 前往事件采集 </Button>
         <Button
           variant="outline"
           @click="goToSettings"
         >
-          Cookie 设置
+          账号设置
         </Button>
       </div>
     </AlertDescription>

@@ -113,14 +113,14 @@ const clientDynamicItems = computed<CommandItem[]>(() => {
       id: 'client-action-stop-fetcher',
       group: '客户端快捷操作',
       scope: 'dynamic',
-      label: '停止 EventFetcher 采集',
+      label: '停止事件采集',
       description: `当前连接模式：${webfetcher.webfetcherType === 'direct' ? '直连' : '开放平台'}`,
       badge: webfetcher.state === 'connected' ? '运行中' : '连接中',
-      keywords: ['fetcher', 'stop', '采集', '停止', '断开'],
+      keywords: ['fetcher', 'eventfetcher', 'stop', '采集', '停止', '断开'],
       icon: CloudUpload,
       run: async () => {
         await webfetcher.Stop()
-        toast.info('已停止 EventFetcher 采集')
+        toast.info('已停止事件采集')
       },
     })
   } else {
@@ -128,10 +128,10 @@ const clientDynamicItems = computed<CommandItem[]>(() => {
       id: 'client-action-start-fetcher',
       group: '客户端快捷操作',
       scope: 'dynamic',
-      label: '前往启动 EventFetcher 采集',
-      description: '当前采集端未连接，跳转至采集配置页',
+      label: '前往启动事件采集',
+      description: '当前事件采集未连接，跳转至采集配置页',
       badge: '未连接',
-      keywords: ['fetcher', 'start', '采集', '启动'],
+      keywords: ['fetcher', 'eventfetcher', 'start', '采集', '启动'],
       icon: CloudUpload,
       run: () => router.push({ name: 'client-fetcher' }),
     })

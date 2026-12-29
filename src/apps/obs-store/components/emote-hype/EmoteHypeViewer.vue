@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import { useLiveTracking } from '../../sync/useLiveTracking'
+import { useObsWorkbench } from '../../sync/previewContext'
 import { Flame, RotateCcw, Sparkles, Zap } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -186,7 +187,7 @@ watch(autoTrackEvents, async (enabled) => {
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+      toast.warning('未连接直播间，请先在弹幕机或中控台连接')
     }
   } else {
     unbindDanmakuEvents()
@@ -227,7 +228,22 @@ function resetHype() {
   toast.success('已重置热度槽')
 }
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind !== 'danmaku' && kind !== 'gift' && kind !== 'sc' && kind !== 'like') return false
+    const gain = { danmaku: 4, gift: 18, sc: 36, like: 2.4 }
+    sendAction({
+      type: 'HYPE_ADD',
+      delta: gain[kind],
+      particles: buildSampleParticles(kind === 'gift' || kind === 'sc' ? 4 : 2),
+      isHot: kind === 'gift' || kind === 'sc',
+    })
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   unbindDanmakuEvents()
   if (batchTimer !== undefined) {
     clearTimeout(batchTimer)

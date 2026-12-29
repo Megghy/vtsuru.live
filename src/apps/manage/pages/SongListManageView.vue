@@ -40,7 +40,7 @@ import {
 } from '@/shared/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
-import { formatUserError, objectsToCSV, useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, objectsToCSV, useMessage } from '@/shared/utils'
 
 const message = useMessage()
 const route = useRoute()
@@ -82,7 +82,7 @@ async function getSongs() {
       id: accountInfo.value?.id != null ? String(accountInfo.value.id) : undefined,
     })
     if (data.code === 200) songs.value = data.data
-    else message.error(data.message || '获取歌曲失败')
+    else message.error(getUserErrorMessage(data.message, '获取歌曲失败'))
   } catch (err) {
     message.error(formatUserError('获取歌曲失败', err))
   } finally {
@@ -315,7 +315,7 @@ async function handleBiliCollectionImport(items: BiliCollectionVideoItem[]) {
     if (resp.data?.length) {
       songs.value = [...songs.value, ...(resp.data as unknown as ResponseSongModel[])]
     }
-    message.success(`已从 B 站合集/收藏夹导入 ${resp.data?.length ?? toAdd.length} 首曲目`)
+    message.success(`已从 B站合集/收藏夹导入 ${resp.data?.length ?? toAdd.length} 首曲目`)
   } catch (err) {
     message.error(formatUserError('导入失败', err))
   } finally {
@@ -399,9 +399,9 @@ onUnmounted(() => {
               <DropdownMenuSeparator />
               <DropdownMenuItem @click="handleMoreAction('live-request')">弹幕点播管理</DropdownMenuItem>
               <DropdownMenuItem @click="router.push({ name: 'obs-store-song-picker-manage' })">
-                OBS 点歌挂件
+                OBS 点歌组件
               </DropdownMenuItem>
-              <DropdownMenuItem @click="handleMoreAction('song-list')"> 前往歌单展示页 </DropdownMenuItem>
+              <DropdownMenuItem @click="handleMoreAction('song-list')"> 前往公开歌单页 </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

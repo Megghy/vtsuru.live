@@ -18,6 +18,7 @@ import {
   postApiQueueReplaceMember,
   postApiQueueUpdateItem,
 } from '@/api/queueExtras'
+import { formatUserError } from '@/shared/utils/userError'
 export function createQueueOperations({
   localQueues,
   isBatchLoading,
@@ -116,7 +117,7 @@ export function createQueueOperations({
       }
       window.$message.success(
         targetTeamSize > 1
-          ? `已拉取第 ${batchNo} 车上车（${toStart.length} 人）`
+          ? `已安排第 ${batchNo} 车上车（${toStart.length} 人）`
           : `已开始处理「${toStart[0]?.user?.name || '观众'}」`,
       )
       return { batchNo, finishedIds: [] as number[], started: toStart }
@@ -131,15 +132,15 @@ export function createQueueOperations({
         if (started.length > 0) {
           window.$message.success(
             targetTeamSize > 1
-              ? `已拉取第 ${res.data.batchNo} 车上车（${started.length} 人）`
+              ? `已安排第 ${res.data.batchNo} 车上车（${started.length} 人）`
               : `已开始处理「${started[0]?.user?.name || '观众'}」`,
           )
         } else {
-          window.$message.info('当前没有可拉取的等待观众')
+          window.$message.info('当前没有等待中的观众')
         }
         return res.data
       }
-      window.$message.error(`拉取下一队失败: ${res.message}`)
+      window.$message.error(formatUserError('安排下一队失败', res.message))
     } catch {
       // 兼容旧版后端：降级到单条状态更新
       const fallbackIds = waitingQueue.value.slice(0, slotsAvailable).map((q) => q.id)
@@ -177,13 +178,13 @@ export function createQueueOperations({
       if (finishedIds.length > 0 && toStart.length > 0) {
         window.$message.success(
           targetTeamSize > 1
-            ? `本局 ${finishedIds.length} 人已完成，已拉取第 ${nextBatchNo} 车（${toStart.length} 人）`
+            ? `本局 ${finishedIds.length} 人已完成，已安排第 ${nextBatchNo} 车（${toStart.length} 人）`
             : `已完成当前观众，下一位：${toStart[0]?.user?.name || '观众'}`,
         )
       } else if (finishedIds.length > 0) {
         window.$message.success(`本局 ${finishedIds.length} 人已完成，等待队列已清空`)
       } else if (toStart.length > 0) {
-        window.$message.success(`已拉取第 ${nextBatchNo} 车上车（${toStart.length} 人）`)
+        window.$message.success(`已安排第 ${nextBatchNo} 车上车（${toStart.length} 人）`)
       }
       return { batchNo: nextBatchNo, finishedIds, started: toStart }
     }
@@ -205,7 +206,7 @@ export function createQueueOperations({
         if (finishedSet.size > 0 && started.length > 0) {
           window.$message.success(
             targetTeamSize > 1
-              ? `本局 ${finishedSet.size} 人已完成，已拉取第 ${res.data.batchNo} 车（${started.length} 人）`
+              ? `本局 ${finishedSet.size} 人已完成，已安排第 ${res.data.batchNo} 车（${started.length} 人）`
               : `已完成当前观众，下一位：${started[0]?.user?.name || '观众'}`,
           )
         } else if (finishedSet.size > 0) {
@@ -213,13 +214,13 @@ export function createQueueOperations({
         } else if (started.length > 0) {
           window.$message.success(
             targetTeamSize > 1
-              ? `已拉取第 ${res.data.batchNo} 车上车（${started.length} 人）`
+              ? `已安排第 ${res.data.batchNo} 车上车（${started.length} 人）`
               : `已开始处理「${started[0]?.user?.name || '观众'}」`,
           )
         }
         return res.data
       }
-      window.$message.error(`切下一队失败: ${res.message}`)
+      window.$message.error(formatUserError('切下一队失败', res.message))
     } catch {
       const progressingIds = currentProgressing.map((q) => q.id)
       const nextIds = waitingQueue.value.slice(0, targetTeamSize).map((q) => q.id)
@@ -304,9 +305,9 @@ export function createQueueOperations({
         )
         return res.data
       }
-      window.$message.error(`换人补位失败: ${res.message}`)
+      window.$message.error(formatUserError('换人补位失败', res.message))
     } catch (err: any) {
-      window.$message.error(`换人补位出错: ${err.message || err}`)
+      window.$message.error(formatUserError('换人补位失败', err))
     } finally {
       markOperating(queueData.id, false)
     }
@@ -337,9 +338,9 @@ export function createQueueOperations({
         window.$message.success('已更新排队信息')
         return res.data
       }
-      window.$message.error(`更新失败: ${res.message}`)
+      window.$message.error(formatUserError('更新失败', res.message))
     } catch (err: any) {
-      window.$message.error(`更新排队信息出错: ${err.message || err}`)
+      window.$message.error(formatUserError('更新排队信息失败', err))
     } finally {
       markOperating(id, false)
     }
@@ -370,10 +371,10 @@ export function createQueueOperations({
             : `已更新 [${queueData.user?.name}] 队列状态为: ${STATUS_MAP[status]}`,
         )
       } else {
-        window.$message.error(`更新队列状态失败: ${data.message}`)
+        window.$message.error(formatUserError('更新队列状态失败', data.message))
       }
     } catch (err: any) {
-      window.$message.error(`更新队列状态时出错: ${err.message || err}`)
+      window.$message.error(formatUserError('更新队列状态失败', err))
     } finally {
       markOperating(queueData.id, false)
     }
@@ -407,9 +408,9 @@ export function createQueueOperations({
         window.$message.success(`已批量更新 ${res.data.length} 条排队状态为「${STATUS_MAP[status]}」`)
         return true
       }
-      window.$message.error(`批量更新失败: ${res.message}`)
+      window.$message.error(formatUserError('批量更新失败', res.message))
     } catch (err: any) {
-      window.$message.error(`批量更新出错: ${err.message || err}`)
+      window.$message.error(formatUserError('批量更新失败', err))
     } finally {
       isBatchLoading.value = false
     }
@@ -439,7 +440,7 @@ export function createQueueOperations({
         for (const snapshot of snapshots) {
           snapshot.item.sortOrder = snapshot.prevOrder
         }
-        window.$message.error(`保存排序失败: ${res.message}`)
+        window.$message.error(formatUserError('保存排序失败', res.message))
         return false
       }
       return true
@@ -447,7 +448,7 @@ export function createQueueOperations({
       for (const snapshot of snapshots) {
         snapshot.item.sortOrder = snapshot.prevOrder
       }
-      window.$message.error(`保存排序出错: ${err.message || err}`)
+      window.$message.error(formatUserError('保存排序失败', err))
       return false
     } finally {
       isBatchLoading.value = false
@@ -500,10 +501,10 @@ export function createQueueOperations({
         return true
       }
       item.isPinned = prevPinned
-      window.$message.error(`${nextPinned ? '置顶' : '取消置顶'}失败: ${res.message}`)
+      window.$message.error(formatUserError(`${nextPinned ? '置顶' : '取消置顶'}失败`, res.message))
     } catch (err: any) {
       item.isPinned = prevPinned
-      window.$message.error(`${nextPinned ? '置顶' : '取消置顶'}出错: ${err.message || err}`)
+      window.$message.error(formatUserError(`${nextPinned ? '置顶' : '取消置顶'}失败`, err))
     } finally {
       markOperating(item.id, false)
     }
@@ -534,12 +535,12 @@ export function createQueueOperations({
       for (const snapshot of snapshots) {
         snapshot.item.sortOrder = snapshot.prevOrder
       }
-      window.$message.error(`恢复排序失败: ${res.message}`)
+      window.$message.error(formatUserError('恢复排序失败', res.message))
     } catch (err: any) {
       for (const snapshot of snapshots) {
         snapshot.item.sortOrder = snapshot.prevOrder
       }
-      window.$message.error(`恢复排序失败: ${err.message || err}`)
+      window.$message.error(formatUserError('恢复排序失败', err))
     } finally {
       isBatchLoading.value = false
     }
@@ -558,9 +559,9 @@ export function createQueueOperations({
           originQueue.value = originQueue.value.filter((s) => !idSet.has(s.id))
           return true
         }
-        window.$message.error(`删除失败: ${data.message}`)
+        window.$message.error(formatUserError('删除失败', data.message))
       } catch (err: any) {
-        window.$message.error(`删除记录时出错: ${err.message || err}`)
+        window.$message.error(formatUserError('删除记录失败', err))
       } finally {
         isBatchLoading.value = false
       }
@@ -589,10 +590,10 @@ export function createQueueOperations({
           cancelLocal(originQueue.value)
           window.$message.success(refundPoint ? '已全部取消并退回已消费积分' : '已全部取消当前排队')
         } else {
-          window.$message.error(`全部取消失败: ${data.message}`)
+          window.$message.error(formatUserError('全部取消失败', data.message))
         }
       } catch (err: any) {
-        window.$message.error(`全部取消时出错: ${err.message || err}`)
+        window.$message.error(formatUserError('全部取消失败', err))
       } finally {
         isBatchLoading.value = false
       }

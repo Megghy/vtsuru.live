@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { formatUserError } from '@/shared/utils'
+
 import type { VfxMediaConfig } from './types'
 import { detectVfxMediaFormat } from './types'
 
@@ -104,7 +106,7 @@ async function mountLottie(url: string) {
       if (container) container.innerHTML = ''
     }
   } catch (err) {
-    runtimeError.value = `Lottie 加载失败: ${err instanceof Error ? err.message : String(err)}`
+    runtimeError.value = formatUserError('Lottie 加载失败', err)
   } finally {
     loading.value = false
   }
@@ -152,7 +154,7 @@ async function mountRive(url: string) {
       instance.cleanup()
     }
   } catch (err) {
-    runtimeError.value = `Rive 初始化失败: ${err instanceof Error ? err.message : String(err)}`
+    runtimeError.value = formatUserError('Rive 初始化失败', err)
     loading.value = false
   }
 }
@@ -177,7 +179,7 @@ async function mountSvga(url: string) {
       parser.destroy()
     }
   } catch (err) {
-    runtimeError.value = `SVGA 加载失败: ${err instanceof Error ? err.message : String(err)}`
+    runtimeError.value = formatUserError('SVGA 加载失败', err)
   } finally {
     loading.value = false
   }
@@ -221,7 +223,7 @@ async function mountPag(url: string) {
       pagFile.destroy()
     }
   } catch (err) {
-    runtimeError.value = `PAG 加载失败: ${err instanceof Error ? err.message : String(err)}`
+    runtimeError.value = formatUserError('PAG 加载失败', err)
   } finally {
     loading.value = false
   }
@@ -348,7 +350,7 @@ function mountKeyedVideo() {
         gl.uniform1f(uTintStrength, props.media.tintStrength)
         gl.drawArrays(gl.TRIANGLES, 0, 6)
       } catch {
-        runtimeError.value = '视频跨域未开启 CORS，无法读取像素去底（建议上传至本站素材库或使用支持 CORS 的直链）'
+        runtimeError.value = '当前视频链接不支持跨域读取，无法实时去底，请上传至素材库或更换支持跨域的直链'
         stopped = true
         return
       }

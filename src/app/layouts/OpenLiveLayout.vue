@@ -13,7 +13,6 @@ import {
 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
 
 import BrandLoader from '@/shared/components/BrandLoader.vue'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
@@ -25,7 +24,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Button } from '@/shared/ui/button'
-import { isDarkMode } from '@/shared/utils'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { formatUserError, isDarkMode } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import '@/apps/open-live/styles/open-live-page.css'
@@ -62,7 +62,7 @@ const navItems = computed(() => {
     { key: 'open-live-live-request', name: 'open-live-live-request', label: '弹幕点歌', icon: MusicalNote },
     { key: 'open-live-queue', name: 'open-live-queue', label: '弹幕排队', icon: PeopleQueue24Filled },
     { key: 'open-live-speech', name: 'open-live-speech', label: '弹幕朗读', icon: TabletSpeaker24Filled },
-    { key: 'open-live-danmuji', name: 'open-live-danmuji', label: '弹幕姬', icon: ChatbubblesOutline },
+    { key: 'open-live-danmuji', name: 'open-live-danmuji', label: '弹幕机', icon: ChatbubblesOutline },
     { key: 'open-live-tools', name: 'open-live-tools', label: '直播工具箱', icon: GridOutline },
   ]
   return items.filter((item) => authInfo.value?.Code || item.key === 'open-live-tools')
@@ -79,7 +79,6 @@ watch(
     if (!needsOpenLiveAuth.value) return
     if (!authInfo.value.Code) {
       authInfo.value = undefined
-      toast.error('无效访问: 缺少必要的认证参数 (Code)。请通过幻星平台获取链接。')
       return
     }
 
@@ -87,8 +86,7 @@ watch(
       await danmakuClient.initOpenlive(authInfo.value)
     } catch (error) {
       console.error('Danmaku client initialization failed:', error)
-      danmakuClientError.value = `弹幕客户端初始化失败: ${error instanceof Error ? error.message : '未知错误'}`
-      toast.error(danmakuClientError.value)
+      danmakuClientError.value = formatUserError('弹幕连接初始化失败', error)
     }
   },
   { immediate: true },
@@ -103,7 +101,7 @@ watch(
   >
     <div class="max-w-md w-full text-center space-y-4 p-8 rounded-lg border bg-card">
       <div class="text-destructive font-bold text-xl">无效访问</div>
-      <p class="text-sm text-muted-foreground">请确保您是通过正确的幻星平台 H5 插件链接访问此页面。</p>
+      <p class="text-sm text-muted-foreground">请通过幻星平台提供的插件链接打开此页面。</p>
       <div class="pt-2 text-xs text-muted-foreground">
         请前往
         <a
@@ -113,7 +111,7 @@ watch(
         >
           幻星平台 | VTsuru
         </a>
-        获取 H5 插件链接。
+        获取插件链接。
       </div>
     </div>
   </div>
@@ -218,25 +216,32 @@ watch(
         </div>
 
         <nav class="flex-1 overflow-y-auto p-2 space-y-1">
-          <RouterLink
+          <Tooltip
             v-for="item in navItems"
             :key="item.key"
-            :to="{ name: item.name, query: route.query }"
-            class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition"
-            :class="[
-              activeMenuKey === item.key
-                ? 'bg-primary/10 text-primary font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
-              siderCollapsed && 'justify-center !px-0',
-            ]"
-            :title="siderCollapsed ? item.label : undefined"
+            :disabled="!siderCollapsed"
           >
-            <component
-              :is="item.icon"
-              class="size-4 shrink-0"
-            />
-            <span v-if="!siderCollapsed">{{ item.label }}</span>
-          </RouterLink>
+            <TooltipTrigger as-child>
+              <RouterLink
+                :to="{ name: item.name, query: route.query }"
+                class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition"
+                :class="[
+                  activeMenuKey === item.key
+                    ? 'bg-primary/10 text-primary font-semibold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                  siderCollapsed && 'justify-center !px-0',
+                ]"
+                :aria-label="siderCollapsed ? item.label : undefined"
+              >
+                <component
+                  :is="item.icon"
+                  class="size-4 shrink-0"
+                />
+                <span v-if="!siderCollapsed">{{ item.label }}</span>
+              </RouterLink>
+            </TooltipTrigger>
+            <TooltipContent side="right">{{ item.label }}</TooltipContent>
+          </Tooltip>
         </nav>
 
         <div

@@ -28,6 +28,7 @@ import {
 } from '@/domains/song-list/useSongList'
 import { addSongsToSongList } from '@/domains/song-list/useSongListAddSongs'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,10 +116,10 @@ async function quickAddToLiveQueue(song: ResponseSongModel) {
     if (res.code === 200) {
       toast.success(`已将《${song.name}》加入今晚待唱队列`)
     } else {
-      toast.error(res.message || '加入待唱队列失败')
+      toast.error(getUserErrorMessage(res.message, '加入待唱队列失败'))
     }
   } catch (err) {
-    toast.error(`加入待唱队列失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('加入待唱队列失败', err))
   } finally {
     addingQueueKey.value = null
   }

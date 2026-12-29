@@ -58,7 +58,7 @@ onBeforeUnmount(() => {
   if (copiedTimer) clearTimeout(copiedTimer)
 })
 
-const QUESTION_TEMPLATE = `【B 站主页 / 房间号】：
+const QUESTION_TEMPLATE = `【B站主页 / 房间号】：
 【遇到的问题 / 期望效果】：
 【当前使用的软件 / 环境】：如 OBS、VTsuru 桌面客户端、VTube Studio 等
 【已尝试的步骤或报错说明】：（发截图前请打码隐藏推流码、身份码与 Cookie）`
@@ -72,7 +72,7 @@ const freeSupportItems = [
   {
     icon: Layers,
     title: 'VTsuru 与互动工具联动',
-    desc: '身份码绑定、OBS 挂件、歌单/日程/提问箱、点播排队、桌面客户端及常见弹幕工具的上手与排障。',
+    desc: '身份码绑定、OBS 组件、歌单/日程/提问箱、点播排队、桌面客户端及常见弹幕工具的上手与排障。',
   },
   {
     icon: LayoutGrid,
@@ -98,7 +98,7 @@ const outOfScopeItems = [
 ] as const
 
 const prepChecklist = [
-  'B 站主页链接或直播间号，便于确认当前直播环境。',
+  'B站主页链接或直播间号，便于确认当前直播环境。',
   '具体遇到的问题，或想达成的画面 / 互动效果。',
   '报错提示、截图或当前软件版本与配置；直接留言说明即可，不用先问“在吗”，看到后会直接回复。',
 ] as const
@@ -339,7 +339,7 @@ const prepChecklist = [
             </CardContent>
             <div class="flex items-center gap-2 border-t border-border/60 bg-amber-500/[0.05] px-4 py-2.5 text-xs text-muted-foreground">
               <ShieldAlert class="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>发送截图或配置前请打码隐藏 B 站推流码、身份码、Cookie 与 Token 等敏感信息，切勿发在公开群内。</span>
+              <span>发送截图或配置前请打码隐藏B站推流码、身份码、Cookie 与 Token 等敏感信息，切勿发在公开群内。</span>
             </div>
           </Card>
 
@@ -410,7 +410,7 @@ const prepChecklist = [
                       <MessageCircle class="size-4" />
                     </span>
                     <div class="min-w-0">
-                      <div class="text-sm font-semibold text-foreground">B 站私信</div>
+                      <div class="text-sm font-semibold text-foreground">B站私信</div>
                       <div class="text-xs font-mono tabular-nums text-muted-foreground">
                         {{ COMMUNITY_INFO.authorName }} · UID {{ COMMUNITY_INFO.authorBiliUid }}
                       </div>

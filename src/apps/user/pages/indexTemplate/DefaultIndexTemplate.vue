@@ -155,7 +155,7 @@ export const Config = defineTemplateConfig([])
                   :is="BilibiliIcon"
                   class="size-4"
                 />
-                <span class="bili-action__label">B 站主页</span>
+                <span class="bili-action__label">B站主页</span>
               </Button>
               <Button
                 v-if="props.userInfo?.biliRoomId"

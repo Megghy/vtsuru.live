@@ -17,7 +17,7 @@ import { Slider } from '@/shared/ui/slider'
 import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const message = useMessage()
 const {
@@ -141,7 +141,7 @@ async function process() {
       message.success(lastUsedEngine.value === 'server' ? '服务端处理完成' : '本地处理完成')
     }
   } catch (e: any) {
-    message.error(`处理失败: ${e?.message ?? e}`)
+    message.error(formatUserError('处理失败', e))
   } finally {
     processing.value = false
   }
@@ -153,7 +153,7 @@ async function handlePreload() {
     await preloadModel()
     message.success('模型已预加载')
   } catch (e: any) {
-    message.error(`预加载失败: ${e?.message ?? e}`)
+    message.error(formatUserError('预加载失败', e))
   } finally {
     preloading.value = false
   }

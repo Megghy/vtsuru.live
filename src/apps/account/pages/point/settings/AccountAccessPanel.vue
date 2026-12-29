@@ -143,7 +143,7 @@ defineExpose({ reset })
           <h2>认证账号</h2>
           <span>
             <template v-if="usesAccountIdentity">
-              {{ account.biliUserAuthInfo ? '站内账号已绑定 B 站身份' : '站内账号尚未绑定 B 站身份' }}
+              {{ account.biliUserAuthInfo ? '站内账号已绑定B站身份' : '站内账号尚未绑定B站身份' }}
             </template>
             <template v-else>
               {{ accountCount > 0 ? `已保存 ${accountCount} 个快捷认证账号` : '尚未登录认证账号' }}
@@ -155,8 +155,8 @@ defineExpose({ reset })
       <div class="flex items-center gap-2 shrink-0">
         <Popconfirm
           v-if="usesAccountIdentity && account.biliUserAuthInfo"
-          title="切换或添加其他 B 站账号？"
-          description="当前使用站内账号登录，切换其他 B 站账号会先退出当前登录，再前往弹幕认证页。"
+          title="切换或添加其他B站账号？"
+          description="当前使用站内账号登录，切换其他B站账号会先退出当前登录，再前往弹幕认证页。"
           positive-text="继续切换"
           negative-text="取消"
           align="end"
@@ -181,7 +181,7 @@ defineExpose({ reset })
           @click="goToBiliAuth"
         >
           <Plus class="size-3.5" />
-          绑定 B 站账号
+          绑定B站账号
         </Button>
 
         <Button
@@ -224,7 +224,7 @@ defineExpose({ reset })
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
                     <strong class="text-sm font-semibold text-foreground truncate">
-                      {{ account.biliUserAuthInfo.name || 'B 站用户' }}
+                      {{ account.biliUserAuthInfo.name || 'B站用户' }}
                     </strong>
                     <Badge
                       variant="success"
@@ -240,11 +240,11 @@ defineExpose({ reset })
               </div>
             </div>
             <div class="text-muted-foreground text-[11px] leading-relaxed">
-              支持 B 站弹幕一键登录；设置密码后也可使用 B 站 UID 加密码登录。如需更换其他 B 站账号，可点击右上角「切换 / 添加账号」。
+              支持B站弹幕登录；设置密码后也可使用B站 UID 加密码登录。
             </div>
           </template>
           <template v-else>
-            <div class="font-semibold text-amber-600 dark:text-amber-400">尚未绑定 B 站观众身份</div>
+            <div class="font-semibold text-amber-600 dark:text-amber-400">尚未绑定B站观众身份</div>
             <div class="text-muted-foreground text-[11px] leading-relaxed">
               绑定后可在用户中心查看各频道积分、订单、视频投稿与点播排队记录。
             </div>
@@ -277,7 +277,7 @@ defineExpose({ reset })
             </Avatar>
             <div class="flex-1 min-w-0">
               <strong class="text-xs font-semibold text-foreground block truncate">
-                {{ item.name || 'B 站用户' }}
+                {{ item.name || 'B站用户' }}
               </strong>
               <span class="text-[11px] font-mono text-muted-foreground block truncate">UID {{ item.uId }}</span>
             </div>
@@ -381,13 +381,13 @@ defineExpose({ reset })
       <DialogHeader>
         <DialogTitle class="text-base">添加认证账号</DialogTitle>
         <DialogDescription class="text-xs">
-          可以通过 B 站弹幕一键认证登录，或粘贴已保存的快捷登录链接或认证凭据。
+          可以通过B站弹幕认证登录，或粘贴已保存的快捷登录链接或认证凭据。
         </DialogDescription>
       </DialogHeader>
 
       <div class="space-y-4 py-2 text-xs">
         <div class="p-3 rounded-lg border border-border bg-muted/30 space-y-2">
-          <div class="font-medium text-foreground">B 站弹幕一键认证</div>
+          <div class="font-medium text-foreground">B站弹幕认证</div>
           <p class="text-[11px] text-muted-foreground leading-relaxed">
             向指定直播间发送一次性认证弹幕即可完成登录，认证成功后将自动返回账户设置。
           </p>
@@ -397,7 +397,7 @@ defineExpose({ reset })
             @click="goToBiliAuth"
           >
             <ExternalLink class="size-3.5" />
-            前往弹幕一键认证
+            前往弹幕认证
           </Button>
         </div>
 

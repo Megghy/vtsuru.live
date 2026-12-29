@@ -86,7 +86,7 @@ export function extractUidFromCookie(cookie: string): string {
 }
 
 /**
- * 获取当前直播管理主账号的 B 站 UID（优先账号池主账号，回退 Cookie 中的 DedeUserID）
+ * 获取当前直播管理主账号的 B站 UID（优先账号池主账号，回退 Cookie 中的 DedeUserID）
  */
 export async function getMainManageUid(fallbackUid?: number | string): Promise<string> {
   const accountMgr = useBiliAccountManager()
@@ -244,9 +244,9 @@ export interface FaceAuthChallenge {
   isImageSrc: boolean
   /** 可直接在系统浏览器打开的认证链接 */
   externalUrl: string | null
-  /** 是否因接口未返回 data.qr 而回退到 B 站官方人脸认证中转页 */
+  /** 是否因接口未返回 data.qr 而回退到 B站官方人脸认证中转页 */
   isFallbackUrl: boolean
-  /** B 站返回的错误提示文案 */
+  /** B站返回的错误提示文案 */
   reason: string
 }
 
@@ -271,8 +271,8 @@ export function buildBiliFaceAuthUrl(uid: number | string): string {
 }
 
 /**
- * 统一判定 startLive 响应是否触发了 B 站人脸认证风控，并解析可展示的二维码内容。
- * B 站返回 60024 / 60043 或 need_face_auth=true 时，data.qr 通常是需要转成二维码的网页链接，
+ * 统一判定 startLive 响应是否触发了 B站人脸认证风控，并解析可展示的二维码内容。
+ * B站返回 60024 / 60043 或 need_face_auth=true 时，data.qr 通常是需要转成二维码的网页链接，
  * 部分风控场景下 data.qr 也可能为空，此时按官方中转页规则结合主播 UID 兜底拼接。
  */
 export function resolveStartLiveFaceAuth(

@@ -102,7 +102,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-4">
     <AccountPageHeader
-      title="我的棉花糖"
+      title="我的提问"
       subtitle="查看发给各主播的提问、主播回复与可追问记录（匿名提问仅对你本人可见）。"
     >
       <template #actions>
@@ -208,7 +208,7 @@ onMounted(() => {
 
       <Empty
         v-else-if="filteredThreads.length === 0"
-        :description="useQB.sendThreads.length === 0 ? '还没有发出过棉花糖' : '没有符合筛选条件的棉花糖'"
+        :description="useQB.sendThreads.length === 0 ? '还没有发出过提问' : '没有符合筛选条件的提问'"
         class="py-12 rounded-lg border border-dashed border-border"
       />
 

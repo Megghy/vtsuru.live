@@ -2,6 +2,8 @@
 import * as monaco from 'monaco-editor'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { getUserErrorMessage } from '@/shared/utils'
+
 import { configureMonacoEnvironment } from './monacoEnvironment'
 const {
   language,
@@ -56,7 +58,7 @@ onMounted(async () => {
     ready.value = true
   } catch (err) {
     console.error('Monaco 初始化失败:', err)
-    initError.value = (err as Error)?.message ?? String(err)
+    initError.value = getUserErrorMessage(err, '代码编辑器初始化失败，请刷新页面重试')
   }
 })
 

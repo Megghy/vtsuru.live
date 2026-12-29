@@ -431,7 +431,7 @@ async function testAudio(step: Extract<VtsMacroStep, { type: 'playAudio' }>) {
             v-if="isTauri()"
             size="icon-sm"
             variant="outline"
-            title="选择本地音频"
+            aria-label="选择本地音频"
             @click="pickLocalAudio"
           >
             <FolderOpen class="size-3.5" />
@@ -439,7 +439,7 @@ async function testAudio(step: Extract<VtsMacroStep, { type: 'playAudio' }>) {
           <Button
             size="icon-sm"
             variant="outline"
-            title="试听"
+            aria-label="试听音效"
             :disabled="!audioStep.url.trim() || testingAudio"
             @click="testAudio(audioStep)"
           >

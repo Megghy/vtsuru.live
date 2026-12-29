@@ -240,7 +240,7 @@ async function resendEmail() {
             >
               <Info class="size-4 shrink-0" />
               <AlertDescription class="ml-2">
-                如果长时间未收到邮件，请检查垃圾邮件文件夹，或点击下方按钮重新发送
+                如长时间未收到邮件，请检查垃圾邮件文件夹，或重新发送验证邮件。
               </AlertDescription>
             </Alert>
 

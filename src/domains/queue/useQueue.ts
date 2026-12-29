@@ -19,6 +19,7 @@ import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
 import { formatDanmakuPrice, getGiftPaymentDisplayMeta } from '@/shared/utils/danmakuGiftDisplay'
 import { normalizeTimestampMs, sortByQueueType } from '@/shared/utils/queue'
+import { formatUserError } from '@/shared/utils/userError'
 
 import { createQueueDanmaku } from './queueDanmaku'
 import { createQueueOperations } from './queueOperations'
@@ -257,9 +258,9 @@ export const useQueue = defineStore('queue', () => {
       if (data.code === 200) {
         return { ok: true, data: data.data ?? [] }
       }
-      window.$message.error(`无法获取队列数据: ${data.message}`)
+      window.$message.error(formatUserError('无法获取队列数据', data.message))
     } catch (err: any) {
-      window.$message.error(`获取队列数据失败: ${err.message || err}`)
+      window.$message.error(formatUserError('获取队列数据失败', err))
     } finally {
       if (showLoading) {
         isBatchLoading.value = false
@@ -307,9 +308,9 @@ export const useQueue = defineStore('queue', () => {
           }
           return data.data
         }
-        window.$message.error(`手动添加失败: ${data.message}`)
+        window.$message.error(formatUserError('手动添加失败', data.message))
       } catch (err: any) {
-        window.$message.error(`手动添加时出错: ${err.message || err}`)
+        window.$message.error(formatUserError('手动添加失败', err))
       }
       return null
     }
@@ -461,7 +462,7 @@ export const useQueue = defineStore('queue', () => {
       return
     }
     if (!item.user?.uid && !item.user?.oid) {
-      window.$message.error(`用户 [${item.user?.name}] 没有有效的 UID，无法拉黑`)
+      window.$message.error(`观众「${item.user?.name || '未知'}」缺少可识别的账号信息，无法拉黑`)
       return
     }
     markOperating(item.id, true)
@@ -471,10 +472,10 @@ export const useQueue = defineStore('queue', () => {
         window.$message.success(`[${item.user?.name}] 已添加到 B站黑名单`)
         await updateStatus(item, QueueStatus.Cancel)
       } else {
-        window.$message.error(`拉黑失败: ${data.message}`)
+        window.$message.error(formatUserError('拉黑失败', data.message))
       }
     } catch (err: any) {
-      window.$message.error(`拉黑时发生错误: ${err.message || err}`)
+      window.$message.error(formatUserError('拉黑失败', err))
     } finally {
       markOperating(item.id, false)
     }
@@ -497,7 +498,7 @@ export const useQueue = defineStore('queue', () => {
         window.$message.error(`队列功能${isEnabling ? '启用' : '禁用'}失败`)
       }
     } catch (err: any) {
-      window.$message.error(`队列功能${isEnabling ? '启用' : '禁用'}失败: ${err.message || err}`)
+      window.$message.error(formatUserError(`队列功能${isEnabling ? '启用' : '禁用'}失败`, err))
     }
   }
 
@@ -524,7 +525,7 @@ export const useQueue = defineStore('queue', () => {
       window.$message.error('排队规则保存失败')
     } catch (err: any) {
       settings.value = prevSetting
-      window.$message.error(`保存设置失败: ${err.message || err}`)
+      window.$message.error(formatUserError('保存设置失败', err))
     } finally {
       isBatchLoading.value = false
     }

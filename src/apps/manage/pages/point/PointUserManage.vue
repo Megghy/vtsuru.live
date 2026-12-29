@@ -264,7 +264,7 @@ async function refresh() {
         pn.value = maxPage
       }
     } else {
-      message.error(res.message || '获取用户失败')
+      message.error(getUserErrorMessage(res.message, '获取用户失败'))
     }
   } catch (err) {
     if (seq === fetchSeq) {
@@ -499,7 +499,7 @@ async function submitBatchAdjust() {
       clearSelection()
       void refresh()
     } else {
-      message.error(res.message || '批量调分失败')
+      message.error(getUserErrorMessage(res.message, '批量调分失败'))
     }
   } catch (err) {
     message.error(getUserErrorMessage(err, '批量调分失败'))
@@ -639,7 +639,7 @@ async function submitCsvAdjust() {
       }
       void refresh()
     } else {
-      message.error(res.message || 'CSV 导入调分失败')
+      message.error(getUserErrorMessage(res.message, 'CSV 导入调分失败'))
     }
   } catch (err) {
     message.error(getUserErrorMessage(err, 'CSV 导入调分失败'))
@@ -697,7 +697,7 @@ async function exportData() {
   try {
     const res = await getApiPointGetAllUsers()
     if (res.code !== 200 || !res.data) {
-      message.error(res.message || '获取导出数据失败')
+      message.error(getUserErrorMessage(res.message, '获取导出数据失败'))
       return
     }
     const kw = debouncedSearchKeyword.value.trim().toLowerCase()
@@ -1226,7 +1226,7 @@ onMounted(() => {
           >
             <BiliUserSelector
               v-model:value="addPointTarget"
-              placeholder="请输入 B 站用户 UID"
+              placeholder="请输入 B站用户 UID"
               @user-info-loaded="(userInfo) => (selectedTargetUserName = userInfo?.name)"
             />
           </FormField>

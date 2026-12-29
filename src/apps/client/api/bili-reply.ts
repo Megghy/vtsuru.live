@@ -1,7 +1,7 @@
 import { biliPostFormJson } from './bili-auth-http'
 
 /**
- * 在 B 站视频评论区发表一级评论（需要主播/UP主 Cookie）
+ * 在 B站视频评论区发表一级评论（需要主播/UP主 Cookie）
  * @param aid 视频 AV 号（oid）
  * @param message 评论正文（最多 1000 字符）
  * @returns 新发表评论的 rpid

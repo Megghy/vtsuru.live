@@ -4,6 +4,7 @@ import { computed, ref, toValue } from 'vue'
 import { deleteApiFilesDeleteId, getApiFilesList } from '@/api/generated/file/file'
 import type { APIFileModel, FileKind } from '@/api/generated/model'
 import { unwrapOk } from '@/api/query'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import type { FileRefEntry } from './editorResources'
 
@@ -98,7 +99,7 @@ export function useBuilderResources(options: UseBuilderResourcesOptions) {
       allFiles.value = addedDuringLoad.length ? [...fetched, ...addedDuringLoad] : fetched
     } catch (error) {
       if (generation !== loadGeneration) return
-      loadError.value = (error as Error).message || String(error)
+      loadError.value = getUserErrorMessage(error, '加载资源失败')
       options.notifyError(loadError.value)
     } finally {
       if (generation === loadGeneration) isLoading.value = false
@@ -119,7 +120,7 @@ export function useBuilderResources(options: UseBuilderResourcesOptions) {
       allFiles.value = allFiles.value.filter((file) => file.id !== resource.id)
       options.notifySuccess('资源已删除')
     } catch (error) {
-      options.notifyError((error as Error).message || String(error))
+      options.notifyError(getUserErrorMessage(error, '删除资源失败'))
       throw error
     } finally {
       deletingId.value = null

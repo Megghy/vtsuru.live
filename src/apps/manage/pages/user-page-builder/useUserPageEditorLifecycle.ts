@@ -3,6 +3,7 @@ import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
 import type { UserPagesSettings } from '@/domains/user-page/types'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { deepCloneJson, estimateUtf8Bytes, stableStringify } from './editorHelpers'
 import { collectFileRefsFromSettings, normalizeRichTextImagesFile } from './editorResources'
@@ -40,7 +41,7 @@ function createInitializer(core: UserPageEditorCore, loadState: () => Promise<vo
       core.clearHistory()
       core.loadStatus.value = 'ready'
     } catch (error) {
-      core.error.value = (error as Error).message || String(error)
+      core.error.value = getUserErrorMessage(error, '加载主页配置失败，请重试')
       core.loadStatus.value = 'error'
     } finally {
       core.isLoading.value = false

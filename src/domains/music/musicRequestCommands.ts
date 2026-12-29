@@ -292,7 +292,7 @@ export function createMusicRequestCommands({
     try {
       const isGuard = (danmaku.guard_level ?? 0) > 0
 
-      // 1. 站点 B 站黑名单（仅后台记录，OBS 公屏静默）
+      // 1. 站点B站黑名单（仅后台记录，OBS 公屏静默）
       if (isLoggedIn.value && accountInfo.value?.biliBlackList) {
         const ouid = GuidUtils.toOuid(danmaku.uid, danmaku.open_id)
         if (ouid && accountInfo.value.biliBlackList[ouid]) {

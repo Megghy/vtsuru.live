@@ -16,12 +16,35 @@ export const DEMO_READ_ONLY_HEADER = 'X-VTsuru-Demo-ReadOnly'
 type DemoReadOnlyHandler = (message: string) => void
 let demoReadOnlyHandler: DemoReadOnlyHandler | null = null
 
+const DEFAULT_DEMO_READ_ONLY_MESSAGE = '当前为体验模式，注册后可保存修改'
+const demoReadOnlyResponses = new WeakSet<object>()
+
+export class DemoReadOnlyError extends Error {
+  constructor(message = DEFAULT_DEMO_READ_ONLY_MESSAGE) {
+    super(message || DEFAULT_DEMO_READ_ONLY_MESSAGE)
+    this.name = 'DemoReadOnlyError'
+  }
+}
+
+export function isDemoReadOnlyError(error: unknown): error is DemoReadOnlyError {
+  return error instanceof DemoReadOnlyError
+}
+
+export function isDemoReadOnlyResponse(resp: unknown): boolean {
+  return Boolean(resp && typeof resp === 'object' && demoReadOnlyResponses.has(resp))
+}
+
 export function registerDemoReadOnlyHandler(handler: DemoReadOnlyHandler | null) {
   demoReadOnlyHandler = handler
 }
 
 export function unwrapOk<T>(resp: { code: number; message?: string; data: T }, failMessage: string): T {
-  if (resp.code !== 200) throw new Error(resp.message || failMessage)
+  if (resp.code !== 200) {
+    if (isDemoReadOnlyResponse(resp)) {
+      throw new DemoReadOnlyError(resp.message || DEFAULT_DEMO_READ_ONLY_MESSAGE)
+    }
+    throw new Error(resp.message || failMessage)
+  }
   return resp.data
 }
 
@@ -90,7 +113,7 @@ function toQueryRequestError(error: unknown, didTimeout: boolean) {
 
 async function readResponseJson<T>(response: Response): Promise<T> {
   const isDemoBlocked = response.headers.get(DEMO_READ_ONLY_HEADER) === '1'
-  const fallbackDemoMsg = '当前为演示模式，注册后可保存修改'
+  const fallbackDemoMsg = DEFAULT_DEMO_READ_ONLY_MESSAGE
   const text = await response.text()
   if (text) {
     try {
@@ -104,6 +127,9 @@ async function readResponseJson<T>(response: Response): Promise<T> {
             (parsed as { data?: { demoReadOnly?: unknown } }).data?.demoReadOnly === true,
         )
       if (hasDemoFlag) {
+        if (parsed && typeof parsed === 'object') {
+          demoReadOnlyResponses.add(parsed)
+        }
         const msg =
           parsed && typeof parsed === 'object' && 'message' in parsed && typeof (parsed as { message?: unknown }).message === 'string'
             ? (parsed as { message: string }).message
@@ -186,7 +212,7 @@ export async function QueryPatchAPI<T>(
   try {
     url = new URL(urlString.toString())
   } catch {
-    throw new Error(`无效的API地址: ${urlString}`)
+    throw new Error('请求地址无效')
   }
   return QueryAPIInternal<APIRoot<T>>(
     url,
@@ -225,7 +251,7 @@ async function QueryPostAPIWithParamsInternal<T>(
   try {
     url = new URL(urlString.toString())
   } catch {
-    throw new Error(`无效的API地址: ${urlString}`)
+    throw new Error('请求地址无效')
   }
   url.search = getParams(params, url.toString())
   const h = buildAuthHeaders(headers, url.toString())
@@ -324,7 +350,7 @@ async function QueryGetAPIInternal<T>(
     try {
       url = new URL(urlString.toString())
     } catch {
-      throw new Error(`无效的API地址: ${urlString}`)
+      throw new Error('请求地址无效')
     }
     url.search = getParams(params, url.toString())
     const h = buildAuthHeaders(headers, url.toString())

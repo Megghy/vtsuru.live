@@ -69,6 +69,7 @@ function goToPage() {
               <Button
                 size="icon-xs"
                 :variant="isPaused ? 'default' : 'outline'"
+                :aria-label="isPaused ? '恢复朗读' : '暂停朗读'"
                 @click="speechService.togglePause()"
               >
                 <component
@@ -87,6 +88,7 @@ function goToPage() {
               <Button
                 size="icon-xs"
                 variant="outline"
+                aria-label="跳过当前朗读"
                 :disabled="!speechState.isSpeaking"
                 @click="speechService.skipCurrent()"
               >
@@ -101,6 +103,7 @@ function goToPage() {
               <Button
                 size="icon-xs"
                 variant="destructive"
+                aria-label="停止朗读并清空队列"
                 @click="speechService.stopSpeech()"
               >
                 <MicOff class="size-3.5" />
@@ -115,6 +118,7 @@ function goToPage() {
                 size="icon-xs"
                 variant="ghost"
                 class="text-muted-foreground"
+                aria-label="打开读弹幕页面"
                 @click="goToPage"
               >
                 <Mic class="size-3.5" />

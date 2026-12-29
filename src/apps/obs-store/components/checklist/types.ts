@@ -41,7 +41,7 @@ export const CHECKLIST_TEMPLATES: ChecklistTemplate[] = [
     subtitle: 'TALK TOPICS',
     items: [
       { text: '开场闲聊与近况分享', status: 'done' },
-      { text: '读棉花糖 & 弹幕互动', status: 'active' },
+      { text: '读提问箱 & 弹幕互动', status: 'active' },
       { text: '本周趣事与热点吐槽', status: 'pending' },
       { text: '下播预告与晚安环节', status: 'pending' },
     ],
@@ -83,7 +83,7 @@ export const DEFAULT_CHECKLIST_STATE: ChecklistState = {
   subtitle: 'STREAM PLAN',
   items: [
     { id: 'chk_init_1', text: '开场闲聊与近况分享', status: 'done' },
-    { id: 'chk_init_2', text: '读棉花糖 & 观众问答', status: 'active' },
+    { id: 'chk_init_2', text: '读提问箱 & 观众问答', status: 'active' },
     { id: 'chk_init_3', text: '歌回 / 游戏主环节', status: 'pending' },
     { id: 'chk_init_4', text: '舰长感谢与下播预告', status: 'pending' },
   ],

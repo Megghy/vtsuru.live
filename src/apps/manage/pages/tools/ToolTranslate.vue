@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const message = useMessage()
 
@@ -46,7 +46,7 @@ async function doTranslate() {
       chars: sourceText.value.length,
     })
   } catch (e: any) {
-    message.error(`翻译失败: ${e?.message ?? e}`)
+    message.error(formatUserError('翻译失败', e))
   }
 }
 

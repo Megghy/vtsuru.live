@@ -193,7 +193,7 @@ export const SongListTemplateMap: TemplateMapType = {
     ],
   },
   traditional: {
-    name: '列表（较推荐）',
+    name: '经典列表',
     settingName: 'Template.SongList.Traditional',
     component: markRaw(
       defineAsyncComponent(async () => import('@/domains/song-list/templates/TraditionalSongListTemplate.vue')),
@@ -292,7 +292,7 @@ export const SongListTemplateMap: TemplateMapType = {
     ],
   },
   compact: {
-    name: '紧凑列表（大曲库）',
+    name: '紧凑列表',
     component: markRaw(
       defineAsyncComponent(async () => import('@/domains/song-list/templates/CompactSongListTemplate.vue')),
     ),

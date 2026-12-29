@@ -25,6 +25,8 @@ import {
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
 import { useDanmakuWindow } from '@/apps/client/store/useDanmakuWindow'
 import { DEFAULT_OVERLAY_POSITION } from '@/apps/client/utils/overlayWindow'
@@ -122,7 +124,7 @@ async function refreshMonitors() {
       layout.value.dockMonitorName = getMonitorKey(list[resolvedIndex], resolvedIndex)
     }
   } catch (err) {
-    toast.error('获取显示器信息失败', { description: String(err) })
+    toast.error('获取显示器信息失败', { description: getClientErrorMessage(err, '请稍后重试') })
   } finally {
     isLoadingMonitors.value = false
   }

@@ -148,7 +148,7 @@ const accountOptions = computed(() => {
       :step="step"
     />
 
-    <!-- OBS 商店组件联动 -->
+    <!-- OBS 组件库联动 -->
     <ObsWidgetSettings
       v-else-if="step.actionType === ActionType.OBS_WIDGET_ACTION"
       :step="step"

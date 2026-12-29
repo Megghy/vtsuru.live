@@ -34,6 +34,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import {
   getObsColorPreset,
@@ -168,7 +169,7 @@ async function handleLutFileSelected(e: Event) {
     }, true)
     toast.success(`已上传 LUT 文件：${file.name}`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导入 LUT 失败（也可在下方直接填写本机路径）')
+    toast.error(getUserErrorMessage(err, '导入 LUT 失败，也可在下方直接填写本机路径'))
   } finally {
     uploadingLut.value = false
   }
@@ -377,7 +378,7 @@ async function handleShaderFileSelected(e: Event) {
         <SettingRow
           variant="none"
           title="3D LUT 电影调色 (.cube / .png)"
-          description="连接桌面客户端可自动落盘内置与云端 LUT"
+          description="连接桌面客户端可自动下载并配置内置与云端 LUT"
         >
           <Switch
             :model-value="cfg.lut.enabled"

@@ -174,7 +174,7 @@ async function handleExtractFanFacts() {
   try {
     const res = await aiJobs.startExtractLive(liveInfo.value.live.liveId)
     if (res.error) {
-      message.error(res.error)
+      message.error(getUserErrorMessage(res.error, '提取粉丝线索失败'))
       return
     }
     if (res.job?.status === 'succeeded' && res.job.extractResult) {
@@ -198,7 +198,7 @@ async function handleResolveExtractedFact(ouid: string, factId: string, accept: 
     }
     message.success(accept ? '已采纳写入粉丝档案' : '已忽略该线索')
   } else {
-    message.error(res.message || '操作失败')
+    message.error(getUserErrorMessage(res.message, '操作失败'))
   }
 }
 

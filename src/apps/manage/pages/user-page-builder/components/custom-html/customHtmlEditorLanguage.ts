@@ -46,7 +46,7 @@ export const VTSURU_SDK_METHODS = [
     await: true,
     returns: 'Promise<VtsuruPageContext>',
     snippet: 'const ctx = await vtsuru.getContext()',
-    doc: '当前主播、公开 B 站资料、主题与页面信息。',
+    doc: '当前主播、公开 B站资料、主题与页面信息。',
   },
   {
     name: 'getSongs',
@@ -73,7 +73,7 @@ export const VTSURU_SDK_METHODS = [
     await: true,
     returns: 'Promise<{ weeks, reserves, liveRoomUrl }>',
     snippet: 'const schedule = await vtsuru.getSchedule()',
-    doc: '主播日程与 B 站直播预约。',
+    doc: '主播日程与 B站直播预约。',
   },
   {
     name: 'getCheckInRanking',

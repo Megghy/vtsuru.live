@@ -4,6 +4,8 @@ import { Flame, FolderOpen, Loader2, Play, Scissors, Square, Trash2 } from 'luci
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useStreamClipRecorder } from '@/apps/client/store/useStreamClipRecorder'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -39,7 +41,7 @@ async function handleToggleBuffer() {
       await recorder.startBuffer()
     }
   } catch (err) {
-    toast.error('操作失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('操作失败', { description: getClientErrorMessage(err, '请检查直播状态与 FFmpeg 配置') })
   }
 }
 
@@ -48,7 +50,7 @@ async function handleSaveClip() {
     await recorder.saveClip(clipLabel.value.trim() || '高光切片', Number(clipDuration.value))
     clipLabel.value = ''
   } catch (err) {
-    toast.error('保存切片失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('保存切片失败', { description: getClientErrorMessage(err, '请确认缓冲已运行且目录可写') })
   }
 }
 
@@ -264,6 +266,7 @@ async function pickOutputDir() {
                 variant="ghost"
                 size="icon-sm"
                 class="text-muted-foreground hover:text-destructive"
+                aria-label="移除切片记录"
                 @click="recorder.removeClipRecord(clip.id)"
               >
                 <Trash2 class="size-3.5" />

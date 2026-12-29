@@ -9,7 +9,7 @@ import { ImagePreview } from '@/shared/ui/image-preview'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Switch } from '@/shared/ui/switch'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const props = defineProps<{ show: boolean; sourceUrl: string | null }>()
 const emit = defineEmits<{ confirm: [blob: Blob]; cancel: [] }>()
@@ -85,7 +85,7 @@ async function process() {
     resultUrl.value = URL.createObjectURL(result)
     if (fallbackNotice.value) message.warning(fallbackNotice.value)
   } catch (e: any) {
-    message.error(`处理失败: ${e?.message ?? e}`)
+    message.error(formatUserError('处理失败', e))
   } finally {
     processing.value = false
   }
@@ -304,7 +304,7 @@ function cancel() {
               v-else
               class="text-xs text-muted-foreground"
             >
-              {{ processing ? '处理中...' : '点击下方按钮开始' }}
+              {{ processing ? '处理中...' : '尚未开始处理' }}
             </span>
           </div>
         </div>

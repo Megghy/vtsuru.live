@@ -13,6 +13,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const selected = defineModel<ShippingAddressInfo | undefined>({ required: true })
@@ -81,7 +82,7 @@ async function getArea() {
     if (!res.ok) throw new Error('获取地区数据失败')
     areas.value = { createAt: Date.now(), data: await res.json() }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载省市区数据失败')
+    toast.error(getUserErrorMessage(err, '加载省市区数据失败'))
   } finally {
     loadingAreas.value = false
   }
@@ -139,7 +140,7 @@ async function save() {
       headers: Object.fromEntries(await useAuth.getBiliAuthHeaders()),
     })
     if (data.code !== 200) {
-      toast.error(`保存失败: ${data.message}`)
+      toast.error(formatUserError('保存失败', data.message))
       return
     }
     toast.success('地址已保存')

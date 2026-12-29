@@ -296,7 +296,7 @@ function toggleGiftWindow() {
               {{ webfetcher.state === 'connected' ? '运行中' : '已断开' }}
             </Badge>
           </div>
-          <div class="text-xs font-semibold text-foreground">EventFetcher</div>
+          <div class="text-xs font-semibold text-foreground">事件采集</div>
           <div class="text-xs text-muted-foreground mt-0.5">
             模式: {{ webfetcher.webfetcherType === 'direct' ? '直连' : '开放平台' }}
           </div>

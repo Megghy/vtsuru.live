@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { fetchPublicRankings, type PublicRankingsResult } from '@/api/publicStats'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import PublicStatsRankingView from './PublicStatsRankingView.vue'
 
@@ -43,7 +44,7 @@ watch(
     try {
       result.value = await fetchPublicRankings(uid, 'danmaku', { days, limit })
     } catch (err) {
-      errorText.value = err instanceof Error ? err.message : '加载弹幕活跃榜失败'
+      errorText.value = getUserErrorMessage(err, '加载弹幕活跃榜失败')
     } finally {
       loading.value = false
     }

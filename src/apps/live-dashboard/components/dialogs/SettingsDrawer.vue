@@ -143,7 +143,7 @@ function resetToolbarOrder() {
           v-if="isTauri()"
           variant="none"
           title="进入中控台自动收起侧栏"
-          description="自动折叠客户端左侧菜单以释放栏位宽度，切离时恢复"
+          description="自动折叠桌面客户端左侧菜单，切离时恢复"
         >
           <Switch v-model="dashboard.settings.autoCollapseClientSidebar" />
         </SettingRow>
@@ -313,7 +313,11 @@ function resetToolbarOrder() {
         <Separator />
         <div class="font-semibold">本地记录</div>
         <div class="text-xs text-muted-foreground">
-          事件保存在当前浏览器，清除浏览器数据会一并删除。{{
+          {{
+            isTauri()
+              ? '事件保存在本地，清理应用数据会一并删除。'
+              : '事件保存在当前浏览器，清除浏览器数据会一并删除。'
+          }}{{
             dashboard.historyRange ? '导出范围为当前选择的时间段。' : ''
           }}
         </div>

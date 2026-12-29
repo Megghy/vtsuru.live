@@ -159,10 +159,10 @@ onUnmounted(() => {
   <div class="space-y-4 w-full">
     <ManagePageHeader
       title="日程表管理"
-      subtitle="安排直播预告与周程计划，支持 B 站预约自动同步、多周复制、iCal 日历订阅与自定义展示"
+      subtitle="安排直播预告与周程计划，支持 B站预约自动同步、多周复制、iCal 日历订阅与自定义展示"
       :function-type="FunctionTypes.Schedule"
       :links="[
-        { label: '日程表展示页链接', value: schedulePageUrl, openable: true },
+        { label: '公开日程页链接', value: schedulePageUrl, openable: true },
         { label: '订阅链接', value: scheduleSubscribeUrl, description: '可导入日历应用自动更新' },
       ]"
     >
@@ -175,7 +175,7 @@ onUnmounted(() => {
             prompt="帮我看看这周和下周的直播日程，准备安排或调整一下排班"
           />
           <Button as-child variant="outline" size="xs">
-            <RouterLink :to="{ name: 'obs-store-schedule-manage' }">直播日程 OBS 挂件</RouterLink>
+            <RouterLink :to="{ name: 'obs-store-schedule-manage' }">直播日程 OBS 组件</RouterLink>
           </Button>
           <Button
             size="xs"

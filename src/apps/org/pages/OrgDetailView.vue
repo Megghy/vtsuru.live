@@ -50,7 +50,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { postOrgRenameLegacy, postOrgUpdate } from '../api'
 import OrgAdminGate from '../components/OrgAdminGate.vue'
@@ -240,7 +240,7 @@ async function saveOrgInfo() {
     showEditModal.value = false
     await loadOrgInfo()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '更新失败')
+    toast.error(getUserErrorMessage(err, '更新失败'))
   } finally {
     savingEdit.value = false
   }
@@ -252,7 +252,7 @@ async function handleLeaveOrg() {
     toast.success('已退出组织')
     router.push({ name: 'org-index' })
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '退出失败')
+    toast.error(getUserErrorMessage(err, '退出失败'))
   }
 }
 
@@ -268,7 +268,7 @@ async function handleDissolveOrg() {
     showDissolveDialog.value = false
     router.push({ name: 'org-index' })
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '解散失败')
+    toast.error(getUserErrorMessage(err, '解散失败'))
   } finally {
     dissolving.value = false
   }

@@ -1,6 +1,6 @@
 ---
 title: OBS 场景编辑器指南
-description: 在网页画布里管理多场景、全局常驻层、原生 OBS 本地源分层顺序和 VTube Studio 机位联动。
+description: 在网页画布中管理多场景、全局常驻层、原生 OBS 本地源分层顺序和 VTube Studio 机位联动。
 category: obs
 order: 1
 badge: 核心
@@ -13,36 +13,34 @@ manageRoute: manage-obsSceneEditor
 manageLabel: 打开场景编辑器
 ---
 
-以前开播最让人头疼的，就是在 OBS 里拉十几个零散浏览器源——想把立绘往前挪一层、把边框调小两像素，或者切个“闲聊 / 游戏 / 歌回”场景，得在 OBS 里点到手酸。**OBS 场景编辑器**就是为了省掉这套体力活做的：你在网页里像做海报一样摆好图层，OBS 里挂着它就够了。
+**OBS 场景编辑器** 将多场景布局、OBS 组件与原生本地源集中到一个网页画布中编排。完成排版后，仅需在 OBS 中接入对应浏览器源即可同步画面。
 
 <DocFigure
   src="/docs-images/obs-scene-editor.png"
   title="OBS 场景编辑器工作台（/manage/obs-scene-editor）"
   badge="实机界面"
-  caption="左侧管理子场景与图层分组，中间实时拖拽排版，右侧调整分辨率、切场过渡与 OBS 原生滤镜"
+  caption="左侧管理子场景与图层分组，中间拖拽排版，右侧调整分辨率、切场过渡与 OBS 原生滤镜"
 />
 
 ## 子场景与全局层
 
-编辑器把画面拆成两块来管：
+编辑器将画面拆分为两层结构：
 
-1. **子场景（Scenes）**：对应你不同直播时段的不同排版，比如「开播待机」「杂谈闲聊」「游戏主画面」「歌回」。切场景时对应布局整体切换。
-2. **全局层（Global Layers）**：不管切到哪个子场景都稳稳留在画面上的元素——台标 Logo、常驻 BGM 歌名条、防挡提醒框放这就行，不用每个场景复制一遍。
+1. **子场景（Scenes）**：对应不同直播时段的排版，如「开播待机」「杂谈闲聊」「游戏主画面」「歌回」。切换场景时对应布局整体切换。
+2. **全局层（Global Layers）**：跨子场景常驻的画面元素（如台标、常驻歌名条、提醒框），无需在每个子场景中重复放置。
 
-<DocCallout type="tip" title="组（Group）与异形遮罩">
-  图层太多乱掉时可以直接建 Group 折叠管理；任意图层都支持缩放、裁切、透明度以及圆角/异形遮罩，改完保存后 OBS 画面会同步跟上。
+<DocCallout type="tip" title="分组（Group）与遮罩">
+  图层较多时可通过 Group 折叠管理；任意图层均支持缩放、裁切、透明度以及圆角或异形遮罩，保存后 OBS 画面自动同步。
 </DocCallout>
 
 ## 原生本地源与「夹心分层」
 
-纯网页图层好排，但很多时候我们需要**把本地采集的 VTube Studio 模型或游戏窗口夹在两层网页装饰中间**（比如：动态背景在最底 → **你的皮套/游戏画面** → 弹幕机和前景框在最顶）。
-
-这时只要在子场景顶层放一个 **`obs-source`（原生 OBS 源）** 图层作为分层边界：
+当需要将本地采集的 VTube Studio 模型或游戏窗口置于两层网页装饰之间（如：动态背景 → **模型/游戏画面** → 弹幕机与前景框）时，在子场景顶层添加 **`obs-source`（原生 OBS 源）** 图层作为分层边界即可：
 
 <DocFigure
   title="夹心分层渲染示意图"
   badge="自动槽位分配"
-  caption="编辑器按原生 OBS 源的位置自动切分网页渲染段，OBS 内排好 Z 轴夹心顺序，切场不销毁浏览器源"
+  caption="编辑器按原生 OBS 源的位置切分网页渲染段，OBS 内自动排好 Z 轴顺序，切场不销毁浏览器源"
 >
   <svg viewBox="0 0 720 200" class="w-full h-auto" role="img" aria-label="OBS 夹心分层示意图">
     <rect x="40" y="20" width="640" height="36" rx="8" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.2" />
@@ -54,24 +52,24 @@ manageLabel: 打开场景编辑器
     <rect x="40" y="124" width="640" height="36" rx="8" fill="var(--muted)" stroke="var(--border)" stroke-width="1.2" />
     <text x="60" y="147" font-size="12" font-weight="600" fill="var(--foreground)">底层 Web 槽位 (slot=0)</text>
     <text x="660" y="147" text-anchor="end" font-size="11" fill="var(--muted-foreground)">动态背景 · 直播间底图 · 氛围特效</text>
-    <text x="360" y="185" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">无原生源时退化为单个浏览器源；存在原生源时由桌面端经 OBS WebSocket 自动排好层级顺序</text>
+    <text x="360" y="185" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">无原生源时退化为单个浏览器源；存在原生源时由桌面客户端经 OBS WebSocket 自动排好层级顺序</text>
   </svg>
 </DocFigure>
 
-### 原生源两种控制玩法
+### 原生源控制模式
 
-选中 `obs-source` 图层后，可以在右侧检查器挑一种控制方式：
+选中 `obs-source` 图层后，可在右侧检查器选择控制方式：
 
-* **OBS Transform（默认）**：你在网页画布里把皮套框拖大、移到右下角、裁切掉多余边缘，OBS 里的对应来源就会以中心对齐 `1:1` 同步移动缩放。
-* **VTS Preset（机位联动）**：OBS 源本身全屏铺满不动，每次切换子场景（比如从「闲聊」切去「打游戏」），画面通过桌面客户端本地 RPC 自动让 VTube Studio 切换对应**机位预设、表情或热键/宏**，皮套自己切到角落。
+* **OBS Transform（默认）**：在网页画布中拖动、缩放或裁切该图层时，OBS 内对应来源将以中心对齐 `1:1` 同步变换。
+* **VTS Preset（机位联动）**：OBS 源保持全屏铺满，每次切换子场景时，由桌面客户端本地 RPC 驱动 VTube Studio 切换对应的**机位预设、表情或热键/宏**。
 
-<DocCallout type="warning" title="关于 obs-source 的放置规则">
-  为了保证 Z 轴切片顺序清晰，<code>obs-source</code> 只能放在子场景顶层，不能塞进 Group 分组里，也不能放进全局层；另外，想要自动排序和 VTS 联动，需要保持桌面客户端在线。
+<DocCallout type="warning" title="obs-source 放置限制">
+  为确保 Z 轴切分顺序准确，<code>obs-source</code> 仅可置于子场景顶层，不可放入 Group 分组或全局层；自动排序与 VTS 联动需保持桌面客户端在线。
 </DocCallout>
 
 <DocActionBar
-  title="进画布里试试手？"
-  description="打开 OBS 场景编辑器，拖几个挂件摆出你的直播间模板。"
+  title="进入场景编辑器"
+  description="打开 OBS 场景编辑器编排直播间多场景与图层。"
   route-name="manage-obsSceneEditor"
   button-text="打开 OBS 场景编辑器"
 />

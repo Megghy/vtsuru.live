@@ -35,7 +35,7 @@ export interface CreateBiliReserveResult {
 }
 
 /**
- * 创建 B 站直播预约（使用主播主账号 Cookie）
+ * 创建B站直播预约（使用主播主账号 Cookie）
  * @param title 预约标题（建议 ≤ 20 字）
  * @param livePlanStartTime 计划开播秒级 Unix 时间戳（需晚于当前时间至少 10 分钟）
  * @param options 可选配置：是否同步发布预约动态
@@ -80,7 +80,7 @@ export async function createBiliLiveReserve(
 }
 
 /**
- * 取消 / 撤销 B 站直播预约
+ * 取消 / 撤销B站直播预约
  */
 export async function cancelBiliLiveReserve(sid: number): Promise<void> {
   if (!sid || sid <= 0) throw new Error('无效的预约 SID')
@@ -101,7 +101,7 @@ export async function cancelBiliLiveReserve(sid: number): Promise<void> {
 }
 
 /**
- * 查询自己当前的 B 站空间直播预约列表
+ * 查询自己当前的B站空间直播预约列表
  */
 export async function fetchMyBiliReserves(): Promise<
   Array<{ sid: number; name: string; livePlanStartTime: number; total: number; state: number }>

@@ -15,6 +15,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import ClientMinVersionNotice from '@/apps/client/components/ClientMinVersionNotice.vue'
 import {
   isSessionCapturedInObs,
@@ -66,7 +68,7 @@ async function handleToggleDesktopMute() {
     const muted = await audio.toggleObsDesktopAudioMute()
     toast.success(muted ? '已静音全局桌面音频，避免连麦与提示音漏进直播间' : '已恢复 OBS 全局桌面音频')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换桌面音频静音状态失败', 'obs'))
   } finally {
     togglingDesktopMute.value = false
   }
@@ -83,7 +85,7 @@ async function handleAddToObs(session: AudioSessionInfo) {
     if (res.ok) toast.success(res.message)
     else toast.warning(res.message)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '添加到 OBS 分轨失败', 'obs'))
   } finally {
     addingPid.value = null
   }
@@ -95,7 +97,7 @@ async function handleSessionVolume(pid: number, values: number[] | undefined) {
   try {
     await audio.setSessionVolume(pid, val / 100)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '调节应用音量失败', 'audio'))
   }
 }
 
@@ -103,7 +105,7 @@ async function handleSessionMute(session: AudioSessionInfo) {
   try {
     await audio.setSessionMute(session.pid, !session.muted)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换应用静音失败', 'audio'))
   }
 }
 
@@ -113,7 +115,7 @@ async function handleObsMute(item: ObsAudioInputDetail) {
     item.muted = nextMuted
     await obs.setInputMute(item.inputName, nextMuted)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换 OBS 音轨静音失败', 'obs'))
   }
 }
 
@@ -125,7 +127,7 @@ async function handleObsVolume(item: ObsAudioInputDetail, values: number[] | und
     item.volumeMul = mul
     await obs.setInputVolume(item.inputName, mul)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '调节 OBS 音轨音量失败', 'obs'))
   }
 }
 
@@ -133,7 +135,7 @@ async function handleTrackToggle(item: ObsAudioInputDetail, track: '1' | '2' | '
   try {
     await audio.setObsInputTracks(item.inputName, { [track]: checked === true })
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '切换 OBS 音轨路由失败', 'obs'))
   }
 }
 
@@ -142,7 +144,7 @@ async function handleMonitorChange(item: ObsAudioInputDetail, value: unknown) {
   try {
     await audio.setObsInputMonitorType(item.inputName, value as ObsAudioMonitorType)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '更新监听模式失败', 'obs'))
   }
 }
 </script>

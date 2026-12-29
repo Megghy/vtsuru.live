@@ -129,7 +129,7 @@ const poolCountBadge = computed(() => {
     >
       <ClientPageHeader
         title="账号与凭据"
-        description="统一管理主播 B 站主凭据、自动化多账号池以及本地音乐平台账号凭据"
+        description="统一管理主播 B站主凭据、自动化多账号池以及本地音乐平台账号凭据"
       >
         <template #actions>
           <div class="flex items-center gap-2 flex-wrap justify-end">
@@ -172,7 +172,7 @@ const poolCountBadge = computed(() => {
       size="sm"
     >
       <AlertDescription>
-        当前处于网页模式，B 站账号扫码登录与本地直连巡检仅支持在桌面客户端中进行。
+        当前处于网页模式，B站账号扫码登录与本地直连巡检仅支持在桌面客户端中进行。
       </AlertDescription>
     </Alert>
 
@@ -218,7 +218,7 @@ const poolCountBadge = computed(() => {
         >
           <div>
             <span class="font-medium text-foreground mr-1.5">主播核心凭据:</span>
-            用于直播管理（开播/关播/改标题分区）、房间禁言、获取弹幕流以及本地 B 站音频检索与直解。
+            用于直播管理（开播/关播/改标题分区）、房间禁言、获取弹幕流以及本地 B站音频检索与直解。
           </div>
           <Badge
             variant="outline"
@@ -246,7 +246,7 @@ const poolCountBadge = computed(() => {
         >
           <div>
             <span class="font-medium text-foreground mr-1.5">自动化账号池:</span>
-            可添加任意多个 B 站账号，用于欢迎进场、感谢礼物、自动回复、定时弹幕等自动化操作的分流与代发。
+            可添加任意多个 B站账号，用于欢迎进场、感谢礼物、自动回复、定时弹幕等自动化操作的分流与代发。
           </div>
           <Badge
             variant="outline"

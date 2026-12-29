@@ -56,7 +56,7 @@ it('uses the real audio composable in Pinia scope and requests capture only on e
   await driver.start()
   expect(mocks.capture).toHaveBeenCalledOnce()
   expect(driver.running).toBe(false)
-  expect(driver.statusError).toContain('Permission denied')
+  expect(driver.statusError).toContain('麦克风权限')
   expect(warn.mock.calls.flat().join(' ')).not.toContain('onMounted')
   expect(warn.mock.calls.flat().join(' ')).not.toContain('onScopeDispose')
 })

@@ -5,7 +5,10 @@ import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { SetFunctionEnabled, SaveSetting, useAccount } from '@/api/account'
+import { DemoReadOnlyError } from '@/api/query'
 import {
   getApiCheckinAdminUsers,
   postApiCheckinAdminReset,
@@ -87,6 +90,7 @@ function normalizeCheckInPointSetting(raw?: Partial<SettingPoint> | null): Setti
 const {
   draft: serverSetting,
   canEdit,
+  isDirty,
   isSaving: isLoading,
   saveDraft,
 } = useSettingDraft<SettingPoint>({
@@ -94,6 +98,7 @@ const {
   normalize: normalizeCheckInPointSetting,
   canEdit: () => Boolean(accountInfo.value?.settings?.point),
   onSave: (payload) => SaveSetting('Point', payload),
+  guardMessage: '云端签到积分规则有未保存的修改，离开后将会丢失，确定离开吗？',
 })
 
 async function updateServerSettings(showSuccessToast = true) {
@@ -103,7 +108,8 @@ async function updateServerSettings(showSuccessToast = true) {
     if (ok && showSuccessToast) toast.success('云端签到规则已保存')
     return ok
   } catch (err) {
-    toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (err instanceof DemoReadOnlyError) return
+    toast.error(formatClientError('保存失败', err))
     console.error('保存签到设置失败:', err)
   }
   return false
@@ -192,7 +198,7 @@ async function loadCheckInRanking() {
       rankingPage.value = 1
     } else {
       rankingData.value = []
-      toast.error(`获取签到排行榜失败: ${response.message}`)
+      toast.error(formatClientError('获取签到排行榜失败', response.message))
     }
   } catch (error) {
     console.error('加载签到排行榜失败:', error)
@@ -214,7 +220,7 @@ async function resetUserCheckInByGuid(ouId: string) {
       toast.success('用户签到数据已重置')
       await loadCheckInRanking()
     } else {
-      toast.error(response?.message || '无法重置用户签到数据')
+      toast.error(getClientErrorMessage(response?.message, '无法重置用户签到数据'))
     }
   } catch (error) {
     console.error('重置用户签到数据失败:', error)
@@ -233,7 +239,7 @@ async function resetAllCheckIn() {
       toast.success('所有用户的签到数据已重置')
       await loadCheckInRanking()
     } else {
-      toast.error(response?.message || '无法重置所有用户签到数据')
+      toast.error(getClientErrorMessage(response?.message, '无法重置所有用户签到数据'))
     }
   } catch (error) {
     console.error('重置所有用户签到数据失败:', error)
@@ -267,21 +273,21 @@ async function handleTestCheckIn() {
       testResult.value = {
         success: result.success,
         message: result.success
-          ? `签到成功！用户 ${testUsername.value || '测试用户'} 获得 ${result.points} 积分，连续签到 ${result.consecutiveDays} 天`
-          : result.message || '签到失败，可能今天已经签到过了',
+          ? `签到成功：用户 ${testUsername.value || '测试用户'} 获得 ${result.points} 积分，连续签到 ${result.consecutiveDays} 天`
+          : getClientErrorMessage(result.message, '签到失败，可能今天已经签到过了'),
       }
       if (result.success) toast.success(testResult.value.message)
       else toast.info(testResult.value.message)
     } else {
       testResult.value = {
         success: false,
-        message: `API 返回错误: ${response.message || '未知错误'}`,
+        message: formatClientError('签到测试失败', response.message),
       }
     }
   } catch (error) {
     testResult.value = {
       success: false,
-      message: `签到操作失败: ${error instanceof Error ? error.message : String(error)}`,
+      message: formatClientError('签到操作失败', error),
     }
     toast.error(testResult.value.message)
   }
@@ -359,10 +365,10 @@ onMounted(() => {
                 <div class="flex items-center gap-2">
                   <span class="font-semibold text-xs text-foreground">云端签到规则</span>
                   <Badge
-                    variant="outline"
+                    :variant="isDirty ? 'warning' : 'outline'"
                     size="xs"
                   >
-                    云端同步
+                    {{ isDirty ? '有未保存修改' : '需手动保存' }}
                   </Badge>
                 </div>
                 <Button
@@ -671,6 +677,7 @@ onMounted(() => {
                           size="icon-xs"
                           variant="ghost"
                           class="text-destructive hover:bg-destructive/10"
+                          aria-label="重置该用户签到数据"
                           :disabled="isResetting"
                         >
                           <Trash2 class="size-3.5" />
@@ -723,7 +730,7 @@ onMounted(() => {
             <FormField label="模拟用户 UID">
               <BiliUserSelector
                 v-model:value="testUid"
-                placeholder="请输入或选择 B 站用户"
+                placeholder="请输入或选择 B站用户"
                 @user-info-loaded="
                   (u) => {
                     if (u?.name && (!testUsername || testUsername === '测试用户')) testUsername = u.name

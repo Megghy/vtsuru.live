@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 import type { ResponseScheduleDayModel, ResponseScheduleModel } from '@/api/generated/model'
 import { postApiScheduleCopy, postApiScheduleDelete, postApiScheduleUpdate } from '@/api/generated/schedule/schedule'
 import { getISOWeekStart } from '@/domains/schedule/templates/scheduleTemplateUtils'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 import {
   normalizeColor,
@@ -162,7 +162,7 @@ export function useScheduleWeekDialogs({
         expectedVersion: '',
       })
       if (data.code === 409) return await reloadAfterConflict()
-      if (data.code !== 200 || !data.data) return message.error(`添加失败: ${data.message}`)
+      if (data.code !== 200 || !data.data) return message.error(formatUserError('添加失败', data.message))
       message.success('添加成功')
       showAddModal.value = false
       workspaceDate.value = getISOWeekStart(emptyWeek.year, emptyWeek.week)
@@ -192,7 +192,7 @@ export function useScheduleWeekDialogs({
         return
       }
       if (response.code !== 200 || !response.data) {
-        message.error(`复制失败: ${response.message}`)
+        message.error(formatUserError('复制失败', response.message))
         return
       }
       const copied = normalizeWeek(response.data)
@@ -219,7 +219,7 @@ export function useScheduleWeekDialogs({
         expectedVersion: draft.version ?? '',
       })
       if (data.code === 409) return await reloadAfterConflict()
-      if (data.code !== 200 || !data.data) return message.error(`修改失败: ${data.message}`)
+      if (data.code !== 200 || !data.data) return message.error(formatUserError('修改失败', data.message))
       const saved = normalizeWeek(data.data)
       const others = schedules.value.filter((s) => s.year !== saved.year || s.week !== saved.week)
       schedules.value = sortSchedules([...others, saved])
@@ -244,7 +244,7 @@ export function useScheduleWeekDialogs({
         expectedVersion: schedule.version ?? '',
       })
       if (data.code === 409) return await reloadAfterConflict()
-      if (data.code !== 200) return message.error(`删除失败: ${data.message}`)
+      if (data.code !== 200) return message.error(formatUserError('删除失败', data.message))
       schedules.value = schedules.value.filter((s) => s.year !== schedule.year || s.week !== schedule.week)
       message.success('已删除')
     } finally {
@@ -322,7 +322,7 @@ export function useScheduleWeekDialogs({
           return
         }
         if (resp.code !== 200 || !resp.data) {
-          message.error(`第${week}周添加失败: ${resp.message}`)
+          message.error(formatUserError(`第 ${week} 周添加失败`, resp.message))
           return
         }
 

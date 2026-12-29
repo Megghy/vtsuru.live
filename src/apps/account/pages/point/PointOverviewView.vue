@@ -48,7 +48,7 @@ async function checkInChannel(item: ResponseAllPointsModel) {
       toast.success(`「${item.owner.name}」签到成功${gained > 0 ? `，获得 ${gained} 积分` : ''}`)
       await loadPoints()
     } else {
-      toast.info(res.data?.message || res.message || '该频道暂不支持网页自助签到')
+      toast.info(getUserErrorMessage(res.data?.message || res.message, '该频道暂不支持网页自助签到'))
     }
   } catch (error) {
     toast.error(getUserErrorMessage(error, '签到失败'))
@@ -270,7 +270,7 @@ onMounted(loadPoints)
         >
           <template #extra>
             <span class="text-xs text-muted-foreground mt-1 block">
-              在已开通积分的主播直播间互动、签到或赠送礼物后，即可在此查看积分与签到记录。
+              在已开通积分的直播间互动、签到或赠送礼物后，积分与签到记录会自动同步。
             </span>
           </template>
         </Empty>

@@ -19,7 +19,7 @@ defineProps<{
 
 <template>
   <div class="space-y-3">
-    <!-- 发布 B 站动态 -->
+    <!-- 发布 B站动态 -->
     <template v-if="step.actionType === ActionType.PUBLISH_DYNAMIC">
       <div class="space-y-2">
         <div class="flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -38,7 +38,7 @@ defineProps<{
         type="switch"
         variant="compact"
         title="发布后自动置顶"
-        hint="将新发布的动态设为 B 站个人空间置顶动态"
+        hint="将新发布的动态设为 B站个人空间置顶动态"
         v-model="step.config.dynamicPinOnPublish"
       />
       <SettingRow
@@ -59,7 +59,7 @@ defineProps<{
         <Info class="size-4" />
         <AlertDescription class="m-0 flex items-center gap-1.5">
           <Trash2 class="size-3.5 shrink-0" />
-          自动删除最近一次发布并标记为「开播动态」的 B 站动态（使用主播号凭证执行）。
+          自动删除最近一次发布并标记为「开播动态」的 B站动态（使用主播号凭证执行）。
         </AlertDescription>
       </Alert>
     </template>

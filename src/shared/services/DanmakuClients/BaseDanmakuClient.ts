@@ -1,6 +1,8 @@
 import type { DanmakuSocket } from '@vtsuru/danmaku'
 import { clearTimeout, setTimeout } from 'worker-timers'
 
+import { getUserErrorMessage } from '@/shared/utils/userError'
+
 import DanmakuEventEmitter from './DanmakuEventEmitter'
 
 type StartResult = { success: boolean; message: string }
@@ -61,7 +63,7 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
         return { success: false, message: '弹幕客户端启动已取消' }
       }
 
-      const message = error instanceof Error ? error.message : String(error)
+      const message = getUserErrorMessage(error, '弹幕连接启动失败')
       console.error(`[${this.type}] 启动过程中发生异常:`, error)
       this.state = 'disconnected'
       this.closeCurrentClient()

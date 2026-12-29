@@ -1,5 +1,7 @@
 import type { ShortcutEvent } from '@tauri-apps/plugin-global-shortcut'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 export interface ShortcutAdapter {
   isRegistered(shortcut: string): Promise<boolean>
   register(shortcut: string, handler: (event: ShortcutEvent) => void): Promise<void>
@@ -49,7 +51,7 @@ export function createOwnedShortcuts(adapter: ShortcutAdapter) {
           await adapter.register(binding.shortcut, binding.handler)
           owned.add(binding.shortcut)
         } catch (error) {
-          failed.push(`${binding.shortcut}（${error instanceof Error ? error.message : String(error)}）`)
+          failed.push(`${binding.shortcut}（${getClientErrorMessage(error, '注册失败', 'shortcut')}）`)
         }
       }
       return failed

@@ -46,12 +46,12 @@ const warningReason = computed<'disabled' | 'no-income' | null>(() => {
     <div class="flex-between gap-3 flex-wrap w-full">
       <div class="min-w-0">
         <AlertTitle>
-          {{ warningReason === 'disabled' ? '积分系统尚未启用' : '尚未开启观众积分获取途径' }}
+          {{ warningReason === 'disabled' ? '积分商城尚未启用' : '尚未开启观众积分获取途径' }}
         </AlertTitle>
         <AlertDescription>
           {{
             warningReason === 'disabled'
-              ? `已开启${featureLabel || '积分消耗'}，但积分系统未启用，观众将无法积累或使用积分。`
+              ? `已开启${featureLabel || '积分消耗'}，但积分商城未启用，观众将无法积累或使用积分。`
               : `已开启${featureLabel || '积分消耗'}，但尚未配置任何积分来源（弹幕/礼物/上舰/签到），观众暂无积分可用。`
           }}
         </AlertDescription>

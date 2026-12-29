@@ -163,7 +163,7 @@ const activeClientPreview = computed(
                 class="flex items-center gap-2"
               >
                 <CheckCircle2 class="size-4 text-brand shrink-0" />
-                <span>一键写入本地 OBS 浏览器源，无需反复复制链接</span>
+                <span>直接写入本地 OBS 浏览器源，无需反复复制链接</span>
               </li>
             </ul>
 
@@ -277,7 +277,7 @@ const activeClientPreview = computed(
 
               <!-- 底部状态条（置于画幅底栏内，不悬浮遮挡内容） -->
               <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 bg-card/85 px-4 py-2.5 text-[11px]">
-                <span class="text-muted-foreground">多子场景、全局常驻层与本地 OBS 一键同步</span>
+                <span class="text-muted-foreground">多子场景、全局常驻层与本地 OBS 同步</span>
                 <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
                   <span class="size-1.5 rounded-full bg-emerald-500" />
                   OBS WebSocket 双向联动
@@ -355,7 +355,7 @@ const activeClientPreview = computed(
             </div>
 
             <h3 class="mt-3 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              高自由度的 Bento 风格个人主页
+              自由拼装的 Bento 风格个人主页
             </h3>
             <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
               支持多子页面、Bento 跨列网格、开播/定时自动显隐与完整字体库。除常规链接与相册外，内置 OC 设定集、约稿价目表、声按钮语音板，并支持自定义 Vue 代码区块。
@@ -520,7 +520,7 @@ const activeClientPreview = computed(
                     {{ tab.label }}
                   </button>
                 </div>
-                <span class="text-[11px] text-muted-foreground">客户端实拍 · 点击放大</span>
+                <span class="text-[11px] text-muted-foreground">客户端实拍</span>
               </div>
 
               <div class="relative overflow-hidden bg-inset">

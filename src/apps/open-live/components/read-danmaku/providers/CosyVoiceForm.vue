@@ -18,6 +18,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
@@ -59,7 +60,7 @@ async function refreshCustomVoices() {
       toast.success(`已加载 ${voices.length} 个自定义音色`)
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '拉取自定义音色失败')
+    toast.error(getUserErrorMessage(error, '拉取自定义音色失败'))
   } finally {
     customVoiceLoading.value = false
   }
@@ -96,7 +97,7 @@ watch(hasUserKey, (value) => {
   <div class="flex flex-col gap-3.5">
     <SectionField
       label="DashScope API Key"
-      hint="需要前往阿里云百炼创建语音服务实例并获取 API Key, 否则使用本站默认的共享 Key, 可能会遇到排队或调用失败的情况"
+      hint="需要前往阿里云百炼创建语音服务实例并获取 API Key，否则使用本站默认共享 Key，可能遇到排队或调用失败"
     >
       <Input
         v-model="settings.providers.cosyvoice.apiKey"

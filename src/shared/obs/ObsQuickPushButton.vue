@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useObsLocalBridge } from '@/shared/obs/useObsLocalBridge'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import {
@@ -36,7 +37,7 @@ const props = withDefaults(
     height: 600,
     fitCanvas: false,
     disabled: false,
-    label: '一键添加到 OBS',
+    label: '添加到 OBS',
     variant: 'outline',
   },
 )
@@ -96,7 +97,7 @@ async function handleConnectClient() {
 async function handleConnectDirect() {
   const ok = await bridge.connectDirect()
   if (ok) toast.success('已直连本地 OBS WebSocket')
-  else toast.error(bridge.error.value || '直连 OBS 失败')
+  else toast.error(getUserErrorMessage(bridge.error.value, '直连 OBS 失败'))
 }
 
 async function handlePush() {
@@ -124,7 +125,7 @@ async function handlePush() {
       toast.success(res.message || `已写入场景「${scene}」`)
       open.value = false
     } else {
-      toast.error(res.message || '写入 OBS 失败')
+      toast.error(getUserErrorMessage(res.message, '写入 OBS 失败'))
     }
   } finally {
     pushing.value = false
@@ -148,13 +149,13 @@ async function handlePush() {
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2">
           <Send class="size-4 text-primary" />
-          <span>一键添加到 OBS</span>
+          <span>添加到 OBS</span>
           <Badge :variant="isConnected ? 'default' : 'secondary'">
             {{ bridge.transportLabel.value }}
           </Badge>
         </DialogTitle>
         <DialogDescription>
-          自动创建或原地更新 OBS 浏览器源与推荐宽高，后续换皮肤与调参数均热更新，无需重贴链接。
+          自动创建或更新 OBS 浏览器源及推荐尺寸，后续调整样式会自动生效，无需重新复制链接。
         </DialogDescription>
       </DialogHeader>
 
@@ -239,7 +240,7 @@ async function handlePush() {
           <SettingRow
             variant="compact"
             title="铺满 OBS 画布"
-            description="关闭时按上方宽高居中放置，适合挂件与弹幕条；全屏特效建议开启。"
+            description="关闭时按上方尺寸居中放置，全屏特效建议开启。"
           >
             <Switch v-model="fitCanvasMode" />
           </SettingRow>

@@ -20,6 +20,7 @@ import {
 } from '@/apps/client/rpc/internalActionRegistry'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
 import { stageObsFilterAssetLocally } from '@/apps/client/utils/obsFilterAssetStager'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
 import { getTauriAppVersion, invokeTauri, tauriLog } from '@/shared/platform'
@@ -169,7 +170,7 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
       }
       return { ok: true }
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) }
+      return { ok: false, message: getClientErrorMessage(err, '执行 VTube Studio 联动动作失败', 'vts') }
     }
   }
 
@@ -376,7 +377,7 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
           await vtsStore.loadModel(modelId)
           return { ok: true }
         } catch (err) {
-          return { ok: false, message: err instanceof Error ? err.message : String(err) }
+          return { ok: false, message: getClientErrorMessage(err, '切换模型失败', 'vts') }
         }
       },
 
@@ -392,7 +393,7 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
           })
           return { ok: true }
         } catch (err) {
-          return { ok: false, message: err instanceof Error ? err.message : String(err) }
+          return { ok: false, message: getClientErrorMessage(err, '设置模型染色失败', 'vts') }
         }
       },
 
@@ -403,7 +404,7 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
           await vtsStore.dropItem(params.fileName, { x: params.x, size: params.size, randomX: params.randomX })
           return { ok: true }
         } catch (err) {
-          return { ok: false, message: err instanceof Error ? err.message : String(err) }
+          return { ok: false, message: getClientErrorMessage(err, '投放道具失败', 'vts') }
         }
       },
 
@@ -414,7 +415,7 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
           await vtsStore.injectParameters(params.values, { mode: params.mode ?? 'add' })
           return { ok: true }
         } catch (err) {
-          return { ok: false, message: err instanceof Error ? err.message : String(err) }
+          return { ok: false, message: getClientErrorMessage(err, '注入模型参数失败', 'vts') }
         }
       },
 

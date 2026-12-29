@@ -21,6 +21,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { formatUserError } from '@/shared/utils'
 
 function createDefaultSongRequestSetting(): SettingSongRequest {
   return {
@@ -166,7 +167,7 @@ async function saveSettings() {
     const ok = await saveDraft()
     if (ok) toast.success('点播规则已保存')
   } catch (err) {
-    toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('保存失败', err))
   }
 }
 </script>
@@ -180,7 +181,7 @@ async function saveSettings() {
       :can-edit="canEdit"
       dirty-title="点播规则存在未保存的更改"
       dirty-hint="修改各项前缀、门槛、冷却或 OBS 标题后，点击「保存设置」统一提交"
-      clean-hint="所有点播规则均支持预览对比，调整完成后点击「保存设置」统一生效。"
+      clean-hint="修改点播规则后，在顶部点击「保存设置」统一生效。"
       @reset="resetDraft"
       @save="saveSettings"
     />
@@ -472,7 +473,7 @@ async function saveSettings() {
     <!-- 歌单、防刷与网页点歌 -->
     <Card>
       <CardHeader class="p-3.5 pb-2">
-        <CardTitle class="text-sm font-semibold">点歌范围、防刷限制与网页自助点歌</CardTitle>
+        <CardTitle class="text-sm font-semibold">点歌范围、频次限制与网页自助点歌</CardTitle>
       </CardHeader>
       <CardContent class="p-3.5 pt-2 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -522,7 +523,7 @@ async function saveSettings() {
             type="switch"
             variant="card"
             title="允许未登录游客匿名网页点歌"
-            description="关闭时需登录并绑定 B 站账号才可在网页点歌"
+            description="关闭后观众需完成 B站认证或登录账号才可在网页点歌"
             :disabled="!canEdit"
           />
         </div>
@@ -671,7 +672,7 @@ async function saveSettings() {
     <!-- OBS 展示选项 -->
     <Card>
       <CardHeader class="p-3.5 pb-2">
-        <CardTitle class="text-sm font-semibold">OBS 挂件显示设置</CardTitle>
+        <CardTitle class="text-sm font-semibold">OBS 组件显示设置</CardTitle>
       </CardHeader>
       <CardContent class="p-3.5 pt-2 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">

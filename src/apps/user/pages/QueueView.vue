@@ -194,7 +194,7 @@ async function fetchQueueState() {
 async function handleJoinQueue() {
   if (!featureEnabled.value || !props.userInfo?.id) return
   if (!biliAuth.isAuthed) {
-    message.warning('请先绑定 B 站账号后再加入排队')
+    message.warning('请先绑定B站账号后再加入排队')
     return
   }
 
@@ -230,7 +230,7 @@ async function handleJoinQueue() {
 async function handlePriority(item: ResponseQueueModel) {
   if (!featureEnabled.value || !props.userInfo?.id) return
   if (!biliAuth.isAuthed) {
-    message.warning('请先绑定 B 站账号后再使用积分插队')
+    message.warning('请先绑定B站账号后再使用积分插队')
     return
   }
   prioritizingId.value = item.id
@@ -413,7 +413,7 @@ onUnmounted(() => {
                 :to="{ name: 'bili-auth', query: { redirect: $route.fullPath } }"
                 class="text-primary underline underline-offset-2"
               >
-                绑定 B 站账号以加入排队
+                绑定B站账号以加入排队
               </RouterLink>
             </div>
 

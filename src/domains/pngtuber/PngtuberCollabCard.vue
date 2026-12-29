@@ -25,6 +25,7 @@ import { Progress } from '@/shared/ui/progress'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 const props = defineProps<{
   state?: PngtuberState
@@ -112,7 +113,7 @@ async function handleCreate() {
     const code = await createRoom(props.state, inputPasscode.value)
     toast.success(`组队房间已创建：${code}`)
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getUserErrorMessage(err, '创建组队房间失败'))
   } finally {
     loading.value = false
   }
@@ -130,7 +131,7 @@ async function handleJoin() {
     inputCode.value = ''
     toast.success(`已加入组队房间：${code}`)
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getUserErrorMessage(err, '加入组队房间失败'))
   } finally {
     loading.value = false
   }
@@ -142,11 +143,12 @@ function handleLeave() {
 }
 
 async function handleToggleLock() {
+  const nextLocked = !isLocked.value
   try {
-    await setRoomLocked(!isLocked.value)
-    toast.success(isLocked.value ? '已解锁房间，允许新成员加入' : '已锁定房间，暂不允许新成员加入')
+    await setRoomLocked(nextLocked)
+    toast.success(nextLocked ? '已锁定房间，暂不允许新成员加入' : '已解锁房间，允许新成员加入')
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getUserErrorMessage(err, '修改房间锁定状态失败'))
   }
 }
 
@@ -155,7 +157,7 @@ async function handleKick(userId: number, name: string) {
     await kickMember(userId)
     toast.info(`已将 ${name} 移出房间`)
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getUserErrorMessage(err, '移出成员失败'))
   }
 }
 
@@ -437,8 +439,7 @@ const displayMembers = computed(() => {
         </div>
 
         <div class="text-[11px] text-muted-foreground/80 leading-relaxed">
-          设置已接入 OBS Store 云端同步机制，在控制台修改间距与大小时，OBS
-          画面将通过实时总线自动无缝刷新，无需重新复制或配置链接。
+          修改间距与缩放后，OBS 画面会实时更新，无需重新复制链接。
         </div>
       </div>
 
@@ -504,7 +505,7 @@ const displayMembers = computed(() => {
               v-if="isMockCollab"
               class="text-amber-500 font-medium"
             >
-              [模拟演示模式]
+              [预览模拟]
             </span>
           </div>
 

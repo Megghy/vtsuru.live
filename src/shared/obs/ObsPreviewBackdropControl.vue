@@ -92,7 +92,7 @@ async function handleFileChange(event: Event) {
           <Switch v-model="config.enabled" />
         </SettingRow>
 
-        <FormField label="本地一键抠图">
+        <FormField label="本地抠图">
           <ToggleGroup
             type="single"
             class="grid w-full grid-cols-4"

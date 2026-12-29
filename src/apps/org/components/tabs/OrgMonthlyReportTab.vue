@@ -12,7 +12,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgMonthlyReport } from '../../api'
 import { useOrgContext } from '../../composables/useOrgContext'
@@ -66,7 +66,7 @@ async function load() {
       '加载月度考核报表失败',
     )
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '加载月度考核报表失败'
+    const msg = getUserErrorMessage(err, '加载月度考核报表失败')
     error.value = msg
     toast.error(msg)
   } finally {

@@ -1,6 +1,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 
 import { uploadCover, updateCover } from '@/apps/client/api/live-manage'
+import { formatClientError } from '@/apps/client/utils/clientError'
 import { toast } from '@/shared/utils'
 
 // 封面上传校验配置
@@ -66,16 +67,16 @@ export function useLiveCover() {
 
         const updateResponse = await updateCover(uploadResponse.data.location)
         if (updateResponse.code === 0) {
-          toast.success('封面上传并应用成功！')
+          toast.success('封面已上传并应用')
         } else {
-          toast.error(`封面上传成功但应用失败: ${updateResponse.message || '未知错误'}`)
+          toast.error(formatClientError('封面已上传但应用失败', updateResponse.message, 'bili'))
         }
       } else {
-        toast.error(`封面上传失败: ${uploadResponse.message || '未知错误'}`)
+        toast.error(formatClientError('封面上传失败', uploadResponse.message, 'bili'))
       }
     } catch (err: any) {
       console.error('封面上传或应用失败:', err)
-      toast.error(`封面上传或应用失败: ${err.message || err}`)
+      toast.error(formatClientError('封面上传或应用失败', err, 'bili'))
     } finally {
       isUploadingCover.value = false
     }

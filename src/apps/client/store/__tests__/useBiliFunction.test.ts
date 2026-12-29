@@ -171,7 +171,7 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
     )
   })
 
-  it('B 站业务错误与软拦截（code=0 但 msg 非空）均应返回具体原因', async () => {
+  it('B站业务错误与软拦截（code=0 但 msg 非空）均应返回具体原因', async () => {
     const accountManager = useBiliAccountManager()
     await accountManager.init()
     await accountManager.addOrUpdateAccount('DedeUserID=10001; SESSDATA=sess1; bili_jct=csrf1')
@@ -192,9 +192,9 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
       json: async () => ({ code: 0, msg: 'msg in 1s', message: 'msg in 1s' }),
     })
     const softRes = await biliFunc.sendLiveDanmakuWithResult(21452505, '测试2')
-    expect(softRes).toEqual({ ok: false, error: '发言频率过快 (msg in 1s)' })
+    expect(softRes).toEqual({ ok: false, error: '发言频率过快' })
     expect(formatDanmakuSoftReject('0')).toBeNull()
-    expect(formatDanmakuSoftReject('f')).toBe('触发 B 站系统屏蔽词 (f)')
+    expect(formatDanmakuSoftReject('f')).toBe('触发 B站系统屏蔽词')
   })
 
   it('缺少 bili_jct 或指定弹幕小号失效且关闭回退时，应在发请求前阻断并给出明确原因', async () => {
@@ -205,7 +205,7 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
     const biliFunc = useBiliFunction()
     const missingCsrfRes = await biliFunc.sendLiveDanmakuWithResult(21452505, '缺csrf')
     expect(missingCsrfRes.ok).toBe(false)
-    expect(missingCsrfRes.error).toContain('bili_jct')
+    expect(missingCsrfRes.error).toContain('B站登录凭据不完整')
     expect(mocks.tauriFetch).not.toHaveBeenCalled()
 
     await accountManager.addOrUpdateAccount('DedeUserID=10001; SESSDATA=sess1; bili_jct=csrf1')
@@ -256,7 +256,7 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
     expect(mocks.toastError).toHaveBeenCalledWith(
       '自动弹幕发送失败',
       expect.objectContaining({
-        description: 'HTTP 412 (-412 - request was banned)｜@测试用户 你今天已经签到过了！',
+        description: '操作过于频繁或触发限制，请稍后重试｜@测试用户 你今天已经签到过了！',
       }),
     )
   })

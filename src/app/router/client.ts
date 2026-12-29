@@ -29,7 +29,7 @@ export default {
       name: 'client-fetcher',
       component: async () => import('@/apps/client/pages/ClientFetcher.vue'),
       meta: {
-        title: 'EventFetcher',
+        title: '事件采集',
         forceReload: true,
         pageWidth: 'xl',
       },
@@ -79,13 +79,13 @@ export default {
       path: 'pngtuber',
       name: 'client-pngtuber',
       component: async () => import('@/apps/client/pages/ClientPngtuber.vue'),
-      meta: { title: 'PNGtuber', pageWidth: 'xl' },
+      meta: { title: 'PNGTuber', pageWidth: 'xl' },
     },
     {
       path: 'pngtuber/model',
       name: 'client-pngtuber-model',
       component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberViewer.vue'),
-      meta: { title: 'PNGtuber 模型', pageWidth: 'full' },
+      meta: { title: 'PNGTuber 模型', pageWidth: 'full' },
     },
     {
       path: 'vts',

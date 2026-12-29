@@ -7,6 +7,7 @@ import { EventDataTypes, QueueFrom, QueueGiftFilterType, QueueStatus } from '@/a
 import { postApiQueueTryAdd } from '@/api/generated/queue/queue'
 import type { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { matchKeyword } from '@/shared/utils/queue'
+import { formatUserError } from '@/shared/utils/userError'
 export function createQueueDanmaku({
   accountInfo,
   obsNotification,
@@ -83,23 +84,22 @@ export function createQueueDanmaku({
       const nameMatch = hasNames && giftNames.some((n) => eventData.msg.toLowerCase() === n.trim().toLowerCase())
       const priceMatch = hasPrice && eventData.price >= minPrice
 
-      if (settings.value.allowGift) {
-        let giftMatched = true
-        if (hasNames && hasPrice) {
-          giftMatched =
-            settings.value.giftFilterType === QueueGiftFilterType.Or ? nameMatch || priceMatch : nameMatch && priceMatch
-        } else if (hasNames) {
-          giftMatched = nameMatch
-        } else if (hasPrice) {
-          giftMatched = priceMatch
-        }
-        if (giftMatched) {
-          return isLoggedIn.value ? true : settings.value.sendGiftDirectJoin
-        }
+      let giftMatched = true
+      if (hasNames && hasPrice) {
+        giftMatched =
+          settings.value.giftFilterType === QueueGiftFilterType.Or ? nameMatch || priceMatch : nameMatch && priceMatch
+      } else if (hasNames) {
+        giftMatched = nameMatch
+      } else if (hasPrice) {
+        giftMatched = priceMatch
+      }
+
+      if (settings.value.allowGift && giftMatched) {
+        return isLoggedIn.value ? true : settings.value.sendGiftDirectJoin
       }
 
       if (settings.value.allowIncreasePaymentBySendGift) {
-        return settings.value.allowIncreaseByAnyPayment || nameMatch
+        return settings.value.allowIncreaseByAnyPayment || ((hasNames || hasPrice) && giftMatched)
       }
       return false
     }
@@ -169,7 +169,7 @@ export function createQueueDanmaku({
           })
         }
       } catch (err: any) {
-        window.$message.error(`[${danmaku.uname}] 添加队列时出错: ${err.message || err}`)
+        window.$message.error(formatUserError(`[${danmaku.uname}] 添加队列失败`, err))
       }
     } else {
       const entry = {

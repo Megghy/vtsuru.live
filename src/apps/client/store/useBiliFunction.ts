@@ -19,12 +19,12 @@ const BILI_CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const DANMAKU_SOFT_REJECT_MESSAGES: Record<string, string> = {
-  f: '触发 B 站系统屏蔽词 (f)',
-  k: '触发直播间屏蔽词 (k)',
-  fire: '触发直播间防刷屏限制 (fire)',
-  'msg in 1s': '发言频率过快 (msg in 1s)',
-  'msg repeat': '重复弹幕被拦截 (msg repeat)',
-  'max limit': '超出弹幕字数限制 (max limit)',
+  f: '触发 B站系统屏蔽词',
+  k: '触发直播间屏蔽词',
+  fire: '发送过于频繁，触发直播间发言限制',
+  'msg in 1s': '发言频率过快',
+  'msg repeat': '重复弹幕被拦截',
+  'max limit': '超出弹幕字数限制',
 }
 
 export interface BiliSendResult {
@@ -61,7 +61,7 @@ export function formatDanmakuSoftReject(msg?: string | null): string | null {
   if (!trimmed) return null
   const normalized = trimmed.toLowerCase()
   if (normalized === '0' || normalized === 'ok' || normalized === 'success') return null
-  return DANMAKU_SOFT_REJECT_MESSAGES[normalized] ?? `B 站拦截弹幕 (${trimmed})`
+  return DANMAKU_SOFT_REJECT_MESSAGES[normalized] ?? `B站拦截弹幕 (${trimmed})`
 }
 
 // WBI 混合密钥编码表
@@ -347,7 +347,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   ): Promise<BiliSendResult> {
     const creds = resolveSendCredentials(accountId)
     if (creds.issue || !creds.csrf || !creds.cookie) {
-      const reason = creds.issue || '缺少 cookie 或 csrf token'
+      const reason = creds.issue || 'B站登录凭据不完整或已过期，请重新扫码登录'
       reportBiliFunctionError(`[BiliFunction] 发送弹幕失败 to: ${roomId} [${message}] - ${reason}`)
       onSendLiveDanmakuFailed(roomId, message, reason)
       return { ok: false, error: reason }
@@ -401,7 +401,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
       }
       const json = (await response.json()) as { code: number; message?: string; msg?: string }
       if (json.code !== 0) {
-        const reason = `${json.code} - ${json.message || json.msg || 'B 站接口返回错误'}`
+        const reason = `${json.code} - ${json.message || json.msg || 'B站接口返回错误'}`
         reportBiliFunctionError(`[BiliFunction] 发送弹幕API失败 to: ${roomId} [${message}] - ${reason}`)
         onSendLiveDanmakuFailed(roomId, message, reason)
         return { ok: false, error: reason }
@@ -490,7 +490,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   async function _sendPrivateMessage(receiverId: number, message: string, accountId?: string): Promise<BiliSendResult> {
     const creds = resolveSendCredentials(accountId)
     if (creds.issue || !creds.csrf || !creds.cookie || !creds.uid) {
-      const reason = creds.issue || '缺少 cookie、csrf token 或 uid'
+      const reason = creds.issue || 'B站登录凭据不完整或已过期，请重新扫码登录'
       reportBiliFunctionError(`[BiliFunction] 发送私信失败 to: ${receiverId} - ${reason}`)
       onSendPrivateMessageFailed(receiverId, message, reason)
       return { ok: false, error: reason }
@@ -572,7 +572,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
       const json = (await response.json()) as { code: number; message?: string; msg?: string }
       if (json.code !== 0) {
-        const reason = `${json.code} - ${json.message || json.msg || 'B 站接口返回错误'}`
+        const reason = `${json.code} - ${json.message || json.msg || 'B站接口返回错误'}`
         reportBiliFunctionError(`[BiliFunction] 发送私信API失败 to: ${receiverId} - ${reason}`)
         onSendPrivateMessageFailed(receiverId, message, reason)
         return { ok: false, error: reason }

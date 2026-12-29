@@ -15,7 +15,7 @@ const { blockProps } = useBlockPropsEditor(() => props.block)
 const isVideos = computed(() => props.block.type === 'biliVideos')
 
 const titleModel = computed({
-  get: () => String(blockProps.value.title ?? (isVideos.value ? '最新视频' : 'B 站动态')),
+  get: () => String(blockProps.value.title ?? (isVideos.value ? '最新视频' : 'B站动态')),
   set: (v: string) => {
     blockProps.value.title = v
   },
@@ -104,7 +104,7 @@ const showImagesModel = computed({
       </FormField>
 
       <FormField
-        label="指定 B 站合集 ID（可选）"
+        label="指定 B站合集 ID（可选）"
         description="填合集 sid 时仅同步该合集视频，0 表示全部投稿"
       >
         <NumberField

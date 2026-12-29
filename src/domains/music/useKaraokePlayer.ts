@@ -24,6 +24,7 @@ import {
 import { isDesktopBridgeAvailable, refreshDesktopBridgeAvailability } from '@/shared/rpc/desktopBridge'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import { notifyKaraokePlayStarted, notifyKaraokePlayStopped } from './audioCoordinator'
 import {
@@ -250,7 +251,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
           soundTouchNode = null
           sourceNode.connect(gainNode)
           gainNode.connect(ctx.destination)
-          toast.error('实时升降调引擎加载失败，已降级为原调播放')
+          toast.error('升降调功能初始化失败，当前将以原调播放')
         }
 
         if (supportsAudioContextSinkId && deviceId.value && deviceId.value !== 'default') {
@@ -508,7 +509,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
       )
       if (seq !== sessionSeq) return
       if (!resolved.url) {
-        errorMessage.value = resolved.reason || '未能获取该伴奏的可播放音频流'
+        errorMessage.value = getUserErrorMessage(resolved.reason, '未能获取该伴奏的可播放音频流')
         toast.error(errorMessage.value)
         return
       }
@@ -523,7 +524,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     } catch (err) {
       if (seq !== sessionSeq) return
       console.error('[Karaoke] 起播伴奏失败:', err)
-      errorMessage.value = err instanceof Error ? err.message : '伴奏播放失败'
+      errorMessage.value = getUserErrorMessage(err, '伴奏播放失败')
       toast.error(errorMessage.value)
     } finally {
       if (seq === sessionSeq) {
@@ -698,7 +699,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
           toast.success('已保存伴奏源、升降调与歌词偏移到常驻歌单')
           return true
         }
-        toast.error(res.message || '保存到歌单失败')
+        toast.error(getUserErrorMessage(res.message, '保存到歌单失败'))
         return false
       }
 
@@ -730,7 +731,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
         toast.success('已收录到常驻歌单并绑定伴奏设置')
         return true
       }
-      toast.error(addRes.message || '添加到常驻歌单失败')
+      toast.error(getUserErrorMessage(addRes.message, '添加到常驻歌单失败'))
       return false
     } finally {
       isSavingToSongList.value = false

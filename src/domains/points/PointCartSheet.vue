@@ -16,6 +16,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { toast } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 import ShippingAddressPicker from './ShippingAddressPicker.vue'
 import { evaluateSelection, usePointCart, type PointCartItem } from './usePointCart'
@@ -192,7 +193,7 @@ async function checkout() {
     )
 
     if (data.code !== 200) {
-      toast.error(`兑换失败: ${data.message}`)
+      toast.error(formatUserError('兑换失败', data.message))
       return
     }
 
@@ -202,7 +203,7 @@ async function checkout() {
     show.value = false
     emit('success', data.data)
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `兑换出错: ${error}`)
+    toast.error(formatUserError('兑换失败', error))
   } finally {
     isLoading.value = false
   }

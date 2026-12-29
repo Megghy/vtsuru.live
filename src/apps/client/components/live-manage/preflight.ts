@@ -42,7 +42,7 @@ function basicChecks(s: PreflightState): PreflightCheck[] {
   return [
     {
       id: 'login',
-      title: 'B 站登录',
+      title: 'B站登录',
       status: s.cookieValid ? 'success' : 'error',
       detail: s.cookieValid ? '登录验证通过' : '登录尚未通过验证，请到账号与凭据重新登录或检查网络',
       target: 'account-manage',

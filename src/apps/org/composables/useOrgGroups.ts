@@ -2,7 +2,7 @@ import type { InjectionKey } from 'vue'
 import { inject, provide, ref } from 'vue'
 
 import { unwrapOk } from '@/api/query'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { createOrgGroup, deleteOrgGroup, getOrgGroups, updateOrgGroup } from '../api'
 import type { OrgGroupItem } from '../types'
@@ -35,7 +35,7 @@ export function useOrgGroups(ctx: OrgContext) {
         groups.value = []
         return
       }
-      toast.error(err instanceof Error ? err.message : '加载分组失败')
+      toast.error(getUserErrorMessage(err, '加载分组失败'))
     } finally {
       if (seq === loadSeq) {
         loading.value = false

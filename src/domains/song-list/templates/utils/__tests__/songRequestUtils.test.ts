@@ -109,7 +109,7 @@ describe('songRequestUtils', () => {
     expect(unauthed.canRequest).toBe(false)
     expect(unauthed.shouldCopyOnly).toBe(true)
     expect(getSongRequestButtonType(song, baseSettings, { isLoggedIn: true, isBiliAuthed: false })).toBe('warning')
-    expect(getSongRequestTooltip(song, baseSettings, { isLoggedIn: true, isBiliAuthed: false })).toContain('绑定 B 站')
+    expect(getSongRequestTooltip(song, baseSettings, { isLoggedIn: true, isBiliAuthed: false })).toContain('绑定B站')
 
     const authed = canRequestSong(song, streamer, baseSettings, false, true)
     expect(authed).toEqual({ canRequest: true })
@@ -161,7 +161,7 @@ describe('songRequestUtils', () => {
     expect(anonBlocked.shouldCopyOnly).toBe(true)
 
     const undefinedSettingsTooltip = getSongRequestTooltip(song, undefined, { isLoggedIn: true, isBiliAuthed: true })
-    expect(undefinedSettingsTooltip).toContain('不允许从网页点歌')
+    expect(undefinedSettingsTooltip).toContain('未开放网页点歌')
   })
 
   it('canRequestSong 兼容 Date / 字符串 / 数字时间戳格式的 nextRequestTime 冷却判定', () => {

@@ -57,7 +57,7 @@ const selectedStyle = ref<LotteryObsStyle>('slate')
 const modeOptions: Array<{ value: LotteryObsMode; label: string; desc: string }> = [
   { value: 'card', label: '标准卡片', desc: '侧边栏' },
   { value: 'banner', label: '横向长条', desc: '顶底栏' },
-  { value: 'compact', label: '悬浮胶囊', desc: '小组件' },
+  { value: 'compact', label: '悬浮胶囊', desc: '紧凑组件' },
   { value: 'grid', label: '舞台网格', desc: '多列墙' },
 ]
 
@@ -82,7 +82,7 @@ const recommendedSize = computed(() => {
     case 'banner':
       return { width: '640px', height: '64px', text: '宽 640px，高 64px（适合贴在画面顶部或底部）' }
     case 'compact':
-      return { width: '240px', height: '76px', text: '宽 240px，高 76px（适合贴在角落作为紧凑小组件）' }
+      return { width: '240px', height: '76px', text: '宽 240px，高 76px（适合贴在角落作为紧凑组件）' }
     case 'grid':
       return { width: '400px', height: '300px', text: '宽 400px，高 300px（适合切屏到大舞台头像墙）' }
     case 'card':

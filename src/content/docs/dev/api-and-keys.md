@@ -1,6 +1,6 @@
 ---
 title: 开放 API、API Key 与实时通道
-description: 了解 VTsuru HTTP 接口入口、个人 API Key 多维管控与作用域、开放接口清单、公开只读接口与 SignalR 实时网关，完整字段定义以 Swagger 为准。
+description: 说明 VTsuru HTTP 接口入口、个人 API Key 权限与限流管控、开放接口清单、公开只读接口与 SignalR 实时网关，完整字段定义以 Swagger 为准。
 category: dev
 order: 1
 badge: 开发者
@@ -13,10 +13,10 @@ tags:
   - 事件上报
 manageRoute: manage-apiKeys
 manageLabel: 管理个人 API Key
-updatedAt: '2026-12-27'
+updatedAt: '2026-12-29'
 ---
 
-如果你希望用外部脚本、Bot 或 AI Agent 读写歌单、日程、提问箱、排队、积分、投票、OBS 场景或调用 TTS，或者对接公开展示页数据与实时推送，可以从本文了解站点开放能力的入口和认证方式。
+如需使用外部脚本、Bot 或 AI Agent 读写歌单、日程、提问箱、排队、积分、投票、OBS 场景或调用 TTS，或接入公开只读数据与实时推送，请参考以下入口与认证约定。
 
 <DocActionBar
   title="在线接口文档（Swagger）"
@@ -27,12 +27,12 @@ updatedAt: '2026-12-27'
 
 ## 服务地址与统一响应格式
 
-- **主 API 源站**：`https://api.vtsuru.suki.club`（海外备用节点：`https://failover-api.vtsuru.suki.club`），所有 HTTP 业务接口统一挂在 `/api/` 前缀下。
-- **Swagger 地址**：`https://api.vtsuru.suki.club/swagger`（请勿拼接 `vtsuru.live/swagger`，前端域名的未知路径会回退至 SPA 页面）。
+- **主 API 源站**：`https://api.vtsuru.suki.club`（海外备用节点：`https://failover-api.vtsuru.suki.club`），所有 HTTP 业务接口统一位于 `/api/` 前缀下。
+- **Swagger 地址**：`https://api.vtsuru.suki.club/swagger`（请勿访问 `vtsuru.live/swagger`，前端域名未知路径会回退至 SPA 页面）。
 - **统一响应结构**：绝大多数接口返回 JSON 对象 `{ "code": 200, "message": "成功", "data": ... }`。`code=200` 表示成功；`400` 为参数或业务校验失败，`401` 为未认证或凭据失效，`403` 为无权限、IP 不在白名单、密钥已暂停或策略受限，`404` 为目标不存在，`429` 为超出频率限制。
 - **分页与时间约定**：分页接口额外返回 `ps`、`pn`、`total`、`more` 字段；时间戳字段通常为 Unix 秒级时间戳。
 
-## 认证方式与 API Key 多维管控
+## 认证方式与 API Key 管控
 
 | 认证方式 | 适用范围 | 携带方式 |
 | --- | --- | --- |
@@ -40,14 +40,14 @@ updatedAt: '2026-12-27'
 | 用户会话 Token | 需登录的后台管理接口、TTS 与事件上报 | 请求头 `Authorization: Bearer <token>` 或查询串 `token=<token>` |
 | 匿名访问 | 公开展示页数据与已开放的公开统计 | 无需鉴权 |
 
-<DocCallout type="warning" title="API Key 多维安全边界">
-  个人 API Key 在管理台创建或轮换时仅展示一次明文，每个账号最多保留 20 个未吊销密钥，并支持五重独立管控：
+<DocCallout type="warning" title="API Key 安全边界">
+  个人 API Key 在创建或轮换时仅展示一次明文，每个账号最多保留 20 个未吊销密钥，并支持五项独立管控：
   <ul>
     <li><strong>作用域隔离</strong>：按 <code>read:*</code> / <code>write:*</code> / <code>delete:*</code> 细粒度授权，无法访问普通后台接口。</li>
-    <li><strong>IP / CIDR 白名单</strong>：支持绑定单 IPv4/IPv6 或 CIDR 网段（最多 50 条），未命中直接返回 <code>403</code>。</li>
+    <li><strong>IP / CIDR 白名单</strong>：支持绑定单 IPv4/IPv6 或 CIDR 网段（最多 50 条），未命中返回 <code>403</code>。</li>
     <li><strong>独立频率限制</strong>：按密钥配置 <code>1–6000</code> 次/分钟上限（默认 <code>60</code>），响应附带 <code>X-RateLimit-Limit</code>，超限返回 <code>429</code>。</li>
     <li><strong>积分写策略</strong>：支持单独禁止扣减观众积分，或限制单次积分调整的最大绝对值。</li>
-    <li><strong>在线运维与审计</strong>：支持随时暂停/恢复、在线编辑配置、密钥轮换，并自动保留近 30 天调用审计日志（路径、状态码、耗时、来源 IP 与拒绝原因）。</li>
+    <li><strong>在线运维与审计</strong>：支持暂停/恢复、在线编辑配置、密钥轮换，并保留近 30 天调用审计日志（路径、状态码、耗时、来源 IP 与拒绝原因）。</li>
   </ul>
 </DocCallout>
 
@@ -118,20 +118,20 @@ curl -H "Authorization: Bearer vts_your_api_key" \
 
 ## 公开只读接口与公开统计
 
-以下接口可匿名调用。接收 `id` 的接口同时支持数字站内 ID、用户名与主页短链别名（`PageAlias`）；若主播在后台关闭对应功能，接口将返回未开放状态或业务码 `403`。
+以下接口可匿名调用。接收 `id` 的接口同时支持数字站内 ID、用户名与主页短链别名（`PageAlias`）；若主播关闭对应功能，接口返回未开放状态或业务码 `403`。
 
-- **基础展示数据**：用户信息（`GET /api/user/info`、`GET /api/user/basic/{id}`）、主页内容（`GET /api/user-index/get`）、歌单（`GET /api/song-list/get`）、日程与 B 站预约（`GET /api/schedule/get`、`GET /api/schedule/bili-reserve`）、进行中的视频征集（`GET /api/video-collect/get-active`）、在售积分商品（`GET /api/point/get-goods`）、签到排行（`GET /api/checkin/ranking`）。
+- **基础展示数据**：用户信息（`GET /api/user/info`、`GET /api/user/basic/{id}`）、主页内容（`GET /api/user-index/get`）、歌单（`GET /api/song-list/get`）、日程与 B站预约（`GET /api/schedule/get`、`GET /api/schedule/bili-reserve`）、进行中的视频征集（`GET /api/video-collect/get-active`）、在售积分商品（`GET /api/point/get-goods`）、签到排行（`GET /api/checkin/ranking`）。
 - **公开统计**：直播概览（`GET /api/public-stats/overview`）、在舰名单（`GET /api/public-stats/guards`）、排行榜（`GET /api/public-stats/rankings`），响应在服务端缓存 60 秒并受主播隐私开关控制。
-- **OBS 组件与素材**：挂件状态拉取（`GET /api/obs-store/sync/get-state`，支持传 `hash` 做增量对比）与 PNGtuber 立绘素材读取（`GET /api/obs-store/pngtuber/assets/{userId}/{assetId}`）。
+- **OBS 组件与素材**：组件状态拉取（`GET /api/obs-store/sync/get-state`，支持传 `hash` 做增量对比）与 PNGTuber 立绘素材读取（`GET /api/obs-store/pngtuber/assets/{userId}/{assetId}`）。
 
 ## 实时通道与事件上报
 
-- **SignalR 实时网关（`/hub/realtime`）**：完整地址 `https://api.vtsuru.suki.club/hub/realtime`，基于 ASP.NET Core SignalR 按 Topic 订阅与推送，支撑 OBS 独立挂件状态同步、PNGtuber 多人联动房间及部分直播互动实时更新。
-- **事件上报（`POST /api/event/update-v3`）**：供采集器上传弹幕、礼物、SC、上舰、点赞等直播间事件（单次最多 200 条），需携带登录态、已完成邮箱验证并绑定 B 站主播身份，同一账号同时仅允许一个在线采集器。
+- **SignalR 实时网关（`/hub/realtime`）**：完整地址 `https://api.vtsuru.suki.club/hub/realtime`，基于 ASP.NET Core SignalR 按 Topic 订阅与推送，支撑 OBS 组件状态同步、PNGTuber 多人联动房间及部分直播互动实时更新。
+- **事件上报（`POST /api/event/update-v3`）**：供采集器上传弹幕、礼物、SC、上舰、点赞等直播间事件（单次最多 200 条），需携带登录态、完成邮箱验证并绑定 B站主播身份，同一账号同时仅允许一个在线采集器。
 
 <DocActionBar
-  title="创建或管理个人 API Key"
-  description="在工作台按最小权限分配作用域、IP 白名单与限流策略，并查看近 30 天调用审计日志。"
+  title="管理个人 API Key"
+  description="按最小权限分配作用域、IP 白名单与限流策略，并查看近 30 天调用审计日志。"
   route-name="manage-apiKeys"
   button-text="前往 API Key 管理"
 />

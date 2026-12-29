@@ -113,7 +113,7 @@ async function loadBiliReserve() {
     })
     if (response.code === 200 && response.data) biliReserve.value = response.data
   } catch (error) {
-    console.error('加载 B 站预约失败', error)
+    console.error('加载B站预约失败', error)
   }
 }
 

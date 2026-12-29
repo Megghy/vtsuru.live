@@ -18,6 +18,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { ObsModuleLayer } from '../../types'
@@ -76,7 +77,7 @@ async function saveMusicObsTitle() {
     await PatchSetting('MusicRequest', { obsTitle: trimmed })
     toast.success('点歌面板标题已同步')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存点歌标题失败')
+    toast.error(getUserErrorMessage(err, '保存点歌标题失败'))
   } finally {
     savingBackend.value = false
   }
@@ -104,7 +105,7 @@ async function patchSongRequestSetting(patch: Partial<NonNullable<typeof account
     await PatchSetting('SongRequest', patch)
     toast.success('点播展示设置已同步')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存点播设置失败')
+    toast.error(getUserErrorMessage(err, '保存点播设置失败'))
   } finally {
     savingBackend.value = false
   }
@@ -131,7 +132,7 @@ async function patchQueueSetting(patch: Partial<NonNullable<typeof account.value
     await PatchSetting('Queue', patch)
     toast.success('排队展示设置已同步')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存排队设置失败')
+    toast.error(getUserErrorMessage(err, '保存排队设置失败'))
   } finally {
     savingBackend.value = false
   }
@@ -315,7 +316,7 @@ function openManagePage() {
       <p
         class="text-[11px] text-sky-500/90 leading-relaxed rounded-md bg-sky-500/10 border border-sky-500/20 px-2.5 py-1.5"
       >
-        弹幕机在播出态需鉴权，复制 OBS 链接或一键写入 OBS 时会自动附带您的账号 token（不会存入云端公开数据）。
+        弹幕机在播出态需要鉴权，复制 OBS 源链接或写入 OBS 时会自动附带账号访问凭证（不会存入云端公开数据），请勿公开分享该链接。
       </p>
     </template>
 
@@ -484,7 +485,7 @@ function openManagePage() {
           <SelectContent>
             <SelectItem value="card">标准卡片 (侧边栏)</SelectItem>
             <SelectItem value="banner">横向长条 (顶底栏)</SelectItem>
-            <SelectItem value="compact">悬浮胶囊 (小挂件)</SelectItem>
+            <SelectItem value="compact">悬浮胶囊</SelectItem>
             <SelectItem value="grid">舞台网格 (多列墙)</SelectItem>
           </SelectContent>
         </Select>

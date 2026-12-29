@@ -16,8 +16,8 @@ export const INDEX_AUTO_SECTIONS: readonly IndexAutoSectionDefinition[] = [
   { key: 'liveStatus', label: '直播间状态' },
   { key: 'recentLives', label: '近期开播记录' },
   { key: 'features', label: '频道互动预览' },
-  { key: 'spaceVideos', label: 'B 站最新投稿' },
-  { key: 'spaceDynamics', label: 'B 站近期动态' },
+  { key: 'spaceVideos', label: 'B站最新投稿' },
+  { key: 'spaceDynamics', label: 'B站近期动态' },
 ] as const
 
 const ALLOWED_KEYS = new Set<string>(INDEX_AUTO_SECTIONS.map((item) => item.key))

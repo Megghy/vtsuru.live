@@ -3,6 +3,8 @@ import { AlertTriangle, Keyboard, Play, Plus, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import ClientMinVersionNotice from '@/apps/client/components/ClientMinVersionNotice.vue'
 import {
   CLIENT_SHORTCUT_ACTION_META,
@@ -125,7 +127,7 @@ async function testRun(item: ClientShortcutItem) {
   try {
     await shortcuts.executeItem(item)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(getClientErrorMessage(err, '执行热键动作失败'))
   }
 }
 </script>
@@ -253,7 +255,7 @@ async function testRun(item: ClientShortcutItem) {
             <Button
               size="icon-xs"
               variant="ghost"
-              title="测试执行"
+              aria-label="测试执行热键"
               @click="testRun(item)"
             >
               <Play class="size-3.5" />
@@ -266,6 +268,7 @@ async function testRun(item: ClientShortcutItem) {
                 size="icon-xs"
                 variant="ghost"
                 class="text-destructive"
+                aria-label="删除热键"
               >
                 <Trash2 class="size-3.5" />
               </Button>

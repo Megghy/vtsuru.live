@@ -91,7 +91,7 @@ export default {
       name: 'obs-danmuji',
       component: async () => import('@/apps/obs/pages/DanmujiOBS.vue'),
       meta: {
-        title: '弹幕姬',
+        title: '弹幕机',
         forceReload: true,
       },
     },

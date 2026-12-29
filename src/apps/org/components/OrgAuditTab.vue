@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { getOrgAuditsPaged } from '../api'
 import { useOrgContext } from '../composables/useOrgContext'
@@ -75,7 +75,7 @@ async function loadLogs(reset = true) {
       lastPageCount.value = items.length
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '获取审计日志失败'
+    const msg = getUserErrorMessage(err, '获取审计日志失败')
     loadError.value = msg
     toast.error(msg)
   } finally {

@@ -28,7 +28,7 @@ const props = withDefaults(
     extraPlaceholders?: Placeholder[]
   }>(),
   {
-    placeholder: '输入模板内容，多行时每次按模式选取其中一条；点击右侧变量可快速插入',
+    placeholder: '输入模板内容，多行时每次按规则抽取一条',
     checkLength: false,
     extraPlaceholders: undefined,
   },
@@ -144,7 +144,7 @@ function countGraphemes(value: string) {
 }
 
 const MAX_LENGTH = 40
-const WARNING_THRESHOLD = 32
+const WARNING_THRESHOLD = 21
 
 function evaluateTemplateForUI(template: string): string {
   const { event, extra } = buildPreviewPayload(props.triggerType)
@@ -152,8 +152,8 @@ function evaluateTemplateForUI(template: string): string {
 
   try {
     return evaluateTemplateExpressions(template, executionContext)
-  } catch (error) {
-    return `[预览错误: ${(error as Error).message}]`
+  } catch {
+    return '[模板语法有误，请检查括号与表达式]'
   }
 }
 
@@ -185,7 +185,7 @@ const lengthStatus = computed(() => {
     return { status: 'normal' as const, message: '' }
   }
   const formattedText = evaluatedTemplateResult.value
-  if (!formattedText || formattedText.startsWith('[预览错误:')) {
+  if (!formattedText || formattedText.startsWith('[模板语法有误')) {
     return { status: 'normal' as const, message: '' }
   }
 
@@ -204,10 +204,13 @@ const lengthStatus = computed(() => {
 
   const prefix = lines.length > 1 ? `第 ${longestLineIdx + 1} 行预览长度` : '预览长度'
   if (maxLen > MAX_LENGTH) {
-    return { status: 'error' as const, message: `${prefix}超出 B 站弹幕限制（${maxLen}/${MAX_LENGTH} 字）` }
+    return { status: 'error' as const, message: `${prefix}超出 B站弹幕上限（${maxLen}/${MAX_LENGTH} 字）` }
   }
   if (maxLen >= WARNING_THRESHOLD) {
-    return { status: 'warning' as const, message: `${prefix}接近弹幕上限（${maxLen}/${MAX_LENGTH} 字）` }
+    return {
+      status: 'warning' as const,
+      message: `${prefix}为 ${maxLen} 字（未达 20 级或非大航海发送账号在部分直播间上限为 20–30 字）`,
+    }
   }
   return { status: 'normal' as const, message: '' }
 })

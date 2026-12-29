@@ -11,6 +11,7 @@ import type { ResponseLiveInfoModel, ResponseLiveRankingEntryModel } from '@/api
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { QueryBiliAPI } from '@/apps/client/data/utils'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { isTauri } from '@/shared/config'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
@@ -187,7 +188,7 @@ export const useGiftWindow = defineStore('giftWindow', () => {
       sendOnlineGuardList()
       sendOnlineViewerList()
     } catch (err) {
-      toast.error('打开礼物窗口失败', { description: String(err) })
+      toast.error('打开礼物窗口失败', { description: getClientErrorMessage(err, '请稍后重试') })
     }
   }
 

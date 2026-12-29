@@ -3,6 +3,8 @@ import { AlertCircle, CheckCircle2, FlaskConical, Play, Send } from 'lucide-vue-
 import { computed, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import type { TestSingleActionOptions } from '@/apps/client/store/autoAction/actionTesting'
 import { getTriggerMeta } from '@/apps/client/store/autoAction/registry'
 import type { AutoActionRule, RuleExecutionResult } from '@/apps/client/store/autoAction/types'
@@ -181,12 +183,13 @@ async function runTest(dryRun: boolean) {
       if (result.executed) {
         toast.success('真实执行已完成')
       } else {
-        toast.warning(result.reason || result.error || '规则未命中或未执行任何动作')
+        const msg = result.reason || (result.error ? getClientErrorMessage(result.error, '规则未命中或未执行任何动作') : '')
+        toast.warning(msg || '规则未命中或未执行任何动作')
       }
     }
   } catch (err) {
     if (seq !== testRunSeq) return
-    toast.error(`测试失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatClientError('测试失败', err))
   } finally {
     if (seq === testRunSeq) {
       running.value = false

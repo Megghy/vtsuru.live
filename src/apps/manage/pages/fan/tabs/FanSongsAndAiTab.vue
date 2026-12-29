@@ -19,6 +19,7 @@ import {
 } from '@/api/fanProfile'
 import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -116,7 +117,7 @@ async function handleAddSong(songNameOverride?: string) {
       broadcastFanProfileSync('updated', props.detail.canonicalOUId)
       toast.success('已关联曲目')
     } else {
-      toast.error(res.message || '关联失败')
+      toast.error(getUserErrorMessage(res.message, '关联失败'))
     }
   } finally {
     addingSong.value = false
@@ -143,7 +144,7 @@ async function handleSummarize() {
       latestKnownName: props.detail.latestKnownName || undefined,
     })
     if (res.error) {
-      toast.error(res.error)
+      toast.error(getUserErrorMessage(res.error, '生成 AI 画像失败'))
       return
     }
     if (res.job?.status === 'succeeded' && res.job.summarizeResult) {
@@ -167,7 +168,7 @@ async function handleResolveFact(factId: string, accept: boolean) {
     broadcastFanProfileSync('updated', res.data.canonicalOUId)
     toast.success(accept ? '已采纳并写入档案' : '已忽略该条情报')
   } else {
-    toast.error(res.message || '操作失败')
+    toast.error(getUserErrorMessage(res.message, '操作失败'))
   }
 }
 
@@ -392,7 +393,7 @@ function formatDate(iso?: string | null) {
       </template>
       <Empty
         v-else
-        description="点击右上角「生成画像」即可基于本直播间弹幕与自填名片自动归纳印象与共同话题"
+        description="尚未生成 AI 画像，可基于本直播间弹幕与自填名片自动归纳印象与共同话题"
       />
     </div>
     </div>

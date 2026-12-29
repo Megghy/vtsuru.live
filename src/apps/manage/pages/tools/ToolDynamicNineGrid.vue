@@ -544,7 +544,7 @@ watchEffect(async () => {
                       v-if="cellImages[expandedCell].length === 0"
                       class="text-xs text-muted-foreground py-4 text-center"
                     >
-                      暂无附加图片，点击下方按钮添加
+                      暂无附加图片
                     </div>
                     <div
                       v-for="(item, j) in cellImages[expandedCell]"
@@ -653,7 +653,7 @@ watchEffect(async () => {
                   v-if="inTauri"
                   variant="secondary"
                   @click="dynamicDialogOpen = true"
-                  >一键发 B 站动态</Button
+                  >一键发 B站动态</Button
                 >
                 <Button @click="downloadZip">打包下载 ZIP</Button>
               </div>
@@ -687,7 +687,7 @@ watchEffect(async () => {
       v-if="inTauri"
       v-model:open="dynamicDialogOpen"
       :blobs="finalBlobs"
-      title="发布九图到 B 站动态"
+      title="发布九图到 B站动态"
     />
 
     <ImgCutter

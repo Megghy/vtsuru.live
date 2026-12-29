@@ -115,7 +115,7 @@ watch(
     <DialogContent class="max-w-[min(1280px,95vw)] h-[min(780px,90dvh)] p-0 flex flex-col gap-0 overflow-hidden">
       <DialogHeader class="p-4 border-b flex flex-row items-center justify-between shrink-0">
         <DialogTitle class="text-base"> 全局 CSS </DialogTitle>
-        <DialogDescription class="sr-only">编辑作用于公开用户页的全局 CSS 并即时预览样式效果。</DialogDescription>
+        <DialogDescription class="sr-only">编辑作用于个人主页的全局 CSS 并即时预览样式效果。</DialogDescription>
         <div class="flex items-center gap-2 pr-6">
           <Button
             size="xs"
@@ -162,7 +162,7 @@ watch(
           <div class="px-3.5 pt-3 shrink-0">
             <Alert size="sm">
               <AlertDescription>
-                CSS 作用于公开用户页，可使用 --foreground、--primary、--card、--border 等主题变量；不允许外部
+                CSS 作用于个人主页，可使用 --foreground、--primary、--card、--border 等主题变量；不允许外部
                 URL、@import 和脚本相关属性。
               </AlertDescription>
             </Alert>

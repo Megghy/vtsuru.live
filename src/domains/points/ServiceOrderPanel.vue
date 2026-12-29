@@ -36,6 +36,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils/userError'
 
 type ServiceOrder = ResponsePointOrder2OwnerModel | ResponsePointOrder2UserModel
 type Role = 'owner' | 'buyer'
@@ -203,7 +204,7 @@ async function load() {
         : await fetchUserServiceOrder(props.order.id)
     syncForm(current.value.serviceData)
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : String(error)
+    loadError.value = getUserErrorMessage(error, '加载服务订单失败')
   } finally {
     loading.value = false
   }
@@ -248,7 +249,7 @@ async function applyOwner(status?: PointOrderStatus) {
     emit('updated', updated)
     toast.success('服务订单已更新')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `更新失败: ${error}`)
+    toast.error(formatUserError('更新失败', error))
   } finally {
     actionLoading.value = false
   }
@@ -274,7 +275,7 @@ async function applyBuyer(cancel = false) {
     emit('updated', updated)
     toast.success(cancel ? '订单已取消，积分将按规则退回' : '留言已发送')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `更新失败: ${error}`)
+    toast.error(formatUserError('更新失败', error))
   } finally {
     actionLoading.value = false
   }

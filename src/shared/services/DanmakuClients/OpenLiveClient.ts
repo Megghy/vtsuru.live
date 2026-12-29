@@ -9,6 +9,7 @@ import {
   postApiOpenLiveStart,
 } from '@/api/generated/open-live/open-live'
 import { GuidUtils } from '@/shared/utils'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 
 import BaseDanmakuClient from './BaseDanmakuClient'
 import { parseMysteryBoxSource, type MysteryBoxPayloadFields } from './DanmakuEventEmitter'
@@ -138,7 +139,7 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     } catch (err) {
       return {
         data: null,
-        message: err?.toString() || '未知错误',
+        message: getUserErrorMessage(err, '无法连接开放平台服务'),
       }
     }
   }

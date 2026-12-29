@@ -154,7 +154,7 @@ describe('OBS owner-scoped synchronization', () => {
     mocks.update.mockRejectedValueOnce(new Error('offline'))
     await bridge.updateState({ count: 8 })
     expect(bridge.lastSyncError.value).toBe(true)
-    expect(bridge.errorMessage.value).toBe('offline')
+    expect(bridge.errorMessage.value).toBe('状态同步失败，请稍后重试')
     await bridge.retry()
     expect(bridge.lastSyncError.value).toBe(false)
     expect(JSON.parse(mocks.update.mock.calls[1][2]).count).toBe(8)

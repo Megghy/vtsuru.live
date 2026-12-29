@@ -18,6 +18,8 @@ import {
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { isTauri } from '@/shared/config'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -118,7 +120,7 @@ async function loadDiagnostics() {
   try {
     info.value = await invoke<DiagnosticsInfo>('get_diagnostics_info')
   } catch (err) {
-    loadError.value = err instanceof Error ? err.message : String(err)
+    loadError.value = getClientErrorMessage(err, '获取客户端诊断信息失败')
   } finally {
     loading.value = false
   }
@@ -128,7 +130,7 @@ async function handleOpenLogDir() {
   try {
     await invoke('open_log_dir')
   } catch (err) {
-    toast.error(`打开日志目录失败: ${err}`)
+    toast.error(formatClientError('打开日志目录失败', err, 'file'))
   }
 }
 
@@ -136,7 +138,7 @@ async function handleReloadMainWindow() {
   try {
     await invoke('reload_main_window')
   } catch (err) {
-    toast.error(`重载主界面失败: ${err}`)
+    toast.error(formatClientError('重载主界面失败', err))
   }
 }
 
@@ -191,7 +193,7 @@ async function handleExportBundle() {
     await writeFile(targetPath, bytes)
     toast.success('脱敏诊断包已导出')
   } catch (err) {
-    toast.error(`导出诊断包失败: ${err}`)
+    toast.error(formatClientError('导出诊断包失败', err, 'file'))
   } finally {
     exporting.value = false
   }

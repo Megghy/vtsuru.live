@@ -251,7 +251,7 @@ export function usePointGoods(
         item.isPinned = targetPinned
         message.success(targetPinned ? `已置顶「${item.name}」` : `已取消置顶「${item.name}」`)
       } else {
-        message.error(res.message || '置顶操作失败')
+        message.error(getUserErrorMessage(res.message, '置顶操作失败'))
       }
     } catch (err) {
       message.error(formatUserError('置顶操作失败', err))
@@ -286,7 +286,7 @@ export function usePointGoods(
         selectedGoodsIds.value = selectedGoodsIds.value.filter((id) => !idSet.has(id))
         message.success(status === GoodsStatus.Normal ? `已上架 ${ids.length} 件礼物` : `已下架 ${ids.length} 件礼物`)
       } else {
-        message.error(res.message || '操作失败')
+        message.error(getUserErrorMessage(res.message, '操作失败'))
       }
     } catch (err) {
       message.error(formatUserError('操作失败', err))
@@ -303,7 +303,7 @@ export function usePointGoods(
         goods.value = goods.value.filter((g) => g.id !== item.id)
         selectedGoodsIds.value = selectedGoodsIds.value.filter((id) => id !== item.id)
       } else {
-        message.error(`删除失败: ${res.message}`)
+        message.error(formatUserError('删除失败', res.message))
       }
     } catch (err) {
       message.error(formatUserError('删除失败', err))

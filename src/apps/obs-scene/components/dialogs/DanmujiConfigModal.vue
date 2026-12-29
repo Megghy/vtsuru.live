@@ -26,6 +26,7 @@ import { Spin } from '@/shared/ui/spin'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { useObsSceneEditorStore } from '../../store/useObsSceneEditorStore'
 import type { ObsModuleLayer } from '../../types'
@@ -88,9 +89,9 @@ const testButtons = [
 ] as const
 
 const sampleTexts = [
-  '晚上好呀！今天直播间的排版和配色好好看！',
+  '晚上好呀，今天直播间的排版和配色很好看',
   '前排打卡，今天唱什么歌呀~',
-  '666666 这段操作太丝滑了！',
+  '666666 这段操作很流畅',
   '这是一条较长的测试弹幕，用来检查换行、行距和气泡宽度表现。',
 ]
 let sampleSeq = 0
@@ -162,7 +163,7 @@ async function loadCloudConfig() {
     configDraft.value = base
     initialSnapshotJson.value = JSON.stringify(base)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载弹幕机配置失败')
+    toast.error(getUserErrorMessage(err, '加载弹幕机配置失败'))
   } finally {
     loading.value = false
   }
@@ -210,7 +211,7 @@ async function handleSave() {
     toast.success('弹幕机样式与规则已保存，OBS 将即时热更新')
     emit('update:open', false)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存失败')
+    toast.error(getUserErrorMessage(err, '保存失败'))
   } finally {
     saving.value = false
   }

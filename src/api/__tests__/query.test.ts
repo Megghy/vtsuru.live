@@ -56,10 +56,14 @@ vi.mock('@/api/auth', () => ({
 
 import {
   DEMO_READ_ONLY_HEADER,
+  DemoReadOnlyError,
+  isDemoReadOnlyError,
+  isDemoReadOnlyResponse,
   QueryGetAPI,
   QueryPostAPIWithParams,
   QueryRequestError,
   registerDemoReadOnlyHandler,
+  unwrapOk,
 } from '../query'
 
 const MAIN = 'https://api.vtsuru.suki.club/api/point/get-orders'
@@ -177,7 +181,17 @@ describe('QueryGetAPI failover', () => {
     const resp = await QueryGetAPI(MAIN)
     expect(capturedHeaders.Authorization).toBe('Bearer demo-session-jwt')
     expect(resp.code).toBe(403)
+    expect(isDemoReadOnlyResponse(resp)).toBe(true)
     expect(onBlocked).toHaveBeenCalledWith('仅响应头提示')
+    let caught: unknown
+    try {
+      unwrapOk(resp, '保存失败')
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(DemoReadOnlyError)
+    expect(isDemoReadOnlyError(caught)).toBe(true)
+    expect(isDemoReadOnlyError(new Error('其他错误'))).toBe(false)
   })
 
   it('仅 JSON demoReadOnly 标记也可触发只读回调', async () => {
@@ -190,7 +204,9 @@ describe('QueryGetAPI failover', () => {
 
     const resp = await QueryGetAPI(MAIN)
     expect(resp.code).toBe(403)
+    expect(isDemoReadOnlyResponse(resp)).toBe(true)
     expect(onBlocked).toHaveBeenCalledWith('仅标记提示')
+    expect(() => unwrapOk(resp, '保存失败')).toThrow(DemoReadOnlyError)
   })
 
   it('带只读头的空响应体也触发兜底只读回调', async () => {
@@ -202,7 +218,7 @@ describe('QueryGetAPI failover', () => {
     )
 
     await expect(QueryGetAPI(MAIN)).rejects.toBeInstanceOf(QueryRequestError)
-    expect(onBlocked).toHaveBeenCalledWith('当前为演示模式，注册后可保存修改')
+    expect(onBlocked).toHaveBeenCalledWith('当前为体验模式，注册后可保存修改')
   })
 
   it('未提供 Authorization 时不向第三方域名注入本地 cookie', async () => {

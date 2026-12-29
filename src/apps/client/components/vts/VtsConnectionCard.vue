@@ -226,7 +226,7 @@ async function handleProbePort() {
               size="icon-xs"
               variant="ghost"
               class="text-destructive"
-              title="删除当前实例"
+              aria-label="删除当前实例"
             >
               <Trash2 class="size-3.5" />
             </Button>

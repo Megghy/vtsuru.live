@@ -442,7 +442,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
   >
     <ManagePageHeader
       v-if="isManagePage"
-      title="PNGtuber"
+      title="PNGTuber"
     >
       <template #actions>
         <ToggleGroup

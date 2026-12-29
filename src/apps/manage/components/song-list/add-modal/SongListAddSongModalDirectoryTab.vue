@@ -13,7 +13,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
 import { Transfer, type TransferOption } from '@/shared/ui/transfer'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 interface OptionItem {
   label: string
@@ -235,7 +235,7 @@ async function addFolderSongs() {
     const result = await addSongsToSongList(songsToAdd, platform)
 
     if (result.code !== 200) {
-      message.error(`添加失败: ${result.message}`)
+      message.error(formatUserError('添加失败', result.message))
       return
     }
 
@@ -243,7 +243,7 @@ async function addFolderSongs() {
     emit('added', result.data as unknown as ResponseSongModel[])
     updateFolderSongsOptions(result.data as unknown as ResponseSongModel[])
   } catch (err: any) {
-    message.error(`添加失败: ${err.message}`)
+    message.error(formatUserError('添加失败', err))
     console.error(err)
   } finally {
     emit('loadingChange', false)
@@ -270,7 +270,7 @@ async function selectDesktopLocalLinkFolder() {
     updateFolderSongsOptions()
     message.success(`已从本机直放目录识别 ${parsed.length} 首本地曲目`)
   } catch (err: any) {
-    message.error(`扫描本地目录失败: ${err?.message || err}`)
+    message.error(formatUserError('扫描本地目录失败', err))
   } finally {
     isScanningFolder.value = false
   }
@@ -312,7 +312,7 @@ async function selectFolder() {
       return
     }
     console.error(err)
-    message.error(`扫描文件夹失败: ${err.message}`)
+    message.error(formatUserError('扫描文件夹失败', err))
   } finally {
     isScanningFolder.value = false
   }

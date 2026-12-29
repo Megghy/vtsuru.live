@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { Tag } from '@/shared/ui/tag'
 import { Transfer, type TransferOption } from '@/shared/ui/transfer'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   existingSongs: ResponseSongModel[]
@@ -125,7 +125,7 @@ async function getNeteaseSongList() {
   try {
     const result = await getNeteasePlaylistWithLocalFirst(neteaseSongListId.value)
     if (result.songs.length === 0) {
-      message.error(`获取歌单失败: ${result.message || '歌单为空或无访问权限'}`)
+      message.error(formatUserError('获取歌单失败', result.message || '歌单为空或无访问权限'))
       return
     }
 
@@ -136,7 +136,7 @@ async function getNeteaseSongList() {
       `成功获取歌曲信息，共 ${result.songs.length} 条，已存在 ${neteaseSongsOptions.value.filter((s) => s.disabled).length} 首${result.source === 'local' ? '（本机网易云凭据）' : ''}`,
     )
   } catch (err) {
-    message.error(`获取歌单失败: ${err}`)
+    message.error(formatUserError('获取歌单失败', err))
   } finally {
     emit('loadingChange', false)
   }
@@ -157,7 +157,7 @@ async function addNeteaseSongs() {
   try {
     const data = await addSongsToSongList(selected, SongPlatform.Netease)
     if (data.code !== 200) {
-      message.error(`添加失败: ${data.message}`)
+      message.error(formatUserError('添加失败', data.message))
       return
     }
 

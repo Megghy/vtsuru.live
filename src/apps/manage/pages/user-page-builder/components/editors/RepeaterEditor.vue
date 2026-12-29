@@ -97,7 +97,7 @@ function duplicateItem(index: number) {
       v-if="itemsModel.length === 0"
       class="flex-center py-3.5 border border-dashed border-border rounded-md bg-muted"
     >
-      <span class="text-xs text-muted-foreground">暂无列表项，点击下方按钮添加</span>
+      <span class="text-xs text-muted-foreground">暂无列表项</span>
     </div>
 
     <VueDraggable

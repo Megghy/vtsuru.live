@@ -26,6 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { formatUserError } from '@/shared/utils'
 
 import { useLiveTracking } from '../../sync/useLiveTracking'
+import { useObsWorkbench } from '../../sync/previewContext'
 import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import MysteryBoxDisplay from './MysteryBoxDisplay.vue'
 import { applyMysteryBoxPull, DEFAULT_MYSTERY_BOX_STATE, formatYuan, roundYuan, trimMysteryBoxStats } from './types'
@@ -345,7 +346,7 @@ watch(
       try {
         await danmakuClient.ensureOpenlive()
       } catch {
-        toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
+        toast.warning('未连接直播间，请先在弹幕机或中控台连接')
       }
     } else {
       danmakuClient.offEvent('all', handleIncomingEvent)
@@ -354,7 +355,50 @@ watch(
   { immediate: true },
 )
 
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind === 'gift') {
+      const uname = SIM_USERS[Math.floor(Math.random() * SIM_USERS.length)]
+      const sample = SIM_POOL[Math.floor(Math.random() * SIM_POOL.length)]
+      recordPull({
+        userKey: `sim:${uname}`,
+        uname,
+        boxName: sample.boxName,
+        giftName: sample.giftName,
+        num: 1,
+        cost: sample.unitCost,
+        value: sample.value,
+      })
+      return
+    }
+    if (kind === 'danmaku') {
+      const first = state.value.userStats[0]
+      if (first) {
+        dispatchUserQuery(first.key, first.uname)
+      } else {
+        sendAction({
+          type: 'QUERY_USER_RESULT',
+          result: {
+            id: crypto.randomUUID(),
+            uname: '测试观众',
+            opens: 3,
+            totalCost: 45,
+            totalValue: 68,
+            netProfit: 23,
+            rank: 1,
+            totalUsers: 6,
+          },
+        })
+      }
+      return
+    }
+    return false
+  }
+}
+
 onUnmounted(() => {
+  if (workbench) workbench.simulate = undefined
   danmakuClient.offEvent('all', handleIncomingEvent)
 })
 
@@ -783,7 +827,7 @@ function restoreLastCleared() {
 
         <FormField
           label="弹幕自助查询关键词"
-          description="观众发弹幕包含任一关键词时弹出个人战绩卡（8 秒防刷冷却）"
+          description="观众发弹幕包含任一关键词时弹出个人战绩卡（8 秒冷却间隔）"
           :model-value="state.queryKeywords ?? ''"
           placeholder="查盲盒,欧非,我的盲盒"
           class="min-w-0"

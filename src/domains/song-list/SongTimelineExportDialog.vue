@@ -132,7 +132,7 @@ async function copyResult() {
       <DialogHeader>
         <DialogTitle>{{ title || '导出歌回曲目时间轴' }}</DialogTitle>
         <DialogDescription>
-          按直播场次开播时间自动换算 MM:SS 相对偏移，可直接粘贴至 B 站录播评论区生成章节跳转。
+          按直播场次开播时间自动换算 MM:SS 相对偏移，可直接粘贴至B站录播评论区生成章节跳转。
         </DialogDescription>
       </DialogHeader>
 

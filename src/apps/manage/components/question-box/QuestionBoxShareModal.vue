@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Separator } from '@/shared/ui/separator'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const show = defineModel<boolean>('show', { required: true })
@@ -38,7 +38,7 @@ function saveShareImage() {
       saveAs(blob, `vtsuru-提问箱-${accountInfo.value?.name}.png`)
     })
     .catch((err) => {
-      message.error(`生成分享卡片失败: ${err}`)
+      message.error(formatUserError('生成分享卡片失败', err))
     })
 }
 
@@ -55,7 +55,7 @@ function saveQRCode() {
       message.success('二维码已保存')
     })
     .catch((err) => {
-      message.error(`导出二维码失败: ${err}`)
+      message.error(formatUserError('导出二维码失败', err))
     })
 }
 </script>

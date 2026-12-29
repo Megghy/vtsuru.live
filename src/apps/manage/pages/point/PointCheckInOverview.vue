@@ -117,7 +117,7 @@ async function loadRecords() {
     if (res.code === 200 && res.data) {
       records.value = res.data
     } else {
-      toast.error(res.message || '加载签到记录失败')
+      toast.error(getUserErrorMessage(res.message, '加载签到记录失败'))
     }
   } catch (err) {
     toast.error(formatUserError('加载签到记录失败', err))
@@ -157,7 +157,7 @@ async function submitBackfill() {
   try {
     if (backfillMode.value === 'single') {
       if (!singleUid.value || singleUid.value <= 0) {
-        toast.warning('请选择或输入有效的 B 站 UID')
+        toast.warning('请选择或输入有效的 B站 UID')
         return
       }
       const res = await postApiCheckinCheckInFor({
@@ -171,10 +171,10 @@ async function submitBackfill() {
           showBackfillDialog.value = false
           void loadRecords()
         } else {
-          toast.warning(res.data.message || '该观众今日已签到或无法补签')
+          toast.warning(getUserErrorMessage(res.data.message, '该观众今日已签到或无法补签'))
         }
       } else {
-        toast.error(res.message || '补签失败')
+        toast.error(getUserErrorMessage(res.message, '补签失败'))
       }
       return
     }
@@ -204,7 +204,7 @@ async function submitBackfill() {
       showBackfillDialog.value = false
       void loadRecords()
     } else {
-      toast.error(res.message || '批量补签失败')
+      toast.error(getUserErrorMessage(res.message, '批量补签失败'))
     }
   } catch (err) {
     toast.error(getUserErrorMessage(err, '补签失败'))
@@ -476,11 +476,11 @@ onMounted(() => {
 
           <FormField
             v-if="backfillMode === 'single'"
-            label="目标观众 (B 站 UID)"
+            label="目标观众 (B站 UID)"
           >
             <BiliUserSelector
               v-model:value="singleUid"
-              placeholder="输入 B 站 UID"
+              placeholder="输入 B站 UID"
               @user-info-loaded="(u) => (singleUserName = u?.name)"
             />
           </FormField>
@@ -488,7 +488,7 @@ onMounted(() => {
           <FormField
             v-else
             label="批量 UID / 开放平台 ID 列表"
-            hint="每行一个 B 站 UID 或开放平台 ID"
+            hint="每行一个 B站 UID 或开放平台 ID"
           >
             <Textarea
               v-model="batchRawTargets"

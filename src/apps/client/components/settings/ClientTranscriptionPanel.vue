@@ -20,6 +20,8 @@ import {
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useAccount } from '@/api/account'
 import { getApiLiveCurrent } from '@/api/generated/live/live'
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
@@ -166,7 +168,7 @@ async function startMicTest() {
       },
       onError: (err) => {
         if (gen !== micTestGen) return
-        toast.error(err.message)
+        toast.error(getClientErrorMessage(err, '麦克风采集出错，请检查设备权限与连接', 'transcription'))
         void stopMicTest()
       },
       onFallbackToDefault: () => {
@@ -182,7 +184,7 @@ async function startMicTest() {
     void refreshMicrophoneDevices()
   } catch (err) {
     if (gen === micTestGen) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      toast.error(getClientErrorMessage(err, '无法启动麦克风测试，请检查设备权限', 'transcription'))
     }
   } finally {
     if (gen === micTestGen) micTestBusy.value = false
@@ -291,7 +293,7 @@ async function handleDownloadFfmpeg() {
     ffmpegStatus.value = await invoke<FfmpegStatus>('download_ffmpeg')
     toast.success('FFmpeg 安装并校验完成')
   } catch (err) {
-    toast.error(`下载 FFmpeg 失败: ${err}`)
+    toast.error(formatClientError('下载 FFmpeg 失败', err))
   } finally {
     ffmpegDownloading.value = false
     ffmpegProgress.value = null
@@ -314,7 +316,7 @@ async function handlePickCustomFfmpeg() {
     await settingsStore.save()
     toast.success('已配置自定义 FFmpeg 路径')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(formatClientError('配置 FFmpeg 路径失败', err, 'file'))
   }
 }
 
@@ -326,7 +328,7 @@ async function handleResetCustomFfmpeg() {
     await settingsStore.save()
     toast.success('已清除自定义 FFmpeg 路径')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : String(err))
+    toast.error(formatClientError('清除 FFmpeg 路径失败', err, 'file'))
   }
 }
 
@@ -635,7 +637,7 @@ async function start() {
     }
     toast.success('实时转写已启动')
   } catch (error) {
-    toast.error(`启动转写失败: ${error}`)
+    toast.error(formatClientError('启动转写失败', error, 'transcription'))
   }
 }
 
@@ -644,7 +646,7 @@ async function stop() {
     await transcription.stop()
     toast.success('实时转写已停止')
   } catch (error) {
-    toast.error(`停止转写失败: ${error}`)
+    toast.error(formatClientError('停止转写失败', error, 'transcription'))
   }
 }
 

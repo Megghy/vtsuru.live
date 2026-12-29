@@ -443,7 +443,7 @@ const summaryCountdown = computed(() => {
 
           <div class="summary-footer">
             <span class="summary-desc">
-              {{ activeTable.description || '欢迎前往主页投递你的推荐视频！' }}
+              {{ activeTable.description || '欢迎前往主页投递你的推荐视频' }}
             </span>
             <span class="summary-countdown">
               <Clock class="mini-icon" />

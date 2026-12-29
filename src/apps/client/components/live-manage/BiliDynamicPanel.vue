@@ -3,6 +3,8 @@ import { ImagePlus, Loader2, Pin, PinOff, RefreshCw, Send, Trash2, X } from 'luc
 import { onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import {
   deleteBiliDynamic,
   fetchMyRecentDynamics,
@@ -69,13 +71,13 @@ async function handlePublish() {
     if (pinAfterPublish.value) {
       await setTopBiliDynamic(dynId).catch(() => {})
     }
-    toast.success('B 站动态发布成功', { description: `动态 ID: ${dynId}` })
+    toast.success('B站动态已发布', { description: `动态 ID: ${dynId}` })
     contentText.value = ''
     for (const f of selectedFiles.value) URL.revokeObjectURL(f.previewUrl)
     selectedFiles.value = []
     await refreshDynamics()
   } catch (err) {
-    toast.error('发布动态失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('发布动态失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     publishing.value = false
     uploadProgress.value = ''
@@ -87,7 +89,7 @@ async function refreshDynamics() {
   try {
     recentDynamics.value = await fetchMyRecentDynamics()
   } catch (err) {
-    toast.error('拉取近期动态失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('拉取近期动态失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     loadingList.value = false
   }
@@ -105,7 +107,7 @@ async function handleToggleTop(item: MyBiliDynamicItem) {
       toast.success('已置顶该动态')
     }
   } catch (err) {
-    toast.error('置顶操作失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('置顶操作失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -118,7 +120,7 @@ async function handleDelete(item: MyBiliDynamicItem) {
     }
     toast.success('已删除该动态')
   } catch (err) {
-    toast.error('删除动态失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('删除动态失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -134,7 +136,7 @@ async function handleCleanupNow() {
     })
     await refreshDynamics()
   } catch (err) {
-    toast.error('清理失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('清理失败', { description: getClientErrorMessage(err, '请稍后重试', 'bili') })
   }
 }
 
@@ -151,7 +153,7 @@ onMounted(() => {
         <CardHeader class="p-3 border-b">
           <CardTitle class="text-xs font-semibold flex items-center gap-1.5">
             <Send class="size-3.5 text-brand" />
-            快捷发布 B 站动态
+            快捷发布 B站动态
           </CardTitle>
           <CardDescription class="text-[11px]">支持纯文字或最多 9 张图片，工具箱九图/封面也可直出</CardDescription>
         </CardHeader>
@@ -377,7 +379,7 @@ onMounted(() => {
                 variant="ghost"
                 size="icon-xs"
                 class="text-muted-foreground hover:text-destructive"
-                title="删除动态"
+                aria-label="删除动态"
                 @click="handleDelete(item)"
               >
                 <Trash2 class="size-3.5" />

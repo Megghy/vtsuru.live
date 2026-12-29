@@ -72,7 +72,7 @@ function itemLabel(item: ResponseGoodsPreviewModel, idx: number): string {
   if (item.title?.trim()) return item.title.trim()
   if (item.kind === GoodsPreviewKind.Audio) return `音频试听 ${idx + 1}`
   if (item.kind === GoodsPreviewKind.Video) return `视频试看 ${idx + 1}`
-  return item.bvid || `B 站试看 ${idx + 1}`
+  return item.bvid || `B站试看 ${idx + 1}`
 }
 
 function selectPreview(idx: number) {
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- B 站视频试看 -->
+    <!-- B站视频试看 -->
     <div
       v-else-if="activeItem.kind === GoodsPreviewKind.Bilibili && activeItem.bvid"
       class="space-y-2"
@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
               @click="openBiliExternal"
             >
               <ExternalLink class="size-3 mr-1" />
-              B 站打开
+              B站打开
             </Button>
           </div>
         </div>
@@ -384,7 +384,7 @@ onBeforeUnmount(() => {
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="在 B 站打开视频"
+            aria-label="在B站打开视频"
             @click="openBiliExternal"
           >
             <ExternalLink class="size-3.5" />

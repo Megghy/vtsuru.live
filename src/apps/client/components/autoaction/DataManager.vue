@@ -3,6 +3,8 @@ import { Copy, Database, Download, Eye, RotateCw, Search, Trash2, Upload, Zap } 
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useFilePicker } from '@/shared/composables/useFilePicker'
 import {
   AUTO_ACTION_USER_DATA_PREFIX,
@@ -59,7 +61,7 @@ async function saveInspectedValue() {
   try {
     parsed = JSON.parse(inspectEditText.value)
   } catch (err) {
-    inspectError.value = `JSON 格式错误：${err instanceof Error ? err.message : String(err)}`
+    inspectError.value = getClientErrorMessage(err, 'JSON 格式不正确，请检查内容后重试')
     return
   }
 
@@ -143,7 +145,7 @@ async function deletePersistentItem(key: string) {
     await fetchPersistentData()
   } catch (error) {
     console.error(`[UserData Manager] Error deleting key ${String(key)}:`, error)
-    toast.error(`删除键 ${String(key)} 时出错`)
+    toast.error(`删除键「${key}」失败`)
   }
 }
 
@@ -195,7 +197,7 @@ const { open: openImportPersistent } = useFilePicker({
       await fetchPersistentData()
       toast.success(`已导入 ${entries.length} 条持久化数据`)
     } catch (err) {
-      toast.error(`导入失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatClientError('导入失败', err))
     }
   },
 })
@@ -254,7 +256,7 @@ function deleteRuntimeItem(key: string) {
     toast.success(`已删除运行时键: ${key}`)
     fetchRuntimeData()
   } catch {
-    toast.error(`删除键 ${String(key)} 时出错`)
+    toast.error(`删除键「${key}」失败`)
   }
 }
 

@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { checkClientFeature } from '@/shared/config/clientVersion'
 import { createOwnedShortcuts } from '@/apps/client/helpers/ownedShortcuts'
+import { formatClientError, getClientErrorMessage } from '@/apps/client/utils/clientError'
 
 import { useDanmakuWindow } from './useDanmakuWindow'
 import { useGiftWindow } from './useGiftWindow'
@@ -328,14 +329,14 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
             handler: (event: ShortcutEvent) => {
               if (event.state !== 'Pressed') return
               void executeItem(item).catch((err) => {
-                toast.error(`热键执行失败: ${err instanceof Error ? err.message : String(err)}`)
+                toast.error(formatClientError('热键执行失败', err))
               })
             },
           })),
       )
       registerError.value = failed.length > 0 ? `以下快捷键注册失败（可能已被其他程序占用）：${failed.join('、')}` : null
     } catch (err) {
-      registerError.value = err instanceof Error ? err.message : String(err)
+      registerError.value = getClientErrorMessage(err, '注册全局快捷键失败', 'shortcut')
     }
   }
 

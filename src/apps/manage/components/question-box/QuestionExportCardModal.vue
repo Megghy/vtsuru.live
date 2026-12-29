@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/di
 import { FormField } from '@/shared/ui/form-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 type CardTheme = 'light' | 'dark' | 'marshmallow' | 'sky'
 
@@ -84,7 +84,7 @@ async function renderBlob(): Promise<Blob | null> {
       type: 'png',
     })
   } catch (err) {
-    message.error(`生成卡片失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('生成卡片失败', err))
     return null
   } finally {
     isExporting.value = false

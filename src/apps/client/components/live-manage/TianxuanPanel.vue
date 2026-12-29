@@ -3,6 +3,8 @@ import { Gift, Mail, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-vue-
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useAccount } from '@/api/account'
 import { recordTianxuanWinners } from '@/api/bili-extra'
 import {
@@ -104,7 +106,7 @@ async function refreshStatus() {
     const isRunning = Boolean(st && st.status === 1 && (st.timeLeft ?? 0) > 0)
     autoAction.setTianXuanActive(isRunning, st?.timeLeft)
   } catch (err) {
-    toast.error('查询天选状态失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('查询天选状态失败', { description: getClientErrorMessage(err, '请检查 B站账号登录状态后重试', 'bili') })
   } finally {
     checking.value = false
   }
@@ -129,7 +131,7 @@ async function handleCreate() {
     toast.success(`天选时刻已发起（ID: ${res.id}）`)
     await refreshStatus()
   } catch (err) {
-    toast.error('发起天选时刻失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('发起天选时刻失败', { description: getClientErrorMessage(err, '请检查参数或登录状态后重试', 'bili') })
   } finally {
     creating.value = false
   }
@@ -148,7 +150,7 @@ async function handleRecordWinners() {
     })
     toast.success(`已同步 ${res.recorded} 位中奖观众到站内记录`)
   } catch (err) {
-    toast.error('同步中奖名单失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('同步中奖名单失败', { description: getClientErrorMessage(err, '请稍后重试') })
   } finally {
     syncingWinners.value = false
   }

@@ -35,7 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tag } from '@/shared/ui/tag'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import {
   ACTIVE_TASK_PREVIEW_TRACK_ID,
@@ -471,7 +471,7 @@ async function startOfflineTranscription(file: File) {
   } catch (err) {
     if (gen !== offlinePollGen || props.liveId !== targetLiveId) return
     if (err instanceof DOMException && err.name === 'AbortError') return
-    message.error(`提交离线转写失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('提交离线转写失败', err))
   } finally {
     if (gen === offlinePollGen) {
       offlineUploading.value = false
@@ -542,7 +542,7 @@ async function pollOfflineJob(targetLiveId: string, jobId: string) {
       stopOfflinePoll()
       await handleActiveTaskTerminal({
         status: 'failed',
-        errorMessage: `离线转写失败: ${res.error || '未知错误'}`,
+        errorMessage: formatUserError('离线转写失败', res.error),
       })
       return
     }
@@ -561,8 +561,7 @@ async function pollOfflineJob(targetLiveId: string, jobId: string) {
     }
     stopOfflinePoll()
     offlinePollFailed.value = true
-    const errMsg = err instanceof Error ? err.message : String(err)
-    message.error(`查询离线转写进度失败: ${errMsg}`)
+    message.error(formatUserError('查询离线转写进度失败', err))
   }
 }
 
@@ -755,7 +754,7 @@ async function load(preferSessionId?: string, force = false, options?: { silent?
   } catch (loadError) {
     if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
     if (!silent) {
-      error.value = loadError instanceof Error ? loadError.message : String(loadError)
+      error.value = getUserErrorMessage(loadError, '获取转写记录失败')
     }
     return false
   } finally {
@@ -837,9 +836,9 @@ async function loadTrackSegments(
   } catch (loadError) {
     if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
     if (!silent) {
-      const errMsg = loadError instanceof Error ? loadError.message : String(loadError)
+      const errMsg = getUserErrorMessage(loadError, '加载转写字幕失败')
       error.value = errMsg
-      message.error(`加载转写字幕失败: ${errMsg}`)
+      message.error(formatUserError('加载转写字幕失败', loadError))
     }
     return false
   } finally {
@@ -1192,7 +1191,7 @@ defineExpose({ load })
       <Empty
         :description="
           serverTask?.status === 'pending'
-            ? '正在等待 B 站官方回放上传以自动转写'
+            ? '正在等待 B站官方回放上传以自动转写'
             : '该场直播未开启语音转写或未采集到音频会话'
         "
       />

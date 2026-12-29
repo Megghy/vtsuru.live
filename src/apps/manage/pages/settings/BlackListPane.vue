@@ -21,7 +21,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { GuidUtils, useMessage } from '@/shared/utils'
+import { getUserErrorMessage, GuidUtils, useMessage } from '@/shared/utils'
 
 const accountInfo = useAccount()
 const message = useMessage()
@@ -37,12 +37,12 @@ function displayOuid(ouid: string) {
 
 async function addBiliUser() {
   if (!biliId.value || !Number.isSafeInteger(biliId.value) || biliId.value <= 0) {
-    message.warning('请输入有效的 B 站 UID')
+    message.warning('请输入有效的 B站 UID')
     return
   }
   const ouid = GuidUtils.numToGuid(biliId.value)
   if (Object.hasOwn(accountInfo.value.biliBlackList ?? {}, ouid)) {
-    message.warning('该用户已在 B 站黑名单中')
+    message.warning('该用户已在 B站黑名单中')
     return
   }
   const name = biliName.value.trim() || String(biliId.value)
@@ -50,14 +50,14 @@ async function addBiliUser() {
   try {
     const data = await AddBiliBlackList(ouid, name)
     if (data.code === 200) {
-      message.success(`已将 ${name} 加入 B 站黑名单`)
+      message.success(`已将 ${name} 加入 B站黑名单`)
       biliId.value = null
       biliName.value = ''
     } else {
-      message.error(data.message || '添加失败')
+      message.error(getUserErrorMessage(data.message, '添加失败'))
     }
   } catch (err) {
-    message.error(String(err))
+    message.error(getUserErrorMessage(err, '添加失败'))
   } finally {
     isAdding.value = false
   }
@@ -83,7 +83,7 @@ const groups = computed(() => {
   }))
   const site = (accountInfo.value.blackList ?? []).map(({ id, name }) => ({ id, name, displayId: `#${id}` }))
   return [
-    { key: 'bili', label: 'B 站黑名单', entries: bili },
+    { key: 'bili', label: 'B站黑名单', entries: bili },
     { key: 'site', label: '站内黑名单', entries: site },
   ].map((group) => ({
     ...group,
@@ -123,7 +123,7 @@ async function removePending() {
       try {
         await removeEntry(entry)
       } catch (error) {
-        failures.push(`${entry.name}：${error instanceof Error ? error.message : String(error)}`)
+        failures.push(`${entry.name}：${getUserErrorMessage(error, '移出失败')}`)
       }
     }
     if (failures.length) message.error(`${failures.length} 条移出失败，${failures[0]}`)
@@ -181,8 +181,8 @@ async function removePending() {
         >
           <NumberField
             v-model="biliId"
-            aria-label="B 站 UID"
-            placeholder="B 站 UID"
+            aria-label="B站 UID"
+            placeholder="B站 UID"
             class="w-40 font-mono"
             :show-buttons="false"
           />

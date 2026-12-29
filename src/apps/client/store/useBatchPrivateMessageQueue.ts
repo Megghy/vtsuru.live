@@ -1,6 +1,8 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
+
 import { useBiliFunction } from './useBiliFunction'
 
 export interface BatchPmRecipient {
@@ -115,7 +117,7 @@ export const useBatchPrivateMessageQueue = defineStore('batchPrivateMessageQueue
           }
         } catch (err) {
           item.status = 'failed'
-          item.error = err instanceof Error ? err.message : String(err)
+          item.error = getClientErrorMessage(err, '发送失败', 'bili')
         }
 
         const safeDelay = Math.max(3000, Number(intervalMs.value) || 4000)

@@ -53,7 +53,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
             <span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-brand-soft ring-1 ring-brand/25">
               <vtb class="size-4" />
             </span>
-            <span class="text-sm font-bold tracking-tight text-foreground whitespace-nowrap">VTSURU</span>
+            <span class="text-sm font-bold tracking-tight text-foreground whitespace-nowrap">VTsuru</span>
             <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
               <BookOpen class="size-3 shrink-0 text-brand" />
               <span>文档</span>

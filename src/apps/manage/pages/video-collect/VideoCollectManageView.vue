@@ -58,7 +58,7 @@ import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard, useMessage } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, useMessage } from '@/shared/utils'
 import {
   getVideoCollectLifecycleLabel,
   getVideoCollectLifecycleState,
@@ -180,7 +180,7 @@ async function createTable(model: RequestVideoTable) {
     message.success('征集已创建')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '创建失败')
+    message.error(getUserErrorMessage(error, '创建失败'))
   } finally {
     isCreating.value = false
   }
@@ -201,7 +201,7 @@ async function updateTable(model: RequestVideoTable) {
     message.success('征集规则已更新')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '更新失败')
+    message.error(getUserErrorMessage(error, '更新失败'))
   } finally {
     isCreating.value = false
   }
@@ -231,7 +231,7 @@ async function toggleFinish(table: ResponseVideoCollectModel) {
     message.success(finish ? '征集已结束' : '征集已重新开启')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '操作失败')
+    message.error(getUserErrorMessage(error, '操作失败'))
   }
 }
 
@@ -250,7 +250,7 @@ async function confirmDelete() {
     message.success('征集已删除')
   } catch (error) {
     console.error(error)
-    message.error(error instanceof Error ? error.message : '删除失败')
+    message.error(getUserErrorMessage(error, '删除失败'))
   } finally {
     deleteModalVisible.value = false
     tableToDelete.value = null
@@ -264,12 +264,12 @@ async function confirmDelete() {
       title="视频征集"
       subtitle="征集活动管理与投稿审核"
       :function-type="FunctionTypes.VideoCollect"
-      :links="[{ label: '公开展示页', value: videoCollectUrl, openable: true }]"
+      :links="[{ label: '公开征集页', value: videoCollectUrl, openable: true }]"
     >
       <template #action>
         <div class="flex items-center gap-2 flex-wrap">
           <Button as-child variant="outline">
-            <RouterLink :to="{ name: 'obs-store-video-collect-manage' }">视频征集 OBS 挂件</RouterLink>
+            <RouterLink :to="{ name: 'obs-store-video-collect-manage' }">视频征集 OBS 组件</RouterLink>
           </Button>
           <Button
             variant="outline"

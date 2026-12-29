@@ -499,8 +499,8 @@ onMounted(async () => {
 
               <SettingRow
                 variant="compact"
-                title="仅允许已绑定 Bilibili 的用户加入"
-                description="过滤未绑定 B 站的账号，加入或申请讨论区前需完成绑定"
+                title="仅允许已绑定B站账号的用户加入"
+                description="加入或申请讨论区前需完成B站账号绑定"
               >
                 <Checkbox
                   :checked="currentForum.settings.requireAuthedToJoin"

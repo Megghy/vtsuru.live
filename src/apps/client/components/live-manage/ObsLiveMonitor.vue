@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
             size="icon-xs"
             variant="outline"
             :disabled="!obs.obsConnected || capturingFrame"
-            title="抓取单帧画面"
+            aria-label="抓取单帧画面"
             @click="captureCurrentFrame"
           >
             <Camera class="size-3.5" />

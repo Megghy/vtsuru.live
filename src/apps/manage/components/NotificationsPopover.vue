@@ -94,7 +94,7 @@ async function acceptOrgInvite(item: any) {
       ? postApiOrgInviteMemberAccept({ token })
       : postApiOrgInviteStreamerAccept({ token }))
     if (resp.code !== 200) {
-      message.error(resp.message)
+      message.error(getUserErrorMessage(resp.message, '操作失败'))
       return
     }
 
@@ -115,7 +115,7 @@ async function rejectOrgInvite(item: any) {
       ? postApiOrgInviteMemberReject({ token })
       : postApiOrgInviteStreamerReject({ token }))
     if (resp.code !== 200) {
-      message.error(resp.message)
+      message.error(getUserErrorMessage(resp.message, '操作失败'))
       return
     }
 

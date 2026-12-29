@@ -160,6 +160,7 @@ function saveNdiSettings() {
           <Button
             size="icon-xs"
             variant="ghost"
+            aria-label="刷新物理状态"
             :disabled="!vts.connected"
             @click="run(() => vts.refreshPhysics(), '已刷新物理状态')"
           >
@@ -288,6 +289,7 @@ function saveNdiSettings() {
           <Button
             size="icon-xs"
             variant="ghost"
+            aria-label="刷新 NDI 状态"
             :disabled="!vts.connected"
             @click="run(() => vts.refreshNdiConfig(), '已刷新 NDI 状态')"
           >

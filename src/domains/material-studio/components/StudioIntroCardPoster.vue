@@ -726,7 +726,7 @@ defineExpose({ applyPickedAsset, applyAssetPalette })
             >
               <div class="space-y-1.5 min-w-0">
                 <div v-if="draft.roomId" class="text-[22px] font-bold tabular-nums" :style="{ color: resolved.ink }">
-                  B 站直播间 · {{ draft.roomId }}
+                  B站直播间 · {{ draft.roomId }}
                 </div>
                 <div v-if="draft.fanGroup" class="flex items-center gap-2 text-[18px] tabular-nums" :style="{ color: resolved.muted }">
                   <Users class="size-4" />

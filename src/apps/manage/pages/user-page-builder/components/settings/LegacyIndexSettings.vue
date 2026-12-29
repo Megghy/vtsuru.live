@@ -33,7 +33,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../../constants'
 
@@ -116,10 +116,10 @@ async function loadIndexInfo() {
       indexDisplayInfo.value = { notification: '', links: {}, linkOrder: [], videos: [], hiddenSections: [] }
       return
     }
-    throw new Error(data.message || `无法获取数据: ${data.code}`)
+    throw new Error(data.message || '无法获取数据')
   } catch (e) {
     console.error('Failed to load user index info:', e)
-    message.error(`无法获取数据: ${(e as Error).message || String(e)}`)
+    message.error(formatUserError('无法获取数据', e))
     indexDisplayInfo.value = null
   } finally {
     isLoading.value = false
@@ -132,7 +132,7 @@ async function toggleAllowDisplayInIndex(checked: boolean) {
     const ok = await PatchSetting('Index', { allowDisplayInIndex: checked })
     if (ok) message.success('已保存')
   } catch (e) {
-    message.error(`保存失败: ${(e as Error).message || String(e)}`)
+    message.error(formatUserError('保存失败', e))
   } finally {
     isLoading.value = false
   }
@@ -150,7 +150,7 @@ async function toggleAutoSection(key: IndexAutoSectionKey, visible: boolean) {
     const ok = await PatchSetting('Index', { hiddenSections: Array.from(next) })
     if (ok) message.success('已保存')
   } catch (e) {
-    message.error(`保存失败: ${(e as Error).message || String(e)}`)
+    message.error(formatUserError('保存失败', e))
   } finally {
     isLoading.value = false
   }
@@ -165,7 +165,7 @@ async function saveNotification() {
       await loadIndexInfo()
     }
   } catch (err) {
-    message.error(`保存失败: ${(err as Error).message || String(err)}`)
+    message.error(formatUserError('保存失败', err))
   } finally {
     isLoading.value = false
   }
@@ -187,7 +187,7 @@ async function addVideo() {
     const response = await postApiUserIndexAddVideo({
       video: addVideoUrl.value,
     })
-    if (response.code !== 200) throw new Error(response.message || `保存失败: ${response.code}`)
+    if (response.code !== 200) throw new Error(response.message || '保存失败')
     message.success('添加成功')
     if (indexDisplayInfo.value) {
       indexDisplayInfo.value.videos.push(response.data)
@@ -196,7 +196,7 @@ async function addVideo() {
     showAddVideoModal.value = false
     addVideoUrl.value = ''
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -208,14 +208,14 @@ async function removeVideo(id: string) {
     const response = await postApiUserIndexDeleteVideo({
       video: id,
     })
-    if (response.code !== 200) throw new Error(response.message || `删除失败: ${response.code}`)
+    if (response.code !== 200) throw new Error(response.message || '删除失败')
     message.success('删除成功')
     if (indexDisplayInfo.value) {
       indexDisplayInfo.value.videos = indexDisplayInfo.value.videos.filter((v) => v.id !== id)
     }
     void GetSelfAccount()
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -240,7 +240,7 @@ async function moveVideo(id: string, direction: 'up' | 'down') {
       await loadIndexInfo()
     }
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -278,7 +278,7 @@ async function addLink() {
     addLinkUrl.value = ''
     linkKey.value++
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -296,7 +296,7 @@ async function removeLink(name: string) {
     message.success('删除成功')
     linkKey.value++
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -338,7 +338,7 @@ async function confirmEditLink(oldName: string) {
     cancelEditLink()
     linkKey.value++
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -362,7 +362,7 @@ async function moveLink(name: string, direction: 'up' | 'down') {
     await loadIndexInfo()
     linkKey.value++
   } catch (err) {
-    message.error((err as Error).message || String(err))
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isLoading.value = false
   }
@@ -433,7 +433,7 @@ onMounted(() => {
 
     <!-- 常规 -->
     <div class="flex flex-col gap-2 pt-2 border-t border-border">
-      <div class="text-xs font-semibold text-muted-foreground">基础资料 · 保存后立即生效</div>
+      <div class="text-xs font-semibold text-muted-foreground">基础资料 · 切换后立即生效</div>
       <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
         <Checkbox
           :checked="currentIndexSetting.allowDisplayInIndex"
@@ -446,7 +446,7 @@ onMounted(() => {
 
     <!-- 自动展示模块 -->
     <div class="flex flex-col gap-2 pt-2 border-t border-border">
-      <div class="text-xs font-semibold text-muted-foreground">默认展示模块 · 保存后立即生效</div>
+      <div class="text-xs font-semibold text-muted-foreground">默认展示模块 · 切换后立即生效</div>
       <div class="flex flex-col gap-1.5">
         <SettingRow
           v-for="section in INDEX_AUTO_SECTIONS"
@@ -657,12 +657,12 @@ onMounted(() => {
     <DialogContent class="max-w-md p-4">
       <DialogHeader>
         <DialogTitle class="text-sm">添加视频</DialogTitle>
-        <DialogDescription class="sr-only">输入 Bilibili 视频链接或 BV 号以添加到经典主页。</DialogDescription>
+        <DialogDescription class="sr-only">输入B站视频链接或 BV 号以添加到经典主页。</DialogDescription>
       </DialogHeader>
       <div class="py-2 flex flex-col gap-2">
         <Input
           v-model="addVideoUrl"
-          placeholder="请输入 Bilibili 视频链接或 BV 号"
+          placeholder="请输入B站视频链接或 BV 号"
         />
       </div>
       <div class="flex justify-end gap-2 pt-2">

@@ -42,7 +42,7 @@ import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import PublicTicketCard from './support-ticket/PublicTicketCard.vue'
 import SupportTicketDetailView from './support-ticket/SupportTicketDetail.vue'
@@ -153,7 +153,7 @@ async function loadTickets() {
   } catch (error) {
     if (seq !== listLoadSeq || view.value !== targetView) return
     tickets.value = []
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '加载工单列表失败'))
   } finally {
     if (seq === listLoadSeq) {
       loadingList.value = false
@@ -203,7 +203,7 @@ async function loadDetail() {
   } catch (error) {
     if (seq !== detailLoadSeq || selectedId.value !== id) return
     selectedTicket.value = undefined
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '加载工单详情失败'))
   } finally {
     if (seq === detailLoadSeq && selectedId.value === id) {
       loadingDetail.value = false
@@ -292,7 +292,7 @@ async function submitTicket() {
     await openTicket(ticket.id)
     toast.success(`工单 #${ticket.id} 已创建`)
   } catch (error) {
-    toast.error((error as Error).message)
+    toast.error(getUserErrorMessage(error, '提交工单失败'))
   } finally {
     creating.value = false
   }

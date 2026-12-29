@@ -223,8 +223,9 @@ function testEvent(kind: TestEvent) {
     toast.info('请登录后测试频道联动')
     return
   }
-  if (workbench.simulate) workbench.simulate(kind)
-  else if (!dispatchTestFallback(props.component.id, kind)) {
+  if (workbench.simulate) {
+    if (workbench.simulate(kind) === false) return
+  } else if (!dispatchTestFallback(props.component.id, kind)) {
     toast.info('当前组件暂不支持此模拟事件')
     return
   }

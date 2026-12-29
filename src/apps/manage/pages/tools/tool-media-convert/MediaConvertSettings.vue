@@ -305,7 +305,7 @@ const isStreamCopyActive = computed(() => canStreamCopy(settings))
           <FormField
             v-else
             label="目标体积（每个文件，MB）"
-            description="按文件时长自动计算码率，适配 B 站群文件 / 动态大小限制"
+            description="按文件时长自动计算码率，适配 B站群文件 / 动态大小限制"
             class="max-w-[280px]"
           >
             <NumberField

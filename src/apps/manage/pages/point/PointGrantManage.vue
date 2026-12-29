@@ -479,7 +479,7 @@ onMounted(() => {
             上舰自动发放规则
           </CardTitle>
           <p class="text-[11px] text-muted-foreground">
-            观众上舰时自动按规则锁定库存并下发至其待领取列表；未认证观众认证 B 站账号后自动认领。
+            观众上舰时自动按规则锁定库存并下发至其待领取列表；未认证观众认证 B站账号后自动认领。
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -511,7 +511,7 @@ onMounted(() => {
 
           <Empty
             v-else-if="rules.length === 0"
-            description="暂未配置上舰自动发放规则，可点击右上角新建规则或使用手动定向发放"
+            description="暂未配置上舰自动发放规则"
           />
 
           <div
@@ -727,7 +727,7 @@ onMounted(() => {
                         <span class="text-xs font-medium text-foreground">{{ row.receiverName }}</span>
                         <SimpleTooltip
                           v-if="row.isAuthed"
-                          content="已完成 B 站认证，可直接在其账号内领取"
+                          content="已完成 B站认证，可直接在其账号内领取"
                         >
                           <ShieldCheck class="size-3.5 text-emerald-600 shrink-0" />
                         </SimpleTooltip>

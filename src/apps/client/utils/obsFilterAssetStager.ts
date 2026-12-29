@@ -2,6 +2,7 @@ import { appCacheDir, join } from '@tauri-apps/api/path'
 import { mkdir, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
 
 import { executeHostHttpRequest } from '@/apps/client/rpc/internalActionRegistry'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import type { RpcObsStageFilterAssetParams, RpcObsStageFilterAssetResult } from '@/shared/rpc/contract'
 import { base64ToBytes, isPrivateOrLocalHostname } from '@/shared/utils/network'
 import { isSafeHttpUrl } from '@/shared/utils/songMedia'
@@ -65,7 +66,7 @@ export async function stageObsFilterAssetLocally(
         timeoutMs: 30_000,
       })
       if (!resp.ok || !resp.bodyBase64) {
-        return { ok: false, message: `下载滤镜资产失败 (HTTP ${resp.status})` }
+        return { ok: false, message: '下载滤镜资源失败，请检查网络连接后重试' }
       }
       const bytes = base64ToBytes(resp.bodyBase64)
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_ASSET_BYTES) {
@@ -79,7 +80,7 @@ export async function stageObsFilterAssetLocally(
   } catch (err) {
     return {
       ok: false,
-      message: err instanceof Error ? err.message : String(err),
+      message: getClientErrorMessage(err, '保存本地滤镜资源失败', 'file'),
     }
   }
 }

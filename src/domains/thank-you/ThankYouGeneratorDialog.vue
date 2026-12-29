@@ -18,6 +18,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import { AVATAR_URL } from '@/shared/config'
+import { getUserErrorMessage } from '@/shared/utils/userError'
 import {
   fetchThankYouSummary,
   waitForProxiedImagesIdle,
@@ -206,7 +207,7 @@ async function loadSummary() {
     summary.value = data
   } catch (err) {
     if (seq !== fetchSeq || !open.value) return
-    loadError.value = err instanceof Error ? err.message : '加载感谢单数据失败'
+    loadError.value = getUserErrorMessage(err, '加载感谢单数据失败')
   } finally {
     if (seq === fetchSeq) {
       loading.value = false

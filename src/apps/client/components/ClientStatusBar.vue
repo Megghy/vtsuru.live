@@ -215,7 +215,7 @@ function toggleGiftWindow() {
                 <strong>弹幕连接状态：{{ danmakuClient.connectionStatus }}</strong>
               </div>
               <div class="text-[11px] opacity-85">
-                {{ isDanmakuConnected ? '正在实时接收直播间事件流' : '点击前往 EventFetcher / 弹幕设置' }}
+                {{ isDanmakuConnected ? '正在实时接收直播间事件流' : '点击前往事件采集设置' }}
               </div>
             </div>
           </TooltipContent>
@@ -236,7 +236,7 @@ function toggleGiftWindow() {
             </div>
           </TooltipTrigger>
           <TooltipContent side="top">
-            <div>EventFetcher 服务：{{ webfetcher.state === 'connected' ? '运行中' : '未连接' }}</div>
+            <div>事件采集服务：{{ webfetcher.state === 'connected' ? '运行中' : '未连接' }}</div>
           </TooltipContent>
         </Tooltip>
 
@@ -314,11 +314,11 @@ function toggleGiftWindow() {
               @click="goToDiagnostics"
             >
               <AlertTriangle class="size-3" />
-              <span>RPC 异常</span>
+              <span>本地接口异常</span>
             </div>
           </TooltipTrigger>
           <TooltipContent side="top">
-            <div>{{ rpcServer.lastError }}（点击查看诊断）</div>
+            <div>本地桥接端口启动异常，点击查看诊断详情</div>
           </TooltipContent>
         </Tooltip>
 

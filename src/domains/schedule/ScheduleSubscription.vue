@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
           class="w-72 space-y-3"
         >
           <div class="space-y-0.5 pb-1.5 border-b border-border">
-            <strong class="text-xs font-semibold block text-foreground">订阅参数设置</strong>
+            <strong class="text-xs font-semibold block text-foreground">订阅设置</strong>
             <span class="text-[11px] text-muted-foreground block truncate">{{ settingsSummary }}</span>
           </div>
 

@@ -9,6 +9,7 @@ import {
 } from '@/apps/client/store/useOBSStore'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import { checkClientFeature } from '@/shared/config/clientVersion'
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { invokeTauri, isTauri } from '@/shared/platform'
 
 export type VbCableKind = 'standard' | 'a' | 'b' | 'c' | 'd'
@@ -312,7 +313,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
         }
       }
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '获取音频设备列表失败', 'audio')
     } finally {
       loadingDevices.value = false
     }
@@ -336,7 +337,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
         }
       }
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '获取应用音频会话失败', 'audio')
     } finally {
       loadingSessions.value = false
     }
@@ -348,7 +349,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
     try {
       vbCableDiag.value = await invokeTauri<VbCableDiagnostics>('audio_get_vbcable_diagnostics')
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '读取 VB-Cable 诊断信息失败', 'audio')
     } finally {
       loadingVbCable.value = false
     }
@@ -361,7 +362,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
     } catch (err) {
       appRoutes.value = {
         supported: false,
-        reason: err instanceof Error ? err.message : String(err),
+        reason: getClientErrorMessage(err, '暂无法读取系统应用音频路由', 'audio'),
         routes: [],
       }
     }
@@ -376,7 +377,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
         mixDraft.value = { ...status.config }
       }
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '获取混音状态失败', 'audio')
     }
   }
 
@@ -397,7 +398,7 @@ export const useAudioManager = defineStore('clientAudioManager', () => {
       }
       obsMeters.value = pruned
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '获取 OBS 音频输入失败', 'obs')
     } finally {
       loadingObs.value = false
     }

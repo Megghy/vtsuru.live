@@ -314,7 +314,7 @@ async function go(name: string, query?: Record<string, string>) {
 
 function openLiveDashboard() {
   if (!isBiliVerified.value) {
-    message.warning('需要完成 Bilibili 认证后才能使用')
+    message.warning('需要完成B站认证后才能使用')
     mobileSiderOpen.value = false
     void router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })
     return
@@ -536,7 +536,7 @@ function openLiveDashboard() {
                 {{
                   props.accountInfo.biliUserAuthInfo
                     ? `UID ${props.accountInfo.biliUserAuthInfo.userId}`
-                    : '未绑定 Bilibili 身份'
+                    : '未绑定B站身份'
                 }}
               </span>
             </DropdownMenuLabel>
@@ -553,7 +553,7 @@ function openLiveDashboard() {
               @select="switchBiliAccount('add')"
             >
               <UserPlus />
-              绑定 Bilibili 账号
+              绑定B站账号
             </DropdownMenuItem>
           </template>
           <DropdownMenuItem @select="go('bili-user-settings')">
@@ -579,7 +579,7 @@ function openLiveDashboard() {
         <SimpleTooltip
           v-for="action in quickActions"
           :key="action.name"
-          :content="action.name === 'live-dashboard' && !isBiliVerified ? '中控台（需要完成 Bilibili 认证）' : action.label"
+          :content="action.name === 'live-dashboard' && !isBiliVerified ? '中控台（需要完成B站认证）' : action.label"
           :disabled="!collapsed && (action.name !== 'live-dashboard' || isBiliVerified)"
           side="right"
         >
@@ -974,9 +974,9 @@ function openLiveDashboard() {
   <AlertDialog v-model:open="switchConfirmOpen">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>切换或添加其他 B 站账号？</AlertDialogTitle>
+        <AlertDialogTitle>切换或添加其他 B站账号？</AlertDialogTitle>
         <AlertDialogDescription>
-          当前使用站内账号登录，切换其他 B 站账号会先退出当前登录，再前往弹幕认证页。
+          当前使用站内账号登录，切换其他 B站账号会先退出当前登录，再前往弹幕认证页。
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

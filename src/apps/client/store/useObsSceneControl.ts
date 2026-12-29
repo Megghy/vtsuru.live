@@ -13,6 +13,7 @@ import {
 import { documentRequiresAuthToken, normalizeSceneDocument, type ObsSceneDocument } from '@/apps/obs-scene/types'
 import { buildSyncLayoutParamsForScene } from '@/apps/obs-scene/utils/sceneSlices'
 
+import { getClientErrorMessage } from '@/apps/client/utils/clientError'
 import { useOBSStore } from './useOBSStore'
 
 export interface CachedObsSceneProject {
@@ -94,7 +95,7 @@ export const useObsSceneControl = defineStore('obsSceneControl', () => {
       }
       return list
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '加载云端场景列表失败')
       return projects.value
     } finally {
       loadingProjects.value = false
@@ -123,7 +124,7 @@ export const useObsSceneControl = defineStore('obsSceneControl', () => {
       }
       return entry
     } catch (err) {
-      lastError.value = err instanceof Error ? err.message : String(err)
+      lastError.value = getClientErrorMessage(err, '加载场景详情失败')
       return null
     } finally {
       loadingDetail.value = false

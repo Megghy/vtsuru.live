@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
+import { formatUserError } from '@/shared/utils'
 import { formatVideoDuration, normalizeBiliCoverUrl } from '@/shared/utils/videoCollect'
 
 const props = defineProps<{
@@ -41,7 +42,7 @@ function formatPlay(n: number): string {
 
 async function handleParse() {
   if (!urlInput.value.trim()) {
-    toast.error('请粘贴 B 站公开收藏夹、合集链接或 BV 号')
+    toast.error('请粘贴 B站公开收藏夹、合集链接或 BV 号')
     return
   }
   parsing.value = true
@@ -59,7 +60,7 @@ async function handleParse() {
       toast.success(`解析到 ${res.items.length} 个视频（${res.title}）`)
     }
   } catch (err) {
-    toast.error('解析失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error(formatUserError('解析失败', err))
   } finally {
     parsing.value = false
   }
@@ -108,14 +109,14 @@ function handleConfirm() {
   >
     <DialogContent class="sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle>{{ title || '从 B 站收藏夹 / 合集批量导入' }}</DialogTitle>
+        <DialogTitle>{{ title || '从 B站收藏夹 / 合集批量导入' }}</DialogTitle>
         <DialogDescription>
           {{ description || '支持粘贴公开收藏夹链接（ml / fid）、UP 主合集链接（space + sid）或一个/多个 BV 号' }}
         </DialogDescription>
       </DialogHeader>
 
       <div class="space-y-3 py-1">
-        <FormField label="B 站链接或 BV 号">
+        <FormField label="B站链接或 BV 号">
           <div class="flex items-center gap-2">
             <Input
               v-model="urlInput"
