@@ -11,12 +11,16 @@ export interface EventHub {
   start: () => Promise<void>
   stop: () => Promise<void>
   on: (method: string, handler: (...args: unknown[]) => unknown) => void
+  onClose?: (handler: (error?: Error) => void) => void
+  onReconnecting?: (handler: (error?: Error) => void) => void
+  onReconnected?: (handler: () => void) => void
   send: (method: string, ...args: unknown[]) => Promise<void>
   invoke: (method: string, ...args: unknown[]) => Promise<unknown>
 }
 
 export interface LiveSession {
   onRaw: (listener: (raw: string) => void) => () => void
+  onLost?: (listener: (reason: string) => void) => () => void
   start: (signal?: AbortSignal) => Promise<{ success: boolean; message: string }>
   stop: () => void
 }
@@ -63,6 +67,7 @@ async function runFetcher(settings: FetcherRuntimeSettings, deps: FetcherDeps, s
   const fetchImpl = deps.fetch ?? fetch
   const schedule = deps.schedule ?? defaultSchedule
   const version = deps.version ?? FETCHER_VERSION
+  const log = deps.log ?? (() => undefined)
   let cookie = settings.cookie ?? ''
   const sleep = async (ms: number) => {
     if (signal.aborted) return
@@ -84,13 +89,14 @@ async function runFetcher(settings: FetcherRuntimeSettings, deps: FetcherDeps, s
       fetch: fetchImpl,
       schedule,
       sleep,
-      log: deps.log ?? (() => undefined),
+      log,
     },
     deps.connectLive,
   )
   const runtime: FetcherRuntime = {
     hub: undefined,
     connecting: false,
+    reconnectRequested: false,
     uploadStop: () => undefined,
     lastUpload: 0,
     live,
@@ -107,9 +113,10 @@ async function runFetcher(settings: FetcherRuntimeSettings, deps: FetcherDeps, s
     osInfo: deps.osInfo ?? 'unknown',
     version,
     sleep,
+    log,
     useCookie: () => live.cookieEnabled,
     onRoomChange: () => {
-      void restartLive(live, '房间号改变')
+      void restartLive(live, '房间号改变，重新连接')
     },
     invoke: (bytes) => invokeUpload(runtime.hub, bytes),
   })
@@ -121,7 +128,9 @@ async function runFetcher(settings: FetcherRuntimeSettings, deps: FetcherDeps, s
       runtime.uploadStop()
       cookieStop()
       stopLive(live)
-      void runtime.hub?.stop()
+      const hub = runtime.hub
+      runtime.hub = undefined
+      void hub?.stop()
     },
     { once: true },
   )
@@ -145,6 +154,7 @@ function untilAborted(signal: AbortSignal) {
 interface FetcherRuntime {
   hub?: EventHub
   connecting: boolean
+  reconnectRequested: boolean
   uploadStop: () => void
   lastUpload: number
   live: LiveState
@@ -157,61 +167,128 @@ interface FetcherRuntime {
 }
 
 async function connectHub(runtime: FetcherRuntime) {
-  if (runtime.connecting || runtime.live.signal.aborted) return
+  if (runtime.live.signal.aborted || runtime.hub) return
+  if (runtime.connecting) {
+    runtime.reconnectRequested = true
+    return
+  }
   runtime.connecting = true
+  runtime.reconnectRequested = false
   try {
     while (!runtime.live.signal.aborted) {
       const connection = runtime.deps.connectHub(
         `${runtime.live.api.current()}hub/event-fetcher?token=${encodeURIComponent(runtime.live.token)}`,
       )
-      bindHub(connection, runtime)
+      const hubState = bindHub(connection, runtime)
       try {
         await connection.start()
+        if (hubState.disconnectedByServer || runtime.live.signal.aborted) {
+          await connection.stop().catch(() => undefined)
+          return
+        }
+        await connection.send('ConnectFinished', runtime.version, runtime.live.cookieEnabled)
+        if (hubState.disconnectedByServer || runtime.live.signal.aborted) {
+          await connection.stop().catch(() => undefined)
+          return
+        }
         runtime.hub = connection
         runtime.live.errors.delete(ErrorCodes.UNABLE_CONNECTTOHUB)
-        await connection.send('ConnectFinished', runtime.version, runtime.live.cookieEnabled)
+        runtime.live.log('已连接至 VTsuru 服务器')
         runtime.uploadStop()
         runtime.uploadStop = runtime.schedule(1_000, () => {
           if (!shouldUpload(runtime.queue.length, Date.now() - runtime.lastUpload)) return
           runtime.lastUpload = Date.now()
           void runtime.uploader.flush()
         })
-        void restartLive(runtime.live, '连接弹幕')
+        if (!runtime.live.active) void restartLive(runtime.live, '连接弹幕')
         return
       } catch (error) {
+        if (runtime.hub === connection) runtime.hub = undefined
+        if (hubState.disconnectedByServer || runtime.live.signal.aborted) {
+          await connection.stop().catch(() => undefined)
+          return
+        }
         const message = error instanceof Error ? error.message : String(error)
         runtime.live.errors.set(ErrorCodes.UNABLE_CONNECTTOHUB, `无法连接至 VTsuru 服务器: ${message}`)
         runtime.live.api.fail()
-        runtime.live.log(message)
+        runtime.live.log(`无法连接至 VTsuru 服务器: ${message}`)
         await connection.stop().catch(() => undefined)
         await runtime.sleep(5_000)
       }
     }
   } finally {
     runtime.connecting = false
+    if (runtime.reconnectRequested && !runtime.hub && !runtime.live.signal.aborted) {
+      runtime.reconnectRequested = false
+      void connectHub(runtime)
+    }
   }
 }
 
 function bindHub(connection: EventHub, runtime: FetcherRuntime) {
-  connection.on('Disconnect', async (...args) => {
+  const state = { disconnectedByServer: false }
+  connection.on('Finished', () => undefined)
+  connection.on('ConnectClient', () => undefined)
+  connection.on('Standby', (...args) => {
+    if (state.disconnectedByServer || runtime.live.signal.aborted || (runtime.hub && runtime.hub !== connection)) return
     const message = String(args[0] ?? '')
-    runtime.live.log(`被服务端断开连接: ${message}`)
+    runtime.live.log(message ? `当前实例已让位: ${message}` : '当前实例已让位')
+  })
+  connection.on('Disconnect', async (...args) => {
+    if (state.disconnectedByServer || (runtime.hub && runtime.hub !== connection)) return
+    state.disconnectedByServer = true
+    const message = String(args[0] ?? '')
+    const retryMs = message.includes('Token') || message.includes('未认证') ? 30_000 : 5_000
+    runtime.live.log(`被服务端断开连接: ${message}，将于 ${retryMs / 1_000}s 后重连`)
     stopLive(runtime.live)
     runtime.uploadStop()
-    runtime.hub = undefined
+    if (runtime.hub === connection) runtime.hub = undefined
     await connection.stop().catch(() => undefined)
-    await runtime.sleep(message.includes('Token') || message.includes('未认证') ? 30_000 : 5_000)
+    await runtime.sleep(retryMs)
     if (!runtime.live.signal.aborted) void connectHub(runtime)
   })
-  connection.on('Request', (...args) =>
-    requestBilibili({
-      url: String(args[0] ?? ''),
-      method: String(args[1] || 'GET'),
+  connection.on('Request', async (...args) => {
+    const url = String(args[0] ?? '')
+    const method = String(args[1] || 'GET')
+    const result = await requestBilibili({
+      url,
+      method,
       body: typeof args[2] === 'string' ? args[2] : null,
       useCookie: Boolean(args[3]),
       cookieEnabled: runtime.live.cookieEnabled,
       cookie: runtime.live.getCookie(),
       fetch: runtime.live.fetch,
-    }),
-  )
+    })
+    if (!result.Success) runtime.live.log(`[Request] ${method} ${url} 失败: ${result.Message}`)
+    return result
+  })
+  connection.onReconnecting?.((error) => {
+    if (state.disconnectedByServer || runtime.live.signal.aborted || runtime.hub !== connection) return
+    const detail = error?.message ? `: ${error.message}` : ''
+    runtime.live.log(`与 VTsuru 服务器连接中断，正在自动重连${detail}`)
+  })
+  connection.onReconnected?.(() => {
+    if (state.disconnectedByServer || runtime.live.signal.aborted || runtime.hub !== connection) return
+    runtime.live.errors.delete(ErrorCodes.UNABLE_CONNECTTOHUB)
+    runtime.live.log('已重新连接至 VTsuru 服务器')
+    void connection.send('ConnectFinished', runtime.version, runtime.live.cookieEnabled).catch((error) => {
+      runtime.live.log(`重连后同步状态失败: ${error instanceof Error ? error.message : String(error)}`)
+    })
+  })
+  connection.onClose?.((error) => {
+    if (state.disconnectedByServer || runtime.live.signal.aborted || runtime.hub !== connection) return
+    runtime.hub = undefined
+    runtime.uploadStop()
+    runtime.live.api.fail()
+    const detail = error?.message ? `: ${error.message}` : ''
+    runtime.live.errors.set(ErrorCodes.UNABLE_CONNECTTOHUB, `无法连接至 VTsuru 服务器${detail}`)
+    runtime.live.log(`与 VTsuru 服务器连接断开，准备重连${detail}`)
+    void reconnectAfterClose(runtime)
+  })
+  return state
+}
+
+async function reconnectAfterClose(runtime: FetcherRuntime) {
+  await runtime.sleep(5_000)
+  if (!runtime.live.signal.aborted) await connectHub(runtime)
 }

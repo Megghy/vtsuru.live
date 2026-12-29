@@ -7,6 +7,7 @@ import { loadFetcherSettings, readConfigFile } from './config'
 import { startHealthServer } from './health'
 import { createSignalRHub } from './hub'
 import { startFetcher } from './session'
+import { FETCHER_VERSION } from './version'
 
 function configPath() {
   return [join(process.cwd(), 'config.json'), join(dirname(fileURLToPath(import.meta.url)), 'config.json')].find(
@@ -14,9 +15,20 @@ function configPath() {
   )
 }
 
+function maskToken(token: string) {
+  return `${token.slice(0, Math.min(4, token.length))}***`
+}
+
 const settings = loadFetcherSettings(process.env, readConfigFile(configPath()))
+const mode = settings.cookieCloud ? 'CookieCloud' : settings.cookie ? 'Cookie 直连' : '开放平台 (OpenLive)'
+console.log(
+  `[event-fetcher] 启动 v${FETCHER_VERSION} | 模式: ${mode} | 实例数: ${settings.tokens.length} (${settings.tokens.map(maskToken).join(', ')})`,
+)
+
 const port = Number(process.env.PORT || 0)
 const health = port > 0 ? await startHealthServer(port) : undefined
+if (health) console.log(`[event-fetcher] 健康检查监听 0.0.0.0:${health.port}`)
+
 const running: Array<ReturnType<typeof startFetcher>> = []
 
 for (const [index, token] of settings.tokens.entries()) {

@@ -142,4 +142,74 @@ describe('danmaku socket', () => {
     await expect(pending).resolves.toEqual({ success: false, message: '弹幕客户端启动已取消' })
     expect(mocks.KeepLiveWSMock.instances[0].closed).toBe(true)
   })
+
+  it('reports connection loss when a close does not recover within the grace window', async () => {
+    vi.useFakeTimers()
+    const session = connectDanmaku(
+      { type: 'openlive', roomId: 1, authBody: { ok: true }, address: 'wss://example/sub' },
+      { disconnectGraceMs: 1_000, livenessTimeoutMs: 5_000 },
+    )
+    const lost = vi.fn()
+    session.onLost(lost)
+    const pending = session.start()
+    const socket = mocks.KeepLiveWSMock.instances[0]
+    socket.emit('live')
+    await expect(pending).resolves.toEqual({ success: true, message: '' })
+
+    socket.emit('close')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(lost).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(lost).toHaveBeenCalledWith('WebSocket 断开后未能自动恢复')
+    expect(socket.closed).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('cancels disconnect loss if the socket recovers before the grace deadline', async () => {
+    vi.useFakeTimers()
+    const session = connectDanmaku(
+      { type: 'openlive', roomId: 1, authBody: { ok: true }, address: 'wss://example/sub' },
+      { disconnectGraceMs: 1_000, livenessTimeoutMs: 5_000 },
+    )
+    const lost = vi.fn()
+    session.onLost(lost)
+    const pending = session.start()
+    const socket = mocks.KeepLiveWSMock.instances[0]
+    socket.emit('live')
+    await pending
+
+    socket.emit('close')
+    await vi.advanceTimersByTimeAsync(500)
+    socket.emit('live')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(lost).not.toHaveBeenCalled()
+    session.stop()
+    vi.useRealTimers()
+  })
+
+  it('reports connection loss on liveness timeout and refreshes on heartbeat or message', async () => {
+    vi.useFakeTimers()
+    const session = connectDanmaku(
+      { type: 'direct', roomId: 1, token: 't', buvid: 'b', uid: 1 },
+      { disconnectGraceMs: 1_000, livenessTimeoutMs: 2_000 },
+    )
+    const lost = vi.fn()
+    session.onLost(lost)
+    const pending = session.start()
+    const socket = mocks.KeepLiveWSMock.instances[0]
+    socket.emit('live')
+    await pending
+
+    await vi.advanceTimersByTimeAsync(1_500)
+    socket.emit('heartbeat', 1)
+    await vi.advanceTimersByTimeAsync(1_500)
+    socket.emit('msg', { cmd: 'DANMU_MSG' })
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(lost).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(lost).toHaveBeenCalledWith('WebSocket 长时间未收到心跳或消息')
+    expect(socket.closed).toBe(true)
+    vi.useRealTimers()
+  })
 })

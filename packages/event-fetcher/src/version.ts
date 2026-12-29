@@ -1,4 +1,4 @@
-export const FETCHER_VERSION = '1.0.8.0'
+export const FETCHER_VERSION = '1.0.8.1'
 
 export const ErrorCodes = {
   ACCOUNT_NOT_BIND: 'Account.NotBind',

@@ -1,6 +1,6 @@
 {
   "name": "@vtsuru/event-fetcher",
-  "version": "1.0.8.0",
+  "version": "1.0.8.1",
   "private": true,
   "bin": {
     "vtsuru-event-fetcher": "./src/cli.ts"

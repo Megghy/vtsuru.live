@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { LogLevel } from '@microsoft/signalr'
 import { describe, expect, it } from 'vitest'
 
 import { fetchAccount } from './account'
@@ -9,6 +10,7 @@ import { loadFetcherSettings, parseCookieCloud } from './config'
 import { cookieHeader, fetchCookieCloud } from './cookieCloud'
 import { resolveDirectAuth } from './direct'
 import { startHealthServer } from './health'
+import { createHubLogger, redactHubLog } from './hub'
 import { resolveOpenLiveAuth, openLiveHeartbeat } from './openLive'
 import { decodeClientUpload, encodeClientUpload, takeBatch } from './upload'
 import { createUploader, shouldUpload } from './uploader'
@@ -79,13 +81,15 @@ describe('event fetcher contract', () => {
     })
   })
 
-  it('turns cookie cloud entries into one cookie header', async () => {
+  it('turns cookie cloud entries into one cookie header preferring root bilibili domain', async () => {
     expect(
       cookieHeader([
-        { name: 'SESSDATA', value: 'abc' },
-        { name: 'DedeUserID', value: '1' },
+        { name: 'SESSDATA', value: 'sub', domain: 'live.bilibili.com' },
+        { name: 'SESSDATA', value: 'root', domain: '.bilibili.com' },
+        { name: 'SESSDATA', value: 'passport', domain: 'passport.bilibili.com' },
+        { name: 'DedeUserID', value: '1', domain: '.bilibili.com' },
       ]),
-    ).toBe('SESSDATA=abc; DedeUserID=1')
+    ).toBe('SESSDATA=root; DedeUserID=1')
     const header = await fetchCookieCloud({
       host: 'https://cookie.example/',
       key: 'key',
@@ -141,11 +145,10 @@ describe('event fetcher contract', () => {
     ])
   })
 
-  it('builds direct auth from nav, buvid and the signed danmu info', async () => {
+  it('builds direct auth using the cookie account mid and all candidate hosts', async () => {
     const urls: string[] = []
     const auth = await resolveDirectAuth({
       roomId: 7,
-      uid: 42,
       cookie: 'SESSDATA=abc',
       nowSeconds: 1_700_000_000,
       random: () => 0,
@@ -167,7 +170,13 @@ describe('event fetcher contract', () => {
         if (href.includes('getbuvid')) return jsonResponse({ code: 0, data: { buvid: 'buvid' } })
         return jsonResponse({
           code: 0,
-          data: { token: 'room-token', host_list: [{ host: 'tx-sh-live-comet.chat.bilibili.com', wss_port: 2245 }] },
+          data: {
+            token: 'room-token',
+            host_list: [
+              { host: 'tx-sh-live-comet.chat.bilibili.com', wss_port: 2245 },
+              { host: 'broadcastlv.chat.bilibili.com', wss_port: 443 },
+            ],
+          },
         })
       },
     })
@@ -178,17 +187,24 @@ describe('event fetcher contract', () => {
       buvid: 'buvid',
       uid: 42,
       address: 'wss://tx-sh-live-comet.chat.bilibili.com:2245/sub',
+      addresses: [
+        'wss://tx-sh-live-comet.chat.bilibili.com:2245/sub',
+        'wss://broadcastlv.chat.bilibili.com:443/sub',
+      ],
     })
     expect(urls[2]).toContain('w_rid=')
     expect(urls[2]).toContain('wts=1700000000')
   })
 
-  it('reads the open-live socket auth and treats a non-200 heartbeat as expired', async () => {
+  it('reads all valid open-live socket nodes and treats a non-200 heartbeat as expired', async () => {
     const auth = await resolveOpenLiveAuth('https://api.example/', 'token', async () =>
       jsonResponse({
         code: 200,
         data: {
-          websocket_info: { auth_body: '{"protover":3}', wss_link: ['wss://open.example/sub'] },
+          websocket_info: {
+            auth_body: '{"protover":3}',
+            wss_link: ['wss://open-1.example/sub', 'http://invalid.example', 'wss://open-2.example/sub'],
+          },
           anchor_info: { room_id: 9 },
         },
       }),
@@ -197,7 +213,8 @@ describe('event fetcher contract', () => {
       type: 'openlive',
       roomId: 9,
       authBody: { protover: 3 },
-      address: 'wss://open.example/sub',
+      address: 'wss://open-1.example/sub',
+      addresses: ['wss://open-1.example/sub', 'wss://open-2.example/sub'],
     })
     const fetchImpl = async () => jsonResponse({ code: 400 })
     expect(await openLiveHeartbeat('https://api.example/', 'token', fetchImpl)).toBe(false)
@@ -298,6 +315,48 @@ describe('event fetcher contract', () => {
     expect(shouldUpload(1, 0)).toBe(true)
     expect(shouldUpload(0, 59_999)).toBe(false)
     expect(shouldUpload(0, 60_000)).toBe(true)
+  })
+
+  it('does not restart on standby and logs uploads and failures', async () => {
+    const logs: string[] = []
+    const rooms: string[] = []
+    const queue = ['event-1']
+    let step = 0
+    const uploader = createUploader({
+      queue,
+      errors: new Map(),
+      osInfo: 'test',
+      useCookie: () => false,
+      log: (msg) => logs.push(msg),
+      onRoomChange: (code) => rooms.push(code),
+      invoke: async () => {
+        step += 1
+        if (step === 1) return { Success: true, Message: 'room-a', Version: '1.0.8.0' }
+        if (step === 2) return { Success: true, Message: 'standby', Version: '1.0.8.0' }
+        if (step === 3) return { Success: true, Message: 'room-a', Version: '1.0.8.0' }
+        return { Success: false, Message: '等待中' }
+      },
+    })
+    await uploader.flush()
+    await uploader.flush()
+    await uploader.flush()
+    await uploader.flush()
+    expect(rooms).toEqual([])
+    expect(logs).toEqual([
+      '[上传] 已发送 1 条事件',
+      '[上传] 当前实例处于让位状态 (standby)',
+      '[上传] 已恢复为主采集实例',
+      '[上传] 失败: 等待中',
+    ])
+  })
+
+  it('redacts tokens in signalr logs and suppresses info messages', () => {
+    const lines: string[] = []
+    const logger = createHubLogger((msg) => lines.push(msg))
+    logger.log(LogLevel.Information, 'WebSocket connected to wss://api.example/hub/event-fetcher?token=secret123&id=abc.')
+    logger.log(LogLevel.Warning, 'Connection failed for wss://api.example/hub/event-fetcher?token=secret123&id=abc.')
+    expect(redactHubLog('https://a.test/hub?token=secret123&id=1')).toBe('https://a.test/hub?token=***&id=1')
+    expect(lines).toEqual(['[signalr] Connection failed for wss://api.example/hub/event-fetcher?token=***&id=abc.'])
   })
 
   it('answers the health port with the existing probe text', async () => {
