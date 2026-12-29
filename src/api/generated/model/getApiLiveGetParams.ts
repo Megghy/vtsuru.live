@@ -19,4 +19,16 @@ export type GetApiLiveGetParams = {
    * 是否返回弹幕与互动事件列表。
    */
   includeDanmakus?: boolean
+  /**
+   * 可选分页条数上限（范围 1 至 1000，不传时返回整场事件）。
+   */
+  limit?: number
+  /**
+   * 可选分页游标。
+   */
+  cursor?: string
+  /**
+   * 可选事件类型过滤（支持多值或逗号分隔）。
+   */
+  types?: string[]
 }

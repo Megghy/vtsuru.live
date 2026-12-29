@@ -37,7 +37,6 @@ import DashboardQuickAccess from '@/apps/manage/components/dashboard/DashboardQu
 import PublicLinksDialog from '@/apps/manage/components/dashboard/PublicLinksDialog.vue'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import BlackListPane from '@/apps/manage/pages/settings/BlackListPane.vue'
-import SettingPaymentView from '@/apps/manage/pages/settings/SettingPaymentView.vue'
 import SettingsManageView from '@/apps/manage/pages/settings/SettingsManageView.vue'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { buildUserPublicPath, buildUserPublicUrl } from '@/domains/user-page/publicLinks'
@@ -45,7 +44,7 @@ import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
 import { COMMUNITY_INFO } from '@/shared/config/community'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
-import { availableAPIs, currentAPIKey, isDev, setSelectedAPIKey } from '@/shared/config'
+import { availableAPIs, currentAPIKey, setSelectedAPIKey } from '@/shared/config'
 import { checkUpdateNote } from '@/shared/services/UpdateNote'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
@@ -421,11 +420,6 @@ onUnmounted(() => {
             >
           </TabsTrigger>
           <TabsTrigger value="security">账号安全</TabsTrigger>
-          <TabsTrigger
-            v-if="isDev"
-            value="billing"
-            >增值 (dev)</TabsTrigger
-          >
         </TabsList>
         <Badge :variant="accountInfo.isBiliVerified ? 'success' : 'secondary'">
           {{ accountInfo.isBiliVerified ? `B站已绑定 · 房间 ${accountInfo.biliRoomId || '—'}` : '未绑定B站身份码' }}
@@ -912,15 +906,6 @@ onUnmounted(() => {
         class="mt-3"
       >
         <AccountSecurityPanel />
-      </TabsContent>
-
-      <!-- 增值 Tab (仅 dev) -->
-      <TabsContent
-        v-if="isDev"
-        value="billing"
-        class="mt-3"
-      >
-        <SettingPaymentView />
       </TabsContent>
     </Tabs>
     </MotionContentSwap>

@@ -5,11 +5,10 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { DanmakuStorageDeductionSetting } from './danmakuStorageDeductionSetting'
 
 /**
  * 用户扣费服务配置。
  */
 export interface UserConsumptionSetting {
-  danmakuStorage: DanmakuStorageDeductionSetting
+  [key: string]: unknown
 }

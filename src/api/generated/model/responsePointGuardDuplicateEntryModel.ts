@@ -11,7 +11,7 @@
  */
 export interface ResponsePointGuardDuplicateEntryModel {
   /** 事件 ID */
-  eventId: number
+  eventId: string
   /** 事件发生 Unix 时间戳（毫秒） */
   time: number
   /** 事件消息内容 */

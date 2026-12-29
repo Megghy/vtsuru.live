@@ -5,41 +5,58 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { EventDataTypes } from './eventDataTypes'
 
 export type GetApiOpenV1EventsParams = {
   /**
-   * 起始 Unix 时间戳（秒）。
+   * 可选的直播场次 GUID。
    */
-  start?: number
+  liveId?: string
   /**
-   * 结束 Unix 时间戳（秒）。
+   * 开始 Unix 毫秒，未指定场次时必填。
    */
-  end?: number
+  startMs?: number
   /**
-   * 可选事件类型筛选。
+   * 结束 Unix 毫秒，未指定场次时必填。
    */
-  type?: EventDataTypes
+  endMs?: number
   /**
-   * 分页偏移量。
+   * 事件类型，可重复传入或用逗号分隔。
    */
-  offset?: number
+  types?: string[]
   /**
-   * 单页数量上限（1 至 100）。
-   * @minimum 1
-   * @maximum 100
-   */
-  limit?: number
-  /**
-   * 可选筛选观众 B 站 UID。
-   */
-  uid?: number
-  /**
-   * 可选筛选观众 OUID。
+   * 按观众 OUId 筛选。
    */
   ouid?: string
   /**
-   * 可选筛选观众昵称关键字。
+   * 按哔哩哔哩 UID 筛选。
+   */
+  uid?: number
+  /**
+   * 按用户名包含文本筛选。
    */
   uname?: string
+  /**
+   * 按事件正文包含文本筛选。
+   */
+  keyword?: string
+  /**
+   * 是否仅返回付费事件。
+   */
+  paidOnly?: boolean
+  /**
+   * 最低价格，单位为元。
+   */
+  minPrice?: number
+  /**
+   * 分页游标。
+   */
+  cursor?: string
+  /**
+   * 每页数量，范围为 1 到 1000。
+   */
+  limit?: number
+  /**
+   * 排序方向 asc 或 desc。
+   */
+  order?: string
 }

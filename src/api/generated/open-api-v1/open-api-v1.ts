@@ -47,6 +47,7 @@ import type {
   RequestUpdateScheduleModel,
   ResponseResult,
   ResponseResultOfBoolean,
+  ResponseResultOfDanmakuEventPageDto,
   ResponseResultOfFanDetailResponse,
   ResponseResultOfFanListResponse,
   ResponseResultOfFinishAndNextResult,
@@ -55,7 +56,6 @@ import type {
   ResponseResultOfIEnumerableOfResponseVideoCollectModel,
   ResponseResultOfInt32,
   ResponseResultOfInt64Array,
-  ResponseResultOfListOfEventModel,
   ResponseResultOfListOfResponseBasePointGoodsModel,
   ResponseResultOfListOfResponseCheckInHistoryModel,
   ResponseResultOfListOfResponseLiveInfoModel,
@@ -184,6 +184,15 @@ export const getGetApiOpenV1EventsUrl = (params?: GetApiOpenV1EventsParams) => {
   const normalizedParams = new URLSearchParams()
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['types']
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v))
+      })
+      return
+    }
+
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
     }
@@ -198,13 +207,13 @@ export const getGetApiOpenV1EventsUrl = (params?: GetApiOpenV1EventsParams) => {
  * 认证要求：需要账号登录。
  *
  * API Key 作用域为 `read:event`，满足任意一项即可。
- * @summary 查询指定时间范围内的直播间历史事件（舰长、SC、礼物、弹幕等）。
+ * @summary 查询统一弹幕事件。
  */
 export const getApiOpenV1Events = async (
   params?: GetApiOpenV1EventsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfListOfEventModel> => {
-  return vtsuruMutator<ResponseResultOfListOfEventModel>(getGetApiOpenV1EventsUrl(params), {
+): Promise<ResponseResultOfDanmakuEventPageDto> => {
+  return vtsuruMutator<ResponseResultOfDanmakuEventPageDto>(getGetApiOpenV1EventsUrl(params), {
     ...options,
     method: 'GET',
   })

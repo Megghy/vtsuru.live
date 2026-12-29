@@ -8,7 +8,6 @@ import {
   Plus,
   RefreshCw,
   ScrollText,
-  ShieldAlert,
   Trash2,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -26,10 +25,18 @@ import {
   toggleApiKey,
   updateApiKey,
 } from '@/api/apiKey'
+import {
+  type EventTypeOptionDto,
+  FALLBACK_EVENT_TYPE_OPTIONS,
+  listWebhookEndpoints,
+  listWsSessions,
+  type WebhookEndpointInfo,
+  type WsSessionInfo,
+} from '@/api/webhookEndpoint'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { getApiBaseUrl } from '@/shared/config'
+import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
-import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,8 +74,23 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
+
+import WebhookEndpointPanel from './api-key/WebhookEndpointPanel.vue'
+import WsSessionsCard from './api-key/WsSessionsCard.vue'
+
+const STREAM_EVENTS_SCOPE = 'stream:events'
+
+const FALLBACK_STREAM_SCOPE_DEF: ApiKeyScopeDefinition = {
+  scope: STREAM_EVENTS_SCOPE,
+  label: '实时弹幕事件流',
+  description: '通过原生 WebSocket (/api/open/v1/events/ws) 实时订阅弹幕、礼物、SC、上舰与开下播事件',
+  category: 'stream',
+  group: '直播与互动',
+}
 
 const REJECT_REASON_LABELS: Record<string, string> = {
   disabled: '密钥已暂停',
@@ -78,13 +100,32 @@ const REJECT_REASON_LABELS: Record<string, string> = {
   policy_denied: '写策略受限',
 }
 
-const loading = ref(true)
+const activeTab = useRouteQueryParam('tab', 'api-keys', { transform: String })
+const webhookPanelRef = ref<InstanceType<typeof WebhookEndpointPanel> | null>(null)
+
+// API Key 状态
+const keysLoading = ref(true)
 const saving = ref(false)
 const busyKeyId = ref<number | null>(null)
 const keys = ref<ApiKeyItem[]>([])
 const availableScopes = ref<ApiKeyScopeDefinition[]>([])
 
-// 创建 / 编辑弹窗状态
+// WebSocket 在线连接状态
+const wsLoading = ref(true)
+const wsLoadError = ref<string | null>(null)
+const wsSessions = ref<WsSessionInfo[]>([])
+const maxWsSessions = ref(10)
+let wsLoadGen = 0
+
+// Webhook 端点状态
+const webhooksLoading = ref(true)
+const webhookEndpoints = ref<WebhookEndpointInfo[]>([])
+const maxWebhookEndpoints = ref(5)
+const availableEventTypes = ref<EventTypeOptionDto[]>(FALLBACK_EVENT_TYPE_OPTIONS)
+const egressAvailable = ref(true)
+let webhooksLoadGen = 0
+
+// 创建 / 编辑 API Key 弹窗状态
 const editorOpen = ref(false)
 const editingKey = ref<ApiKeyItem | null>(null)
 const keyName = ref('')
@@ -100,6 +141,7 @@ const maxPointAdjust = ref<number>(100)
 const secretDialogOpen = ref(false)
 const secretPlainText = ref('')
 const secretKeyName = ref('')
+const secretKeyScopes = ref<string[]>([])
 const secretDialogMode = ref<'create' | 'rotate'>('create')
 
 // 审计日志抽屉
@@ -113,11 +155,20 @@ const auditFailedCount = ref(0)
 
 const isEditing = computed(() => editingKey.value !== null)
 const hasWritePointScope = computed(() => selectedScopes.value.includes('write:point'))
-const scopeMap = computed(() => new Map(availableScopes.value.map((item) => [item.scope, item])))
+
+const mergedScopes = computed(() => {
+  const list = [...availableScopes.value]
+  if (!list.some((item) => item.scope === STREAM_EVENTS_SCOPE)) {
+    list.push(FALLBACK_STREAM_SCOPE_DEF)
+  }
+  return list
+})
+
+const scopeMap = computed(() => new Map(mergedScopes.value.map((item) => [item.scope, item])))
 
 const groupedScopes = computed(() => {
   const groups = new Map<string, ApiKeyScopeDefinition[]>()
-  for (const item of availableScopes.value) {
+  for (const item of mergedScopes.value) {
     const groupName = item.group || '其他'
     const list = groups.get(groupName) ?? []
     list.push(item)
@@ -126,16 +177,27 @@ const groupedScopes = computed(() => {
   return Array.from(groups.entries()).map(([group, items]) => ({ group, items }))
 })
 
-const readScopes = computed(() => availableScopes.value.filter((item) => item.category === 'read'))
+const readScopes = computed(() => mergedScopes.value.filter((item) => item.category === 'read'))
+
+const httpOpenBaseUrl = computed(() => `${getApiBaseUrl().replace(/\/+$/, '')}/open/v1`)
+const wsEndpointUrl = computed(() => {
+  const base = getApiBaseUrl().replace(/\/+$/, '')
+  const wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:')
+  return `${wsBase}/open/v1/events/ws`
+})
 
 const openApiSampleCurl = computed(() => {
-  const base = getApiBaseUrl().replace(/\/+$/, '')
   const token = secretPlainText.value || 'vts_your_api_key'
-  return `curl -H "Authorization: Bearer ${token}" "${base}/open/v1/profile"`
+  return `curl -H "Authorization: Bearer ${token}" "${httpOpenBaseUrl.value}/events?limit=20"`
+})
+
+const openWsSampleCmd = computed(() => {
+  const token = secretPlainText.value || 'vts_your_api_key'
+  return `wscat -c "${wsEndpointUrl.value}?format=json" -H "Authorization: Bearer ${token}"`
 })
 
 async function loadKeys() {
-  loading.value = true
+  keysLoading.value = true
   try {
     const res = await listApiKeys()
     keys.value = res.keys
@@ -143,8 +205,62 @@ async function loadKeys() {
   } catch (err) {
     toast.error(getUserErrorMessage(err, '加载 API Key 列表失败'))
   } finally {
-    loading.value = false
+    keysLoading.value = false
   }
+}
+
+async function loadWsSessions(notifyOnError = false) {
+  const gen = ++wsLoadGen
+  wsLoading.value = true
+  try {
+    const res = await listWsSessions()
+    if (gen !== wsLoadGen) return
+    wsSessions.value = res.sessions
+    maxWsSessions.value = res.maxSessions
+    wsLoadError.value = null
+  } catch (err) {
+    if (gen !== wsLoadGen) return
+    const msg = getUserErrorMessage(err, '加载在线 WebSocket 连接失败')
+    wsLoadError.value = msg
+    wsSessions.value = []
+    if (notifyOnError) {
+      toast.error(msg)
+    }
+  } finally {
+    if (gen === wsLoadGen) {
+      wsLoading.value = false
+    }
+  }
+}
+
+async function loadWebhooks() {
+  const gen = ++webhooksLoadGen
+  webhooksLoading.value = true
+  try {
+    const res = await listWebhookEndpoints()
+    if (gen !== webhooksLoadGen) return
+    webhookEndpoints.value = res.endpoints
+    maxWebhookEndpoints.value = res.maxEndpoints
+    maxWsSessions.value = res.maxWsSessions || maxWsSessions.value
+    if (res.availableEventTypes?.length) {
+      availableEventTypes.value = res.availableEventTypes
+    }
+    egressAvailable.value = res.egressAvailable
+  } catch (err) {
+    if (gen !== webhooksLoadGen) return
+    if (activeTab.value === 'webhooks') {
+      toast.error(getUserErrorMessage(err, '加载 Webhook 端点失败'))
+    }
+  } finally {
+    if (gen === webhooksLoadGen) {
+      webhooksLoading.value = false
+    }
+  }
+}
+
+function handleWebhookEndpointsUpdate(nextList: WebhookEndpointInfo[]) {
+  webhooksLoadGen++
+  webhookEndpoints.value = nextList
 }
 
 async function loadLogs() {
@@ -167,18 +283,18 @@ async function loadLogs() {
 }
 
 onMounted(() => {
-  void loadKeys()
+  void Promise.all([loadKeys(), loadWsSessions(), loadWebhooks()])
 })
 
 watch([logsFilterKeyId, logsOnlyFailed], () => {
   if (logsOpen.value) void loadLogs()
 })
 
-function openCreateModal() {
+function openCreateKeyModal() {
   editingKey.value = null
   keyName.value = ''
   expiresPreset.value = '90'
-  selectedScopes.value = ['read:profile', 'read:live', 'read:song']
+  selectedScopes.value = ['read:profile', 'read:live', STREAM_EVENTS_SCOPE]
   rateLimitPerMinute.value = 60
   allowedIpsText.value = ''
   allowPointDeduct.value = true
@@ -187,7 +303,7 @@ function openCreateModal() {
   editorOpen.value = true
 }
 
-function openEditModal(item: ApiKeyItem) {
+function openEditKeyModal(item: ApiKeyItem) {
   editingKey.value = item
   keyName.value = item.name
   expiresPreset.value = 'keep'
@@ -206,9 +322,8 @@ function openLogsSheet(keyId?: number) {
   void loadLogs()
 }
 
-function toggleScope(scope: string, checked: boolean | 'indeterminate') {
-  const isChecked = checked === true
-  if (isChecked) {
+function toggleScope(scope: string, checked: boolean) {
+  if (checked) {
     if (!selectedScopes.value.includes(scope)) {
       selectedScopes.value = [...selectedScopes.value, scope]
     }
@@ -234,7 +349,7 @@ function parseAllowedIps(): string[] {
     .filter(Boolean)
 }
 
-async function handleSave() {
+async function handleSaveKey() {
   const trimmedName = keyName.value.trim()
   if (!trimmedName) {
     toast.error('请填写密钥名称')
@@ -267,14 +382,16 @@ async function handleSave() {
         rateLimitPerMinute: Math.round(limit),
         maxPointAdjust: pointCap,
         allowPointDeduct: allowPointDeduct.value,
-        expiresInDays: expiresPreset.value === 'keep' || expiresPreset.value === 'never' ? null : Number(expiresPreset.value),
+        expiresInDays:
+          expiresPreset.value === 'keep' || expiresPreset.value === 'never' ? null : Number(expiresPreset.value),
         clearExpiration: expiresPreset.value === 'never',
       })
       keys.value = keys.value.map((k) => (k.id === updated.id ? updated : k))
       editorOpen.value = false
       toast.success('已更新 API Key 配置')
     } else {
-      const expiresInDays = expiresPreset.value === 'never' || expiresPreset.value === 'keep' ? null : Number(expiresPreset.value)
+      const expiresInDays =
+        expiresPreset.value === 'never' || expiresPreset.value === 'keep' ? null : Number(expiresPreset.value)
       const res = await createApiKey({
         name: trimmedName,
         scopes: selectedScopes.value,
@@ -287,6 +404,7 @@ async function handleSave() {
       keys.value = [res.key, ...keys.value]
       secretPlainText.value = res.plainTextKey
       secretKeyName.value = res.key.name
+      secretKeyScopes.value = res.key.scopes
       secretDialogMode.value = 'create'
       editorOpen.value = false
       secretDialogOpen.value = true
@@ -299,12 +417,15 @@ async function handleSave() {
   }
 }
 
-async function handleToggle(item: ApiKeyItem) {
+async function handleToggleKey(item: ApiKeyItem) {
   busyKeyId.value = item.id
   try {
     const updated = await toggleApiKey(item.id, !item.isEnabled)
     keys.value = keys.value.map((k) => (k.id === updated.id ? updated : k))
     toast.success(updated.isEnabled ? `已恢复 ${updated.name}` : `已暂停 ${updated.name}`)
+    if (!updated.isEnabled) {
+      void loadWsSessions()
+    }
   } catch (err) {
     toast.error(getUserErrorMessage(err, '切换状态失败'))
   } finally {
@@ -312,16 +433,18 @@ async function handleToggle(item: ApiKeyItem) {
   }
 }
 
-async function handleRotate(item: ApiKeyItem) {
+async function handleRotateKey(item: ApiKeyItem) {
   busyKeyId.value = item.id
   try {
     const res = await rotateApiKey(item.id)
     keys.value = keys.value.map((k) => (k.id === res.key.id ? res.key : k))
     secretPlainText.value = res.plainTextKey
     secretKeyName.value = res.key.name
+    secretKeyScopes.value = res.key.scopes
     secretDialogMode.value = 'rotate'
     secretDialogOpen.value = true
     toast.success(`已轮换 ${res.key.name}`)
+    void loadWsSessions()
   } catch (err) {
     toast.error(getUserErrorMessage(err, '轮换 API Key 失败'))
   } finally {
@@ -329,7 +452,7 @@ async function handleRotate(item: ApiKeyItem) {
   }
 }
 
-async function handleRevoke(item: ApiKeyItem) {
+async function handleRevokeKey(item: ApiKeyItem) {
   busyKeyId.value = item.id
   try {
     await revokeApiKey(item.id)
@@ -337,11 +460,17 @@ async function handleRevoke(item: ApiKeyItem) {
     item.isEnabled = false
     item.revokedAt = Math.floor(Date.now() / 1000)
     toast.success(`已吊销 ${item.name}`)
+    void loadWsSessions()
   } catch (err) {
     toast.error(getUserErrorMessage(err, '吊销 API Key 失败'))
   } finally {
     busyKeyId.value = null
   }
+}
+
+function handleWsKicked(sessionId: string) {
+  wsLoadGen++
+  wsSessions.value = wsSessions.value.filter((s) => s.sessionId !== sessionId)
 }
 
 function formatTime(ts?: number | null) {
@@ -361,12 +490,16 @@ function keyStatus(item: ApiKeyItem) {
 
 function scopeBadgeVariant(scope: string) {
   const category = scopeMap.value.get(scope)?.category
+  if (scope === STREAM_EVENTS_SCOPE || category === 'stream' || scope.startsWith('stream:')) {
+    return 'default' as const
+  }
   if (category === 'delete' || scope.startsWith('delete:')) return 'destructive' as const
   if (category === 'write' || scope.startsWith('write:')) return 'outline' as const
   return 'secondary' as const
 }
 
-function categoryBadgeText(category: ApiKeyScopeDefinition['category']) {
+function categoryBadgeText(category: ApiKeyScopeDefinition['category'], scope: string) {
+  if (scope === STREAM_EVENTS_SCOPE || category === 'stream' || scope.startsWith('stream:')) return '推流'
   if (category === 'delete') return '删除'
   if (category === 'write') return '写入'
   return '只读'
@@ -381,217 +514,342 @@ function statusBadgeVariant(code: number) {
 
 <template>
   <div class="space-y-4">
-    <ManagePageHeader
-      title="API 密钥管理"
-      description="创建并管控个人 API Key，按作用域、来源 IP、频率与写策略安全调用 /api/open/v1/* 开放接口。"
-    >
-      <div class="flex items-center gap-2">
-        <Button
-          variant="outline"
-          @click="openLogsSheet()"
+    <ManagePageHeader title="API 与实时推送">
+      <template #action>
+        <div
+          v-if="activeTab === 'webhooks'"
+          class="flex items-center gap-2"
         >
-          <ScrollText class="size-3.5 mr-1.5" />
-          调用日志
-        </Button>
-        <Button
-          variant="brand"
-          @click="openCreateModal"
+          <Button
+            variant="outline"
+            :disabled="webhookEndpoints.length === 0"
+            @click="webhookPanelRef?.openDeliveries()"
+          >
+            <ScrollText class="size-3.5 mr-1.5" />
+            投递记录
+          </Button>
+          <Button
+            variant="brand"
+            :disabled="webhookEndpoints.length >= maxWebhookEndpoints"
+            @click="webhookPanelRef?.openCreateDialog()"
+          >
+            <Plus class="size-3.5 mr-1.5" />
+            新建端点
+          </Button>
+        </div>
+        <div
+          v-else
+          class="flex items-center gap-2"
         >
-          <Plus class="size-3.5 mr-1.5" />
-          创建 API Key
-        </Button>
-      </div>
+          <Button
+            variant="outline"
+            @click="openLogsSheet()"
+          >
+            <ScrollText class="size-3.5 mr-1.5" />
+            调用日志
+          </Button>
+          <Button
+            variant="brand"
+            @click="openCreateKeyModal"
+          >
+            <Plus class="size-3.5 mr-1.5" />
+            创建 API Key
+          </Button>
+        </div>
+      </template>
     </ManagePageHeader>
 
-    <Alert>
-      <ShieldAlert class="size-4" />
-      <AlertTitle>访问边界与密钥安全</AlertTitle>
-      <AlertDescription class="text-xs leading-relaxed">
-        通过 <code class="font-mono">Authorization: Bearer vts_...</code> 或
-        <code class="font-mono">X-Access-Token</code> 调用 <code class="font-mono">/api/open/v1/*</code>。
-        密钥支持随时暂停、在线修改策略与凭据轮换；明文仅在创建或轮换时展示一次。
-      </AlertDescription>
-    </Alert>
-
-    <Card v-reveal="'section'">
-      <CardHeader class="flex-row items-center justify-between gap-2 space-y-0">
-        <div class="flex items-center gap-2">
-          <KeyRound class="size-4 text-primary" />
-          <CardTitle>已创建密钥（{{ keys.length }}）</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <MotionContentSwap
-          :swap-key="loading && keys.length === 0 ? 'loading' : 'ready'"
-          variant="fade"
-        >
-          <PageSkeleton
-            v-if="loading && keys.length === 0"
-            variant="rows"
-            :count="3"
-          />
-
-          <Empty
-            v-else-if="keys.length === 0"
-            description="暂未创建 API Key"
-          />
-
-          <div
-            v-else
-            class="space-y-3"
+    <Tabs
+      v-model="activeTab"
+      class="w-full space-y-4"
+    >
+      <TabsList>
+        <TabsTrigger value="api-keys">
+          API 密钥与 WebSocket
+          <Badge
+            v-if="wsSessions.length > 0"
+            variant="success"
+            size="xs"
+            class="ml-1.5 tabular-nums"
           >
-            <div
-              v-for="item in keys"
-              :key="item.id"
-              v-reveal="'row'"
-              class="flex flex-col gap-3 p-3.5 rounded-lg border border-border bg-muted/20"
+            {{ wsSessions.length }} 在线
+          </Badge>
+        </TabsTrigger>
+        <TabsTrigger value="webhooks">
+          Webhook 推送
+          <Badge
+            variant="secondary"
+            size="xs"
+            class="ml-1.5 tabular-nums"
+          >
+            {{ webhookEndpoints.length }} / {{ maxWebhookEndpoints }}
+          </Badge>
+        </TabsTrigger>
+      </TabsList>
+
+      <!-- Tab 1: API Key & 原生 WebSocket -->
+      <TabsContent
+        value="api-keys"
+        class="space-y-4"
+      >
+        <!-- 简明接入端点条 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-muted-foreground">HTTP 开放接口</span>
+                <code class="text-[11px] font-mono text-muted-foreground">Bearer vts_...</code>
+              </div>
+              <code class="block text-xs font-mono text-foreground truncate">{{ httpOpenBaseUrl }}/*</code>
+            </div>
+            <SimpleTooltip content="复制 HTTP 接口前缀">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="复制 HTTP 接口前缀"
+                @click="copyToClipboard(httpOpenBaseUrl, '已复制 HTTP 接口地址')"
+              >
+                <Copy class="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-muted-foreground">WebSocket 实时流</span>
+                <Badge
+                  variant="secondary"
+                  size="xs"
+                  class="font-mono"
+                >
+                  stream:events
+                </Badge>
+              </div>
+              <code class="block text-xs font-mono text-foreground truncate">{{ wsEndpointUrl }}</code>
+            </div>
+            <SimpleTooltip content="复制 WebSocket 端点地址">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="复制 WebSocket 端点地址"
+                @click="copyToClipboard(wsEndpointUrl, '已复制 WebSocket 端点地址')"
+              >
+                <Copy class="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+          </div>
+        </div>
+
+        <WsSessionsCard
+          :sessions="wsSessions"
+          :max-sessions="maxWsSessions"
+          :loading="wsLoading"
+          :error="wsLoadError"
+          :event-type-options="availableEventTypes"
+          @refresh="loadWsSessions(true)"
+          @kicked="handleWsKicked"
+        />
+
+        <Card v-reveal="'section'">
+          <CardHeader class="flex-row items-center justify-between gap-2 space-y-0">
+            <div class="flex items-center gap-2">
+              <KeyRound class="size-4 text-primary" />
+              <CardTitle>API 密钥</CardTitle>
+              <Badge
+                variant="secondary"
+                size="xs"
+                class="tabular-nums"
+              >
+                {{ keys.length }}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <MotionContentSwap
+              :swap-key="keysLoading && keys.length === 0 ? 'loading' : 'ready'"
+              variant="fade"
             >
-              <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
-                <div class="space-y-2 min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-sm font-medium text-foreground truncate">{{ item.name }}</span>
-                    <code class="px-1.5 py-0.5 rounded bg-muted text-xs font-mono text-muted-foreground">
-                      {{ item.keyPrefix }}...
-                    </code>
-                    <Badge :variant="keyStatus(item).variant">
-                      {{ keyStatus(item).label }}
-                    </Badge>
-                  </div>
+              <PageSkeleton
+                v-if="keysLoading && keys.length === 0"
+                variant="rows"
+                :count="3"
+              />
 
-                  <div class="flex flex-wrap gap-1">
-                    <Badge
-                      v-for="scope in item.scopes"
-                      :key="scope"
-                      :variant="scopeBadgeVariant(scope)"
-                    >
-                      {{ scopeMap.get(scope)?.label || scope }}
-                    </Badge>
-                  </div>
+              <Empty
+                v-else-if="keys.length === 0"
+                description="暂未创建 API Key"
+              />
 
-                  <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground tabular-nums">
-                    <span>限流：{{ item.rateLimitPerMinute }} 次/分</span>
-                    <span>
-                      IP 白名单：{{ item.allowedIps.length > 0 ? `${item.allowedIps.length} 条` : '不限' }}
-                    </span>
-                    <span v-if="item.scopes.includes('write:point')">
-                      积分策略：{{ item.allowPointDeduct ? '允许扣分' : '禁止扣分' }}{{ item.maxPointAdjust != null ? ` / 单次上限 ${item.maxPointAdjust}` : '' }}
-                    </span>
-                    <span>累计调用：{{ item.totalRequests }}</span>
-                    <span v-if="item.lastUsedIp">最近 IP：{{ item.lastUsedIp }}</span>
-                    <span>最近使用：{{ formatTime(item.lastUsedAt) }}</span>
-                    <span>过期：{{ item.expiresAt ? formatTime(item.expiresAt) : '永久有效' }}</span>
-                  </div>
-                </div>
+              <div
+                v-else
+                class="space-y-3"
+              >
+                <div
+                  v-for="item in keys"
+                  :key="item.id"
+                  v-reveal="'row'"
+                  class="flex flex-col gap-3 p-3.5 rounded-lg border border-border bg-muted/20"
+                >
+                  <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                    <div class="space-y-2 min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-medium text-foreground truncate">{{ item.name }}</span>
+                        <code class="px-1.5 py-0.5 rounded bg-muted text-xs font-mono text-muted-foreground">
+                          {{ item.keyPrefix }}...
+                        </code>
+                        <Badge :variant="keyStatus(item).variant">
+                          {{ keyStatus(item).label }}
+                        </Badge>
+                      </div>
 
-                <div class="flex items-center gap-1.5 flex-wrap shrink-0">
-                  <Button
-                    variant="outline"
-                    @click="openLogsSheet(item.id)"
-                  >
-                    <ScrollText class="size-3.5 mr-1" />
-                    日志
-                  </Button>
+                      <div class="flex flex-wrap gap-1">
+                        <Badge
+                          v-for="scope in item.scopes"
+                          :key="scope"
+                          :variant="scopeBadgeVariant(scope)"
+                        >
+                          {{ scopeMap.get(scope)?.label || scope }}
+                        </Badge>
+                      </div>
 
-                  <template v-if="!item.isRevoked">
-                    <Button
-                      variant="outline"
-                      :disabled="busyKeyId === item.id"
-                      @click="handleToggle(item)"
-                    >
-                      <Pause
-                        v-if="item.isEnabled"
-                        class="size-3.5 mr-1"
-                      />
-                      <Play
-                        v-else
-                        class="size-3.5 mr-1"
-                      />
-                      {{ item.isEnabled ? '暂停' : '恢复' }}
-                    </Button>
+                      <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground tabular-nums">
+                        <span>限流：{{ item.rateLimitPerMinute }} 次/分</span>
+                        <span>
+                          IP 白名单：{{ item.allowedIps.length > 0 ? `${item.allowedIps.length} 条` : '不限' }}
+                        </span>
+                        <span v-if="item.scopes.includes('write:point')">
+                          积分策略：{{ item.allowPointDeduct ? '允许扣分' : '禁止扣分' }}{{ item.maxPointAdjust != null ? ` / 单次上限 ${item.maxPointAdjust}` : '' }}
+                        </span>
+                        <span>累计调用：{{ item.totalRequests }}</span>
+                        <span v-if="item.lastUsedIp">最近 IP：{{ item.lastUsedIp }}</span>
+                        <span>最近使用：{{ formatTime(item.lastUsedAt) }}</span>
+                        <span>过期：{{ item.expiresAt ? formatTime(item.expiresAt) : '永久有效' }}</span>
+                      </div>
+                    </div>
 
-                    <Button
-                      variant="outline"
-                      :disabled="busyKeyId === item.id"
-                      @click="openEditModal(item)"
-                    >
-                      <Pencil class="size-3.5 mr-1" />
-                      编辑
-                    </Button>
+                    <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                      <Button
+                        variant="outline"
+                        @click="openLogsSheet(item.id)"
+                      >
+                        <ScrollText class="size-3.5 mr-1" />
+                        日志
+                      </Button>
 
-                    <AlertDialog>
-                      <AlertDialogTrigger as-child>
+                      <template v-if="!item.isRevoked">
                         <Button
                           variant="outline"
                           :disabled="busyKeyId === item.id"
+                          @click="handleToggleKey(item)"
                         >
-                          <RefreshCw class="size-3.5 mr-1" />
-                          轮换
+                          <Pause
+                            v-if="item.isEnabled"
+                            class="size-3.5 mr-1"
+                          />
+                          <Play
+                            v-else
+                            class="size-3.5 mr-1"
+                          />
+                          {{ item.isEnabled ? '暂停' : '恢复' }}
                         </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent class="sm:max-w-md">
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>轮换 API Key「{{ item.name }}」？</AlertDialogTitle>
-                          <AlertDialogDescription class="text-xs">
-                            将生成新的明文密钥，旧密钥立即失效；原有权限作用域、IP 白名单与限流配置会完整保留。
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>取消</AlertDialogCancel>
-                          <AlertDialogAction @click="handleRotate(item)">
-                            确认轮换
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
 
-                    <AlertDialog>
-                      <AlertDialogTrigger as-child>
                         <Button
-                          variant="destructive"
+                          variant="outline"
                           :disabled="busyKeyId === item.id"
+                          @click="openEditKeyModal(item)"
                         >
-                          <Trash2 class="size-3.5 mr-1" />
-                          吊销
+                          <Pencil class="size-3.5 mr-1" />
+                          编辑
                         </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent class="sm:max-w-md">
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>吊销 API Key「{{ item.name }}」？</AlertDialogTitle>
-                          <AlertDialogDescription class="text-xs">
-                            吊销后使用该密钥的外部脚本或应用将立即失去访问权限，且无法恢复。
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>取消</AlertDialogCancel>
-                          <AlertDialogAction
-                            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            @click="handleRevoke(item)"
-                          >
-                            确认吊销
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </template>
+
+                        <AlertDialog>
+                          <AlertDialogTrigger as-child>
+                            <Button
+                              variant="outline"
+                              :disabled="busyKeyId === item.id"
+                            >
+                              <RefreshCw class="size-3.5 mr-1" />
+                              轮换
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent class="sm:max-w-md">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>轮换 API Key「{{ item.name }}」？</AlertDialogTitle>
+                              <AlertDialogDescription class="text-xs">
+                                将生成新的明文密钥，旧密钥立即失效并断开关联 WebSocket 连接；权限作用域与策略完整保留。
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>取消</AlertDialogCancel>
+                              <AlertDialogAction @click="handleRotateKey(item)">
+                                确认轮换
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+
+                        <AlertDialog>
+                          <AlertDialogTrigger as-child>
+                            <Button
+                              variant="destructive"
+                              :disabled="busyKeyId === item.id"
+                            >
+                              <Trash2 class="size-3.5 mr-1" />
+                              吊销
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent class="sm:max-w-md">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>吊销 API Key「{{ item.name }}」？</AlertDialogTitle>
+                              <AlertDialogDescription class="text-xs">
+                                吊销后使用该密钥的外部连接与脚本将立即失去访问权限，且无法恢复。
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>取消</AlertDialogCancel>
+                              <AlertDialogAction
+                                class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                @click="handleRevokeKey(item)"
+                              >
+                                确认吊销
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </template>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </MotionContentSwap>
-      </CardContent>
-    </Card>
+            </MotionContentSwap>
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      <!-- Tab 2: Webhook 实时推送 -->
+      <TabsContent value="webhooks">
+        <WebhookEndpointPanel
+          ref="webhookPanelRef"
+          :endpoints="webhookEndpoints"
+          :max-endpoints="maxWebhookEndpoints"
+          :available-event-types="availableEventTypes"
+          :egress-available="egressAvailable"
+          :loading="webhooksLoading"
+          @update:endpoints="handleWebhookEndpointsUpdate"
+          @refresh="loadWebhooks"
+        />
+      </TabsContent>
+    </Tabs>
 
     <!-- 创建 / 编辑 API Key 弹窗 -->
     <Dialog v-model:open="editorOpen">
       <DialogContent class="sm:max-w-2xl max-h-[88vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{{ isEditing ? `编辑 API Key「${editingKey?.name}」` : '创建 API Key' }}</DialogTitle>
-          <DialogDescription class="text-xs">
-            {{ isEditing ? '修改权限作用域与管控策略后即时生效，无需更换现有密钥。' : '按最小权限原则勾选作用域并配置安全限制，明文仅创建时展示一次。' }}
-          </DialogDescription>
         </DialogHeader>
 
-        <div class="space-y-4 py-1 overflow-y-auto pr-1 flex-1 min-h-0">
+        <div class="space-y-4 py-1 overflow-y-auto scrollbar-thin pr-1 flex-1 min-h-0">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField
               label="名称"
@@ -631,12 +889,14 @@ function statusBadgeVariant(code: number) {
               <div class="flex items-center gap-2">
                 <Button
                   variant="ghost"
+                  size="xs"
                   @click="selectAllReadScopes"
                 >
                   全选只读
                 </Button>
                 <Button
                   variant="ghost"
+                  size="xs"
                   @click="clearScopes"
                 >
                   清空
@@ -658,14 +918,17 @@ function statusBadgeVariant(code: number) {
                     class="flex items-start gap-2 p-2 rounded border border-border/80 bg-muted/20 cursor-pointer hover:bg-muted/40"
                   >
                     <Checkbox
-                      :model-value="selectedScopes.includes(scopeDef.scope)"
-                      @update:model-value="(val) => toggleScope(scopeDef.scope, val)"
+                      :checked="selectedScopes.includes(scopeDef.scope)"
+                      @update:checked="(val) => toggleScope(scopeDef.scope, val)"
                     />
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <span class="text-xs font-medium text-foreground truncate">{{ scopeDef.label }}</span>
-                        <Badge :variant="scopeBadgeVariant(scopeDef.scope)">
-                          {{ categoryBadgeText(scopeDef.category) }}
+                        <Badge
+                          :variant="scopeBadgeVariant(scopeDef.scope)"
+                          size="xs"
+                        >
+                          {{ categoryBadgeText(scopeDef.category, scopeDef.scope) }}
                         </Badge>
                       </div>
                       <div class="text-[11px] text-muted-foreground font-mono truncate">{{ scopeDef.scope }}</div>
@@ -684,7 +947,7 @@ function statusBadgeVariant(code: number) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 label="每分钟请求上限"
-                description="范围 1 至 6000 次/分钟，超限返回 429"
+                description="1 至 6000 次/分钟"
               >
                 <NumberField
                   v-model="rateLimitPerMinute"
@@ -696,12 +959,12 @@ function statusBadgeVariant(code: number) {
 
               <FormField
                 label="IP / CIDR 白名单"
-                description="每行一条（如 203.0.113.10 或 10.0.0.0/24），留空表示不限制"
+                description="每行一条，留空不限制"
               >
                 <Textarea
                   v-model="allowedIpsText"
                   rows="3"
-                  placeholder="留空不限制来源 IP"
+                  placeholder="203.0.113.10 或 10.0.0.0/24"
                   class="font-mono"
                 />
               </FormField>
@@ -711,20 +974,18 @@ function statusBadgeVariant(code: number) {
               v-if="hasWritePointScope"
               class="space-y-2.5 p-3 rounded-lg border border-border/80 bg-muted/15"
             >
-              <div class="text-xs font-medium text-foreground">积分调整写策略（write:point）</div>
+              <div class="text-xs font-medium text-foreground">积分写策略（write:point）</div>
               <SettingRow
                 v-model="allowPointDeduct"
                 type="switch"
                 variant="compact"
                 title="允许扣减观众积分"
-                description="关闭后，该密钥仅允许发放正数积分，禁止扣减"
               />
               <SettingRow
                 v-model="enableMaxPointAdjust"
                 type="switch"
                 variant="compact"
-                title="限制单次积分调整上限"
-                description="开启后单次调用变动绝对值超过上限将被拦截"
+                title="限制单次积分变动上限"
               />
               <FormField
                 v-if="enableMaxPointAdjust"
@@ -751,7 +1012,7 @@ function statusBadgeVariant(code: number) {
           <Button
             variant="brand"
             :disabled="saving"
-            @click="handleSave"
+            @click="handleSaveKey"
           >
             {{ isEditing ? '保存配置' : '确认创建' }}
           </Button>
@@ -759,15 +1020,15 @@ function statusBadgeVariant(code: number) {
       </DialogContent>
     </Dialog>
 
-    <!-- 新建 / 轮换密钥一次性展示弹窗 -->
+    <!-- 新建 / 轮换 API Key 一次性展示弹窗 -->
     <Dialog v-model:open="secretDialogOpen">
       <DialogContent class="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {{ secretDialogMode === 'rotate' ? `已轮换 API Key「${secretKeyName}」` : `保存你的 API Key「${secretKeyName}」` }}
+            {{ secretDialogMode === 'rotate' ? `已轮换 API Key「${secretKeyName}」` : `保存 API Key「${secretKeyName}」` }}
           </DialogTitle>
           <DialogDescription class="text-xs">
-            出于安全原因，关闭窗口后将无法再次查看完整明文密钥。
+            关闭窗口后将无法再次查看完整明文密钥。
           </DialogDescription>
         </DialogHeader>
 
@@ -787,10 +1048,20 @@ function statusBadgeVariant(code: number) {
             </Button>
           </div>
 
-          <div class="space-y-1">
-            <div class="text-xs text-muted-foreground">调用示例</div>
-            <div class="p-2.5 rounded bg-muted text-[11px] font-mono break-all select-all">
+          <div class="space-y-1.5">
+            <div class="text-xs text-muted-foreground">HTTP 调用</div>
+            <div class="p-2 rounded bg-muted text-[11px] font-mono break-all select-all">
               {{ openApiSampleCurl }}
+            </div>
+          </div>
+
+          <div
+            v-if="secretKeyScopes.includes(STREAM_EVENTS_SCOPE)"
+            class="space-y-1.5"
+          >
+            <div class="text-xs text-muted-foreground">WebSocket 实时流连接</div>
+            <div class="p-2 rounded bg-muted text-[11px] font-mono break-all select-all">
+              {{ openWsSampleCmd }}
             </div>
           </div>
         </div>
@@ -806,7 +1077,7 @@ function statusBadgeVariant(code: number) {
       </DialogContent>
     </Dialog>
 
-    <!-- 审计日志抽屉 -->
+    <!-- API 调用审计日志抽屉 -->
     <Sheet v-model:open="logsOpen">
       <SheetContent
         side="right"
@@ -815,7 +1086,7 @@ function statusBadgeVariant(code: number) {
         <SheetHeader>
           <SheetTitle>API 调用审计日志</SheetTitle>
           <SheetDescription class="text-xs">
-            记录最近 30 天内的开放接口调用与拦截明细（总计 {{ auditTotal }} 次，失败 {{ auditFailedCount }} 次）。
+            最近 30 天开放接口与 WebSocket 握手明细（总计 {{ auditTotal }} 次，失败 {{ auditFailedCount }} 次）
           </SheetDescription>
         </SheetHeader>
 
@@ -838,10 +1109,10 @@ function statusBadgeVariant(code: number) {
             </Select>
           </div>
 
-          <label class="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer px-2">
+          <label class="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer px-2 select-none">
             <Checkbox
-              :model-value="logsOnlyFailed"
-              @update:model-value="(v) => { logsOnlyFailed = v === true }"
+              :checked="logsOnlyFailed"
+              @update:checked="logsOnlyFailed = $event"
             />
             仅看失败
           </label>
@@ -852,12 +1123,15 @@ function statusBadgeVariant(code: number) {
             :disabled="logsLoading"
             @click="loadLogs"
           >
-            <RefreshCw class="size-3.5 mr-1" />
+            <RefreshCw
+              class="size-3.5 mr-1"
+              :class="{ 'animate-spin': logsLoading }"
+            />
             刷新
           </Button>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin space-y-2 pr-1">
           <PageSkeleton
             v-if="logsLoading && auditLogs.length === 0"
             variant="rows"

@@ -5,8 +5,8 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { EventModel } from './eventModel'
 import type { StreamItemInput } from './streamItemInput'
+import type { UnifiedDanmakuDto } from './unifiedDanmakuDto'
 
 /**
  * 单条大航海流水的对账结果。
@@ -22,5 +22,5 @@ export interface ReconcileEntry {
    * @nullable
    */
   timeDiffSeconds?: number | null
-  matchedEvent?: EventModel
+  matchedEvent?: UnifiedDanmakuDto
 }

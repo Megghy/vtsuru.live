@@ -16,7 +16,7 @@ export interface Definition {
   label: string
   /** 权限作用域说明。 */
   description: string
-  /** 权限分类（read、write 或 delete）。 */
+  /** 权限分类（read、stream、write 或 delete）。 */
   category: string
   /** 所属业务分组名称。 */
   group: string

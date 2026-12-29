@@ -310,8 +310,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       },
       {
         key: 'manage-event',
-        label: '舰长和SC',
-        description: '大航海与醒目留言记录',
+        label: '事件记录',
+        description: '弹幕、礼物、SC 与上舰记录',
         icon: VehicleShip24Filled,
         to: { name: 'manage-event' },
         disabled: emailDisabled,
@@ -554,8 +554,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       },
       {
         key: 'manage-apiKeys',
-        label: 'API 密钥',
-        description: '配置分权 API Key 与开放接口',
+        label: 'API 与推送',
+        description: 'API Key、WebSocket 与 Webhook 推送',
         icon: KeyRound,
         to: { name: 'manage-apiKeys' },
         disabled: emailDisabled,

@@ -9,10 +9,9 @@
 /**
  * 账户扣费或消费类型。
  *
- * 可选值：0 = None（无。）；1 = Recharge（充值。）；2 = DanmakuStorage（弹幕存储扣费。）
+ * 可选值：0 = None（无。）；1 = Recharge（充值。）
  */
 export enum ConsumptionTypes {
   None = 0,
   Recharge = 1,
-  DanmakuStorage = 2,
 }

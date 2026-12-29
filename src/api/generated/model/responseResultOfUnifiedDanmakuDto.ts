@@ -5,15 +5,15 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { EventModel } from './eventModel'
+import type { UnifiedDanmakuDto } from './unifiedDanmakuDto'
 
 /**
  * 泛型统一响应信封。
  */
-export interface ResponseResultOfEventModel {
+export interface ResponseResultOfUnifiedDanmakuDto {
   /** 响应提示消息。 */
   message: string
   /** 业务状态码（200 表示成功）。 */
   code: number
-  data: EventModel
+  data: UnifiedDanmakuDto
 }

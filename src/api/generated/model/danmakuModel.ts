@@ -12,6 +12,11 @@ import type { EventDataTypes } from './eventDataTypes'
  */
 export interface DanmakuModel {
   /**
+   * 事件唯一标识（可选）。
+   * @nullable
+   */
+  eventId?: string | null
+  /**
    * 用户 B 站 UID。
    * @nullable
    */

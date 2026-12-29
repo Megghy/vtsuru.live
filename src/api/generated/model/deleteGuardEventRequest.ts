@@ -10,6 +10,6 @@
  * 删除手动或历史记录的上舰事件请求。
  */
 export interface DeleteGuardEventRequest {
-  /** 目标事件记录 ID。 */
-  id: number
+  /** 目标事件 GUID。 */
+  eventId: string
 }

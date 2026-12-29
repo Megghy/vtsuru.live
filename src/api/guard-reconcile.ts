@@ -1,4 +1,4 @@
-import type { EventModel } from '@/api/generated/model'
+import type { UnifiedDanmakuDto } from '@/api/generated/model'
 import { getApiBaseUrl } from '@/shared/config'
 
 import { QueryPostAPI, unwrapOk } from './query'
@@ -35,8 +35,8 @@ export interface GuardReconcileEntry {
   streamItem: GuardStreamItemPayload
   status: GuardReconcileStatus
   matchReason: GuardReconcileMatchReason
-  timeDiffSeconds: number | null
-  matchedEvent: EventModel | null
+  timeDiffSeconds?: number | null
+  matchedEvent?: UnifiedDanmakuDto | null
 }
 
 export interface GuardReconcileResponse {
@@ -62,7 +62,7 @@ export interface GuardReconcileSyncResponse {
   guardMembersRefreshedCount: number
   pointsGrantedCount: number
   rewardsGrantedCount: number
-  insertedEvents: EventModel[]
+  insertedEvents: UnifiedDanmakuDto[]
 }
 
 export async function reconcileGuardEvents(payload: {

@@ -11,7 +11,7 @@ export interface ApiKeyScopeDefinition {
   scope: string
   label: string
   description: string
-  category: 'read' | 'write' | 'delete'
+  category: 'read' | 'write' | 'delete' | 'stream' | (string & {})
   group: string
 }
 

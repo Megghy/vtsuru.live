@@ -374,8 +374,8 @@ const manageRoute: RouteRecordRaw = {
       name: 'manage-apiKeys',
       component: async () => import('@/apps/manage/pages/ApiKeyManageView.vue'),
       meta: {
-        title: 'API 密钥',
-        pageWidth: 'lg',
+        title: 'API 与推送',
+        pageWidth: 'xl',
       },
     },
     {

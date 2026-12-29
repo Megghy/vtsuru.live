@@ -22,6 +22,7 @@ import {
   reconcileGuardEvents,
   syncReconciledGuardEvents,
 } from '@/api/guard-reconcile'
+import type { UnifiedDanmakuDto } from '@/api/generated/model'
 import {
   type FetchGuardStreamProgress,
   fetchAnchorGuardStream,
@@ -299,11 +300,18 @@ async function handleSyncSelected() {
 }
 
 function formatTime(ms: number): string {
-  return format(ms, 'yyyy-MM-dd HH:mm:ss')
+  const normalized = ms > 0 && ms < 1e12 ? ms * 1000 : ms
+  return format(normalized, 'yyyy-MM-dd HH:mm:ss')
 }
 
-function formatDiff(sec: number | null): string {
-  if (sec === null) return ''
+function matchedEventAvatar(ev: UnifiedDanmakuDto): string {
+  if (ev.avatar) return ev.avatar
+  if (ev.uid > 0) return AVATAR_URL + ev.uid
+  return ''
+}
+
+function formatDiff(sec?: number | null): string {
+  if (sec == null) return ''
   if (sec === 0) return '时间一致'
   const sign = sec > 0 ? '+' : '-'
   const abs = Math.abs(sec)
@@ -580,14 +588,14 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                       <div class="text-[11px] text-muted-foreground mb-1">站内已有舰长事件</div>
                       <div class="flex items-center gap-2 min-w-0">
                         <img
-                          v-if="entry.matchedEvent.uface || entry.matchedEvent.uid"
-                          :src="entry.matchedEvent.uid ? AVATAR_URL + entry.matchedEvent.uid : entry.matchedEvent.uface"
+                          v-if="matchedEventAvatar(entry.matchedEvent)"
+                          :src="matchedEventAvatar(entry.matchedEvent)"
                           referrerpolicy="no-referrer"
                           class="size-7 rounded-full object-cover shrink-0 border border-border"
                         />
                         <div class="min-w-0 flex-1">
                           <div class="text-xs font-medium truncate flex items-center gap-1.5">
-                            <span class="truncate">{{ entry.matchedEvent.uname }}</span>
+                            <span class="truncate">{{ entry.matchedEvent.uName }}</span>
                             <Badge
                               :variant="guardBadgeVariant(entry.matchedEvent.msg || '舰长')"
                               class="text-[10px] px-1 py-0 shrink-0"
@@ -596,8 +604,8 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                             </Badge>
                           </div>
                           <div class="text-[11px] text-muted-foreground tabular-nums truncate">
-                            {{ entry.matchedEvent.uid ? `UID ${entry.matchedEvent.uid}` : `OpenID` }} ·
-                            {{ formatTime(entry.matchedEvent.time) }} · ¥{{ entry.matchedEvent.price }}
+                            {{ entry.matchedEvent.uid > 0 ? `UID ${entry.matchedEvent.uid}` : `OpenID` }} ·
+                            {{ formatTime(entry.matchedEvent.ts) }} · ¥{{ entry.matchedEvent.price ?? 0 }}
                           </div>
                         </div>
                       </div>
@@ -781,7 +789,7 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                     <div class="text-[11px] text-muted-foreground tabular-nums">
                       UID {{ entry.streamItem.uid }} · {{ formatTime(entry.streamItem.time) }}
                       <template v-if="entry.matchedEvent">
-                        · 对应站内「{{ entry.matchedEvent.uname }}」({{ formatDiff(entry.timeDiffSeconds) }})
+                        · 对应站内「{{ entry.matchedEvent.uName }}」({{ formatDiff(entry.timeDiffSeconds) }})
                       </template>
                     </div>
                   </div>
@@ -820,7 +828,7 @@ function guardBadgeVariant(msg: string): 'destructive' | 'default' | 'secondary'
                     </div>
                     <div class="text-[11px] text-muted-foreground tabular-nums">
                       UID {{ entry.streamItem.uid }} · {{ formatTime(entry.streamItem.time) }} · 估 ¥{{ entry.streamItem.price }}
-                      <template v-if="entry.timeDiffSeconds !== null">
+                      <template v-if="entry.timeDiffSeconds != null">
                         · {{ formatDiff(entry.timeDiffSeconds) }}
                       </template>
                     </div>

@@ -9,20 +9,18 @@ import { vtsuruMutator } from '../../orval-mutator'
 import type {
   DeleteGuardEventRequest,
   EventModel,
-  GetApiEventGetParams,
   ManualGuardEventRequest,
   PostApiEventUpdateParams,
   PostApiEventUpdateV2Params,
   PostApiEventUpdateV3Params,
   ReconcileRequest,
   RequestEventModelV3,
-  ResponseResultOfEventModel,
-  ResponseResultOfListOfEventModel,
   ResponseResultOfReconcileResponse,
   ResponseResultOfResponseEventModel,
   ResponseResultOfResponseEventModelV3,
   ResponseResultOfString,
   ResponseResultOfSyncResponse,
+  ResponseResultOfUnifiedDanmakuDto,
   SyncRequest,
 } from '../model'
 
@@ -42,34 +40,6 @@ type NonReadonly<T> = [T] extends [UnionToIntersection<T>]
       [P in keyof Writable<T>]: T[P] extends object ? NonReadonly<NonNullable<T[P]>> : T[P]
     }
   : DistributeReadOnlyOverUnions<T>
-
-export const getGetApiEventGetUrl = (params?: GetApiEventGetParams) => {
-  const normalizedParams = new URLSearchParams()
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  })
-
-  const stringifiedParams = normalizedParams.toString()
-
-  return stringifiedParams.length > 0 ? `/api/event/get?${stringifiedParams}` : `/api/event/get`
-}
-
-/**
- * 认证要求：需要账号登录。
- * @summary 按时间范围、事件类型与观众筛选查询直播事件记录。
- */
-export const getApiEventGet = async (
-  params?: GetApiEventGetParams,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfListOfEventModel> => {
-  return vtsuruMutator<ResponseResultOfListOfEventModel>(getGetApiEventGetUrl(params), {
-    ...options,
-    method: 'GET',
-  })
-}
 
 export const getPostApiEventGuardDeleteUrl = () => {
   return `/api/event/guard/delete`
@@ -116,7 +86,7 @@ export const getPostApiEventGuardManualUrl = () => {
 export const postApiEventGuardManual = async (
   manualGuardEventRequest?: ManualGuardEventRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfEventModel> => {
+): Promise<ResponseResultOfUnifiedDanmakuDto> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -131,7 +101,7 @@ export const postApiEventGuardManual = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResultOfEventModel>(getPostApiEventGuardManualUrl(), {
+  return vtsuruMutator<ResponseResultOfUnifiedDanmakuDto>(getPostApiEventGuardManualUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },

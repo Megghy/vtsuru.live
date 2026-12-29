@@ -37,6 +37,8 @@ const props = withDefaults(
   defineProps<{
     currentLive: ResponseLiveInfoModel
     currentDanmakus?: DanmakuModel[]
+    hasMore?: boolean
+    loadingMore?: boolean
     height?: number | string
     isInModal?: boolean
     showBorder?: boolean
@@ -44,6 +46,8 @@ const props = withDefaults(
   }>(),
   {
     currentDanmakus: () => [],
+    hasMore: false,
+    loadingMore: false,
     height: '620px',
     isInModal: false,
     showBorder: true,
@@ -53,6 +57,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'onClickName', uId: number, ouId: string): void
+  (e: 'loadMore'): void
 }>()
 
 const accountInfo = useAccount()
@@ -105,19 +110,22 @@ const showModal = ref(false)
 const userDanmakus = ref<DanmakuModel[] | undefined>(undefined)
 
 function createDanmakuSignature(item: DanmakuModel): string {
-  return `${item.id}_${item.time}_${item.type}_${item.uId}_${item.ouId ?? ''}`
+  if (item.eventId) return `eid:${item.eventId}`
+  return `${item.id}_${item.time}_${item.type}_${item.uId}_${item.ouId ?? ''}_${item.msg ?? ''}_${item.num ?? ''}`
 }
 
 function normalizeDanmakuList(list: DanmakuModel[], seen: Set<string>): DanmakuModel[] {
   const result: DanmakuModel[] = []
   for (let i = 0; i < list.length; i++) {
-    const item = list[i]
-    if (!item) continue
+    const raw = list[i]
+    if (!raw) continue
+    const normalizedTime = raw.time > 0 && raw.time < 1e12 ? raw.time * 1000 : raw.time
+    const item = normalizedTime === raw.time ? raw : { ...raw, time: normalizedTime }
     const sig = createDanmakuSignature(item)
     if (seen.has(sig)) continue
     seen.add(sig)
     if (!item.id) {
-      item.id = `${sig}_${i}`
+      item.id = item.eventId ?? `${sig}_${i}`
     }
     result.push(item)
   }
@@ -276,11 +284,11 @@ function handleExport() {
 
 function insertDanmakus(targetDanmakus: DanmakuModel[]) {
   if (!Array.isArray(targetDanmakus) || targetDanmakus.length === 0) return
-  const existingIds = new Set<string>([
-    ...baseDanmakus.value.map((item) => String(item.id ?? '')),
-    ...dynamicDanmakus.value.map((item) => String(item.id ?? '')),
+  const existingSigs = new Set<string>([
+    ...baseDanmakus.value.map((item) => createDanmakuSignature(item)),
+    ...dynamicDanmakus.value.map((item) => createDanmakuSignature(item)),
   ])
-  const normalized = normalizeDanmakuList(targetDanmakus, existingIds)
+  const normalized = normalizeDanmakuList(targetDanmakus, existingSigs)
   if (!normalized.length) return
   dynamicDanmakus.value = orderDecreasing.value
     ? [...normalized, ...dynamicDanmakus.value]
@@ -573,12 +581,23 @@ defineExpose({
 
       <!-- 底部状态计数条 -->
       <div
-        class="mt-2.5 pt-2 border-t border-border flex justify-between items-center text-xs text-muted-foreground font-mono"
+        class="mt-2.5 pt-2 border-t border-border flex justify-between items-center gap-2 flex-wrap text-xs text-muted-foreground font-mono"
       >
-        <span>
-          显示 <strong class="text-foreground">{{ filteredDanmakuCount.toLocaleString() }}</strong> /
-          {{ totalDanmakuCount.toLocaleString() }} 条事件
-        </span>
+        <div class="flex items-center gap-2">
+          <span>
+            显示 <strong class="text-foreground">{{ filteredDanmakuCount.toLocaleString() }}</strong> /
+            {{ totalDanmakuCount.toLocaleString() }} 条事件
+          </span>
+          <Button
+            v-if="props.hasMore && !props.isInModal"
+            size="xs"
+            variant="outline"
+            :loading="props.loadingMore"
+            @click="emit('loadMore')"
+          >
+            加载更多
+          </Button>
+        </div>
         <span
           v-if="totalFilteredPrice > 0"
           class="flex items-center gap-1 text-emerald-500"

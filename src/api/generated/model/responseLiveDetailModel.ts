@@ -13,6 +13,16 @@ import type { ResponseLiveInfoModel } from './responseLiveInfoModel'
  */
 export interface ResponseLiveDetailModel {
   live: ResponseLiveInfoModel
-  /** 弹幕与互动事件列表。 */
-  danmakus: DanmakuModel[]
+  /**
+   * 弹幕与互动事件列表。
+   * @nullable
+   */
+  danmakus?: DanmakuModel[] | null
+  /**
+   * 下一页游标（分页查询时返回）。
+   * @nullable
+   */
+  nextCursor?: string | null
+  /** 是否还有更多事件。 */
+  hasMore: boolean
 }

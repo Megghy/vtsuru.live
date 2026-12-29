@@ -5,7 +5,7 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { EventModel } from './eventModel'
+import type { UnifiedDanmakuDto } from './unifiedDanmakuDto'
 
 /**
  * 大航海缺失记录补录结果。
@@ -22,5 +22,5 @@ export interface SyncResponse {
   /** 补发权益的累计数量。 */
   rewardsGrantedCount: number
   /** 实际新增的事件模型列表。 */
-  insertedEvents: EventModel[]
+  insertedEvents: UnifiedDanmakuDto[]
 }

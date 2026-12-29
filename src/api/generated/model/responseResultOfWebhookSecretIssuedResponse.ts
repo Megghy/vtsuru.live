@@ -5,19 +5,15 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { EventModel } from './eventModel'
+import type { WebhookSecretIssuedResponse } from './webhookSecretIssuedResponse'
 
 /**
  * 泛型统一响应信封。
  */
-export interface ResponseResultOfListOfEventModel {
+export interface ResponseResultOfWebhookSecretIssuedResponse {
   /** 响应提示消息。 */
   message: string
   /** 业务状态码（200 表示成功）。 */
   code: number
-  /**
-   * 响应业务数据。
-   * @nullable
-   */
-  data: EventModel[] | null
+  data: WebhookSecretIssuedResponse
 }

@@ -16,15 +16,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { getLiveTranscriptStatus, type LiveTranscriptTaskStatusView } from '@/api/ai-tools'
-import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 import type { DanmakuModel } from '@/api/client-types'
+import { fetchLiveDetailSegment, type LiveDetailPageResponse } from '@/api/danmakuEvents'
 import {
   type ExtractLiveFactsResponse,
   resolveFanCandidateFact,
 } from '@/api/fanProfile'
-import { getApiLiveGet } from '@/api/generated/live/live'
-import type { ResponseLiveInfoModel } from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 import DanmakuContainer from '@/apps/manage/components/live/DanmakuContainer.vue'
 import LiveInfoContainer from '@/apps/manage/components/live/LiveInfoContainer.vue'
 import LiveOverviewPanel from '@/apps/manage/components/live/LiveOverviewPanel.vue'
@@ -49,11 +48,6 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
-interface ResponseLiveDetail {
-  live: ResponseLiveInfoModel
-  danmakus: DanmakuModel[]
-}
-
 const message = useMessage()
 const route = useRoute()
 const router = useRouter()
@@ -62,8 +56,9 @@ const userEventsTopic = computed(() => (account.value.id > 0 ? `user:events:${ac
 const { on: onUserEvent } = useRealtimeTopic(userEventsTopic)
 
 const isLoading = ref(true)
+const isLoadingMoreDanmakus = ref(false)
 const loadError = ref<string | null>(null)
-const liveInfo = ref<ResponseLiveDetail | undefined>()
+const liveInfo = ref<LiveDetailPageResponse | undefined>()
 const danmakuContainerRef = ref<InstanceType<typeof DanmakuContainer> | null>(null)
 
 const activeTab = ref<'overview' | 'danmaku' | 'transcript' | 'replay'>('overview')
@@ -215,27 +210,45 @@ async function get() {
   isLoading.value = true
   loadError.value = null
   try {
-    const data = await getApiLiveGet({
+    return await fetchLiveDetailSegment({
       id: String(route.params.id ?? ''),
       useEmoji: true,
       includeDanmakus: true,
     })
-    if (data.code === 200 && data.data) {
-      return data.data
-    } else {
-      const msg = formatUserError('无法获取数据', data.message)
-      message.error(msg)
-      loadError.value = getUserErrorMessage(data.message, '无法获取数据')
-      return undefined
-    }
   } catch (err) {
     const msg = getUserErrorMessage(err, '无法获取数据')
-    message.error(msg)
+    message.error(formatUserError('无法获取数据', err))
     loadError.value = msg
   } finally {
     isLoading.value = false
   }
   return undefined
+}
+
+async function loadMoreLiveDanmakus() {
+  if (!liveInfo.value?.hasMore || !liveInfo.value.nextCursor || isLoadingMoreDanmakus.value) return
+  const targetId = liveInfo.value.live.liveId
+  isLoadingMoreDanmakus.value = true
+  try {
+    const next = await fetchLiveDetailSegment({
+      id: targetId,
+      useEmoji: true,
+      includeDanmakus: true,
+      cursor: liveInfo.value.nextCursor,
+      limit: 1000,
+    })
+    if (liveInfo.value?.live.liveId !== targetId) return
+    liveInfo.value = {
+      ...liveInfo.value,
+      danmakus: [...(liveInfo.value.danmakus ?? []), ...(next.danmakus ?? [])],
+      nextCursor: next.nextCursor ?? null,
+      hasMore: Boolean(next.hasMore && next.nextCursor),
+    }
+  } catch (err) {
+    message.error(formatUserError('加载更多弹幕失败', err))
+  } finally {
+    isLoadingMoreDanmakus.value = false
+  }
 }
 
 let loadingId = ''
@@ -459,8 +472,11 @@ onMounted(async () => {
             ref="danmakuContainerRef"
             :current-live="liveInfo.live"
             :current-danmakus="liveInfo.danmakus ?? []"
+            :has-more="Boolean(liveInfo.hasMore && liveInfo.nextCursor)"
+            :loading-more="isLoadingMoreDanmakus"
             height="640px"
             to="userDanmakus"
+            @load-more="loadMoreLiveDanmakus"
           />
         </TabsContent>
 
