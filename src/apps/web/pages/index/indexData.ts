@@ -94,7 +94,6 @@ export interface ClientCapabilityItem {
 
 export const EXTERNAL_LINKS = {
   huanxing: 'https://play-live.bilibili.com/details/1698742711771',
-  clientDocs: 'https://www.wolai.com/carN6qvUm3FErze9Xo53ii',
   clientRepo: 'https://github.com/Megghy/vtsuru-fetcher-client',
   clientWebLogic: 'https://github.com/Megghy/vtsuru.live/tree/master/src/apps/client',
   authorBili: 'https://space.bilibili.com/10021741',

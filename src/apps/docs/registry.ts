@@ -13,7 +13,7 @@ export const DOC_CATEGORIES: readonly DocCategoryMeta[] = [
   {
     id: 'getting-started',
     title: '快速上手',
-    description: '账号绑定、首个 OBS 画面配置与桌面客户端基础',
+    description: '账号绑定、首个 OBS 画面配置、桌面客户端与 7×24 事件采集部署',
     order: 10,
   },
   {
@@ -31,7 +31,7 @@ export const DOC_CATEGORIES: readonly DocCategoryMeta[] = [
   {
     id: 'client',
     title: '桌面客户端进阶',
-    description: '自动回复与感谢、JS 脚本沙箱、VTube Studio 联动与本地语音转写',
+    description: '自动操作与 V2 流程编排、开播管理、透明浮窗、VTS 联动与本地语音转写',
     order: 35,
   },
   {

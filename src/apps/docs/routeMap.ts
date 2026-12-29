@@ -6,6 +6,7 @@ export interface ManageRouteDocLink {
 const DOC_TITLES_BY_SLUG: Record<string, string> = {
   'getting-started/quick-start': '5 分钟快速上手',
   'getting-started/client-guide': '桌面客户端与事件采集指南',
+  'getting-started/event-fetcher-deploy': 'EventFetcher 7×24 云端与自托管部署',
   'obs/danmuji': 'OBS 弹幕机与样式配置',
   'obs/widgets-overview': 'OBS 组件库：24 款透明组件总览',
   'obs/scene-editor': 'OBS 场景编辑器指南',
@@ -19,7 +20,7 @@ const DOC_TITLES_BY_SLUG: Record<string, string> = {
   'page/viewer-guide': '观众使用指南：弹幕认证登录与观众工作区',
   'ops/point-mall': '积分系统与积分商城',
   'ops/analytics-and-tools': '数据分析、场次复盘与实用工具箱',
-  'client/auto-action': '自动操作与 JS 脚本沙箱',
+  'client/auto-action': '自动操作与流程编排',
   'client/vts-and-transcription': 'VTS 联动与本地语音转写',
   'client/live-and-windows': '开播管理、透明浮窗与多账号池',
   'dev/api-and-keys': '开放 API、API Key 与实时通道',

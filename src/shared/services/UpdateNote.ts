@@ -207,7 +207,7 @@ export const updateNotes: updateNoteType[] = [
                 {
                   text: true,
                   tag: 'a',
-                  href: 'https://www.wolai.com/carN6qvUm3FErze9Xo53ii',
+                  href: '/docs/client/live-and-windows',
                   target: '_blank',
                   type: 'info',
                 },
@@ -302,7 +302,7 @@ export const updateNotes: updateNoteType[] = [
                 {
                   text: true,
                   tag: 'a',
-                  href: 'https://www.wolai.com/carN6qvUm3FErze9Xo53ii',
+                  href: '/docs/getting-started/client-guide',
                   target: '_blank',
                   type: 'info',
                 },
@@ -364,7 +364,7 @@ export const updateNotes: updateNoteType[] = [
                 {
                   text: true,
                   tag: 'a',
-                  href: 'https://www.wolai.com/carN6qvUm3FErze9Xo53ii',
+                  href: '/docs/client/auto-action',
                   target: '_blank',
                   type: 'info',
                 },
@@ -415,7 +415,7 @@ export const updateNotes: updateNoteType[] = [
                 {
                   text: true,
                   tag: 'a',
-                  href: 'https://www.wolai.com/carN6qvUm3FErze9Xo53ii',
+                  href: '/docs/getting-started/client-guide',
                   target: '_blank',
                   type: 'info',
                 },
@@ -432,7 +432,7 @@ export const updateNotes: updateNoteType[] = [
                 {
                   text: true,
                   tag: 'a',
-                  href: 'https://github.com/Megghy/vtsuru-fetvher-client',
+                  href: 'https://github.com/Megghy/vtsuru-fetcher-client',
                   target: '_blank',
                   type: 'info',
                 },
