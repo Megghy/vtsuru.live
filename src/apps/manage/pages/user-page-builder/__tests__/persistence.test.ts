@@ -26,6 +26,8 @@ function createPersistence(validationIssues: UserPageValidationIssue[] = []) {
     home: { mode: 'legacy' },
     pages: {},
   })
+  const localDraftStorage = ref<any>(null)
+  const localDraftConflict = ref<any>(null)
   const persistence = useUserPagePersistence({
     revision: ref('first'),
     conflict: ref(false),
@@ -39,7 +41,8 @@ function createPersistence(validationIssues: UserPageValidationIssue[] = []) {
     isDirty: ref(true),
     lastSavedAt: ref(null),
     lastSavedSnapshot: ref(''),
-    localDraftStorage: ref(null),
+    localDraftStorage,
+    localDraftConflict,
     localDraftBaseSnapshot: ref(''),
     maxConfigBytes: 2 * 1024 * 1024,
     history: { batch: (fn) => fn(), clear: vi.fn() },
@@ -48,7 +51,7 @@ function createPersistence(validationIssues: UserPageValidationIssue[] = []) {
     restoreSnapshot: vi.fn(),
     notify: { success: vi.fn(), error: vi.fn() },
   })
-  return { ...persistence, settings }
+  return { ...persistence, settings, localDraftStorage, localDraftConflict }
 }
 
 describe('user page publishing', () => {
@@ -153,5 +156,28 @@ describe('user page publishing', () => {
         fieldPath: 'theme',
       }),
     ])
+  })
+
+  it('records baseRevision and clears stale localDraftConflict after saving draft or publishing', async () => {
+    const persistence = createPersistence()
+    persistence.localDraftConflict.value = {
+      settings: { version: 2, home: { mode: 'legacy', title: '旧本地' }, pages: {} },
+      baseSnapshot: null,
+    }
+
+    await persistence.saveDraft()
+
+    expect(persistence.localDraftConflict.value).toBeNull()
+    expect(persistence.localDraftStorage.value?.baseRevision).toBe('saved')
+
+    persistence.localDraftConflict.value = {
+      settings: { version: 2, home: { mode: 'legacy', title: '旧本地' }, pages: {} },
+      baseSnapshot: null,
+    }
+    persistence.openPublishModal()
+    await persistence.confirmPublish()
+
+    expect(persistence.localDraftConflict.value).toBeNull()
+    expect(persistence.localDraftStorage.value?.baseRevision).toBe('published')
   })
 })

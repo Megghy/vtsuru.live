@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 import { getUserErrorMessage } from '@/shared/utils'
 
-import { deepCloneJson, estimateUtf8Bytes, stableStringify } from './editorHelpers'
+import { areSettingsEquivalent, deepCloneJson, estimateUtf8Bytes } from './editorHelpers'
 import { collectFileRefsFromSettings, normalizeRichTextImagesFile } from './editorResources'
 import { useUserPageAutoSave } from './useUserPageAutoSave'
 import type { UserPageEditorCore } from './useUserPageEditorCore'
@@ -60,10 +60,11 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
   watch(
     core.settings,
     (settings) => {
-      if (localDraftConflict.value) return
+      if (core.isLoading.value || localDraftConflict.value) return
       localDraftStorage.value = {
         settings: deepCloneJson(settings),
         baseSnapshot: localDraftBaseSnapshot.value,
+        baseRevision: revision.value,
         savedAt: Date.now(),
       }
     },
@@ -101,6 +102,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     lastSavedAt: core.lastSavedAt,
     lastSavedSnapshot: core.lastSavedSnapshot,
     localDraftStorage,
+    localDraftConflict,
     localDraftBaseSnapshot,
     maxConfigBytes,
     history: { batch: core.batchHistory, clear: core.clearHistory },
@@ -113,6 +115,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
       localDraftStorage.value = {
         settings: deepCloneJson(restored),
         baseSnapshot: localDraftBaseSnapshot.value,
+        baseRevision: revision.value,
         savedAt: Date.now(),
       }
       core.isDirty.value = snapshot !== core.lastSavedSnapshot.value
@@ -145,7 +148,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
   const configBytesPercent = computed(() => Math.min(100, Math.round((configBytes.value / maxConfigBytes) * 100)))
   const hasUnpublishedChanges = computed(() => {
     if (!core.loadedPublished.value) return true
-    return stableStringify(core.settings.value) !== stableStringify(core.loadedPublished.value)
+    return !areSettingsEquivalent(core.settings.value, core.loadedPublished.value)
   })
 
   function restoreConflictingLocalDraft() {
@@ -159,6 +162,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     localDraftStorage.value = {
       settings: deepCloneJson(core.settings.value),
       baseSnapshot: localDraftBaseSnapshot.value,
+      baseRevision: revision.value,
       savedAt: Date.now(),
     }
     core.lastSavedAt.value = Date.now()
@@ -171,6 +175,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     localDraftStorage.value = {
       settings: deepCloneJson(core.settings.value),
       baseSnapshot: localDraftBaseSnapshot.value,
+      baseRevision: revision.value,
       savedAt: Date.now(),
     }
     message.success('已放弃本地修改')

@@ -32,6 +32,7 @@ export interface UseUserPagePersistenceOptions {
   lastSavedAt: Ref<number | null>
   lastSavedSnapshot: Ref<string>
   localDraftStorage: Ref<UserPagesLocalDraftSnapshot | null>
+  localDraftConflict?: Ref<UserPagesLocalDraftSnapshot | null>
   localDraftBaseSnapshot: Ref<string>
 
   maxConfigBytes: number
@@ -65,9 +66,11 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
     const equivalent = !hasNewerChanges && stableStringify(opts.settings.value, 0) === stableStringify(saved.draft, 0)
     if (!hasNewerChanges && !equivalent) opts.settings.value = deepCloneJson(saved.draft)
     opts.lastSavedSnapshot.value = equivalent ? requestSnapshot : persistedSnapshot
+    if (opts.localDraftConflict) opts.localDraftConflict.value = null
     opts.localDraftStorage.value = {
       settings: deepCloneJson(opts.settings.value),
       baseSnapshot: persistedSnapshot,
+      baseRevision: saved.revision,
       savedAt: Date.now(),
     }
     opts.isDirty.value = hasNewerChanges

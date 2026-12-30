@@ -3,6 +3,8 @@ import { toRaw } from 'vue'
 import { isEmptyBlock } from '@/domains/user-page/block/emptyBlock'
 import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
 import type { UserPagesSettings } from '@/domains/user-page/types'
+import { isManagedAPIUrl } from '@/shared/config/api'
+import { FILE_BASE_URL } from '@/shared/config/env'
 
 export { isEmptyBlock }
 
@@ -89,6 +91,162 @@ export function stableStringify(v: unknown, indent = 2): string {
     return out
   }
   return JSON.stringify(normalize(v), null, indent)
+}
+
+const KNOWN_GATEWAY_HOSTS = new Set(['files.vtsuru.suki.club', 'imgur.vtsuru.suki.club'])
+const GATEWAY_FILE_OBJECT_PATH = /^\/file-object\/(\d+)$/
+const CLOUD_PRESIGN_DETECTOR_KEYS = new Set(['x-amz-signature', 'x-amz-algorithm', 'ossaccesskeyid', 'awsaccesskeyid'])
+const CLOUD_PRESIGN_QUERY_KEYS = new Set([
+  'x-amz-algorithm',
+  'x-amz-credential',
+  'x-amz-date',
+  'x-amz-expires',
+  'x-amz-security-token',
+  'x-amz-signature',
+  'x-amz-signedheaders',
+  'signature',
+  'expires',
+  'ossaccesskeyid',
+  'awsaccesskeyid',
+  'security-token',
+])
+const EMBEDDED_URL_REGEX = /https?:\/\/[^\s"'<>\\]+/gi
+const FILE_BASE_ORIGIN = (() => {
+  try {
+    return new URL(FILE_BASE_URL).origin
+  } catch {
+    return ''
+  }
+})()
+
+function isGatewayFileUri(parsed: URL): boolean {
+  if (FILE_BASE_ORIGIN && parsed.origin === FILE_BASE_ORIGIN) return true
+  if (KNOWN_GATEWAY_HOSTS.has(parsed.hostname.toLowerCase())) return true
+  return isManagedAPIUrl(parsed.href)
+}
+
+function extractGatewayFileId(parsed: URL): number | null {
+  if (!isGatewayFileUri(parsed)) return null
+  const fid = parsed.searchParams.get('fid')
+  if (fid && /^\d+$/.test(fid)) {
+    const id = Number(fid)
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  }
+  const match = GATEWAY_FILE_OBJECT_PATH.exec(parsed.pathname)
+  if (match) {
+    const id = Number(match[1])
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  }
+  return null
+}
+
+function formatSortedQuery(entries: Array<[string, string]>): string {
+  if (!entries.length) return ''
+  const sorted = entries.toSorted(([ka, va], [kb, vb]) => ka.localeCompare(kb) || va.localeCompare(vb))
+  const params = new URLSearchParams()
+  sorted.forEach(([k, v]) => params.append(k, v))
+  return params.toString()
+}
+
+function splitUnbalancedTrailingParens(rawUrl: string): [string, string] {
+  let end = rawUrl.length
+  while (end > 0 && rawUrl[end - 1] === ')') {
+    let balance = 0
+    for (let i = 0; i < end; i++) {
+      if (rawUrl[i] === '(') balance++
+      else if (rawUrl[i] === ')') balance--
+    }
+    if (balance >= 0) break
+    end--
+  }
+  return [rawUrl.slice(0, end), rawUrl.slice(end)]
+}
+
+function normalizeDynamicFileUrl(rawUrl: string): string {
+  const [candidate, trailing] = splitUnbalancedTrailingParens(rawUrl)
+  const decoded = /&amp;/i.test(candidate) ? candidate.replace(/&amp;/gi, '&') : candidate
+  let parsed: URL
+  try {
+    parsed = new URL(decoded)
+  } catch {
+    return rawUrl
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return rawUrl
+
+  const gatewayFileId = extractGatewayFileId(parsed)
+  if (gatewayFileId !== null) {
+    const stableEntries: Array<[string, string]> = []
+    parsed.searchParams.forEach((value, key) => {
+      const lower = key.toLowerCase()
+      if (lower === 'fid' || lower === 'sig') return
+      stableEntries.push([key, value])
+    })
+    const rest = formatSortedQuery(stableEntries)
+    return `vtsuru-file://${gatewayFileId}${rest ? `?${rest}` : ''}${parsed.hash}${trailing}`
+  }
+
+  let hasPresign = false
+  parsed.searchParams.forEach((_value, key) => {
+    if (CLOUD_PRESIGN_DETECTOR_KEYS.has(key.toLowerCase())) hasPresign = true
+  })
+  if (!hasPresign) return rawUrl
+
+  const stableEntries: Array<[string, string]> = []
+  parsed.searchParams.forEach((value, key) => {
+    if (CLOUD_PRESIGN_QUERY_KEYS.has(key.toLowerCase())) return
+    stableEntries.push([key, value])
+  })
+  const rest = formatSortedQuery(stableEntries)
+  return `${parsed.origin}${parsed.pathname}${rest ? `?${rest}` : ''}${parsed.hash}${trailing}`
+}
+
+function normalizeDynamicUrlsInString(text: string): string {
+  if (!/https?:\/\//i.test(text)) return text
+  return text.replace(EMBEDDED_URL_REGEX, normalizeDynamicFileUrl)
+}
+
+function isManagedFileRef(value: Record<string, unknown>): boolean {
+  const id = value.id
+  return typeof id === 'number' && Number.isInteger(id) && id > 0
+}
+
+/**
+ * 生成用于等价性比对的规范化配置快照，剥离后端每次请求重签的动态文件地址，
+ * 避免仅因签名 URL 轮换触发本地草稿冲突或误判存在未发布修改。
+ */
+export function stableComparableSettings(value: unknown): string {
+  const visiting = new WeakSet<object>()
+  const normalize = (node: unknown, isFileProp: boolean): unknown => {
+    if (typeof node === 'string') return normalizeDynamicUrlsInString(node)
+    if (!node || typeof node !== 'object') return node
+    if (Array.isArray(node)) return node.map((item) => normalize(item, isFileProp))
+    if (visiting.has(node)) throw new Error('无法序列化循环引用对象')
+    visiting.add(node)
+    try {
+      const record = node as Record<string, unknown>
+      const stripDynamicFileFields = isFileProp && isManagedFileRef(record)
+      const out: Record<string, unknown> = {}
+      Object.keys(record)
+        .toSorted()
+        .forEach((key) => {
+          if (stripDynamicFileFields && (key === 'path' || key === 'hash')) return
+          out[key] = normalize(record[key], !stripDynamicFileFields && key.toLowerCase().endsWith('file'))
+        })
+      return out
+    } finally {
+      visiting.delete(node)
+    }
+  }
+  return JSON.stringify(normalize(value, false))
+}
+
+export function areSettingsEquivalent(first: unknown, second: unknown): boolean {
+  if (!first || !second) return false
+  try {
+    return stableComparableSettings(first) === stableComparableSettings(second)
+  } catch {
+    return false
+  }
 }
 
 export function diffByLines(aText: string, bText: string): DiffOp[] {

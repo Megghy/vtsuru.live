@@ -11,6 +11,7 @@ import { USER_PAGES_LOCAL_DRAFT_KEY } from './constants'
 export interface UserPagesLocalDraftSnapshot {
   settings: UserPagesSettings
   baseSnapshot: string | null
+  baseRevision?: string | null
   savedAt?: number
 }
 
@@ -41,6 +42,11 @@ export function parseUserPagesLocalDraft(raw: string): UserPagesLocalDraftSnapsh
     return {
       settings: migrateUserPagesSettings(snapshot.settings),
       baseSnapshot,
+      ...(typeof snapshot.baseRevision === 'string'
+        ? { baseRevision: snapshot.baseRevision }
+        : snapshot.baseRevision === null
+          ? { baseRevision: null }
+          : {}),
       ...(typeof snapshot.savedAt === 'number' && Number.isFinite(snapshot.savedAt)
         ? { savedAt: snapshot.savedAt }
         : {}),

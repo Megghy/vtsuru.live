@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { fetchMyUserPagesState } from '@/domains/user-page/api'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 
-import { deepCloneJson, stableStringify } from './editorHelpers'
+import { areSettingsEquivalent, deepCloneJson } from './editorHelpers'
 import { createDefaultProject, isEmptyDraftPlaceholder, isMeaningfulSettings } from './editorPageConfig'
 import type { UserPagesLocalDraftSnapshot } from './useUserPagesLocalDraftStorage'
 
@@ -26,26 +26,17 @@ interface UseUserPageStateLoaderOptions {
   notifyError: (content: string) => void
 }
 
-function isSameSettings(first: UserPagesSettings | null, second: UserPagesSettings | null) {
-  if (!first || !second) return false
-  try {
-    return stableStringify(first) === stableStringify(second)
-  } catch {
-    return false
-  }
-}
-
 function isSnapshotOfSettings(snapshot: string | null, settings: UserPagesSettings) {
   if (snapshot === null) return false
   try {
-    return stableStringify(JSON.parse(snapshot)) === stableStringify(settings)
+    return areSettingsEquivalent(JSON.parse(snapshot), settings)
   } catch {
     return false
   }
 }
 
 export function selectInitialSettings(
-  state: Omit<Awaited<ReturnType<typeof fetchMyUserPagesState>>, 'revision'>,
+  state: Omit<Awaited<ReturnType<typeof fetchMyUserPagesState>>, 'revision'> & { revision?: string },
   localDraft: UserPagesLocalDraftSnapshot | null,
 ) {
   const serverSettings =
@@ -54,10 +45,13 @@ export function selectInitialSettings(
       : state.published
   const localSettings = localDraft?.settings ?? null
   const serverBaseSnapshot = serverSettings ? JSON.stringify(serverSettings) : ''
+  const hasServerRevision = typeof state.revision === 'string' && state.revision.length > 0
+  const hasLocalRevision = typeof localDraft?.baseRevision === 'string' && localDraft.baseRevision.length > 0
+  const revisionMatches = hasServerRevision && hasLocalRevision && localDraft.baseRevision === state.revision
   const canRecoverLocal = serverSettings
-    ? !!localDraft && isSnapshotOfSettings(localDraft.baseSnapshot, serverSettings)
-    : localDraft?.baseSnapshot === ''
-  if (isMeaningfulSettings(localSettings) && canRecoverLocal && !isSameSettings(localSettings, serverSettings)) {
+    ? !!localDraft && (revisionMatches || isSnapshotOfSettings(localDraft.baseSnapshot, serverSettings))
+    : localDraft?.baseSnapshot === '' && (!hasServerRevision || !hasLocalRevision || revisionMatches)
+  if (isMeaningfulSettings(localSettings) && canRecoverLocal && !areSettingsEquivalent(localSettings, serverSettings)) {
     return {
       settings: localSettings,
       source: 'draft',
@@ -70,12 +64,14 @@ export function selectInitialSettings(
   if (serverSettings) {
     return {
       settings: serverSettings,
-      source: isSameSettings(serverSettings, state.published) ? 'published' : 'draft',
+      source: areSettingsEquivalent(serverSettings, state.published) ? 'published' : 'draft',
       savedSettings: serverSettings,
       serverBaseSnapshot,
       dirty: false,
       conflict:
-        isMeaningfulSettings(localSettings) && !isSameSettings(localSettings, serverSettings) ? localDraft : null,
+        isMeaningfulSettings(localSettings) && !areSettingsEquivalent(localSettings, serverSettings)
+          ? localDraft
+          : null,
     } as const
   }
   const settings = {
@@ -133,6 +129,7 @@ export function useUserPageStateLoader(options: UseUserPageStateLoaderOptions) {
       options.localDraftStorage.value = {
         settings: deepCloneJson(selected.settings),
         baseSnapshot: selected.serverBaseSnapshot,
+        baseRevision: state.revision,
         savedAt: Date.now(),
       }
     }
