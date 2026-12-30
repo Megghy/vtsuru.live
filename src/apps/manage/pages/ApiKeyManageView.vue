@@ -27,6 +27,11 @@ import {
   updateApiKey,
 } from '@/api/apiKey'
 import {
+  listOAuthApps,
+  type OAuthAppInfo,
+  type OAuthScopeDefinition,
+} from '@/api/oauthApp'
+import {
   type EventTypeOptionDto,
   FALLBACK_EVENT_TYPE_OPTIONS,
   listWebhookEndpoints,
@@ -80,6 +85,7 @@ import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
 
+import OAuthAppsPanel from './api-key/OAuthAppsPanel.vue'
 import WebhookEndpointPanel from './api-key/WebhookEndpointPanel.vue'
 import WsSessionsCard from './api-key/WsSessionsCard.vue'
 
@@ -108,6 +114,19 @@ const REJECT_REASON_LABELS: Record<string, string> = {
 
 const activeTab = useRouteQueryParam('tab', 'api-keys', { transform: String })
 const webhookPanelRef = ref<InstanceType<typeof WebhookEndpointPanel> | null>(null)
+const oauthPanelRef = ref<InstanceType<typeof OAuthAppsPanel> | null>(null)
+
+// OAuth 应用状态
+const oauthLoading = ref(true)
+const oauthLoadError = ref<string | null>(null)
+const oauthApps = ref<OAuthAppInfo[]>([])
+const maxOAuthApps = ref(5)
+const oauthIsBiliVerified = ref(false)
+const oauthAvailableScopes = ref<OAuthScopeDefinition[]>([])
+const oauthIssuer = ref('')
+const oauthAuthorizePageUrl = ref('')
+const oauthDiscoveryUrl = ref('')
+let oauthLoadGen = 0
 
 // API Key 状态
 const keysLoading = ref(true)
@@ -274,6 +293,34 @@ function handleWebhookEndpointsUpdate(nextList: WebhookEndpointInfo[]) {
   webhookEndpoints.value = nextList
 }
 
+async function loadOAuthApps() {
+  const gen = ++oauthLoadGen
+  oauthLoading.value = true
+  oauthLoadError.value = null
+  try {
+    const res = await listOAuthApps()
+    if (gen !== oauthLoadGen) return
+    oauthApps.value = res.apps
+    maxOAuthApps.value = res.maxApps
+    oauthIsBiliVerified.value = res.isBiliVerified
+    oauthAvailableScopes.value = res.availableScopes
+    oauthIssuer.value = res.issuer
+    oauthAuthorizePageUrl.value = res.authorizePageUrl
+    oauthDiscoveryUrl.value = res.discoveryUrl
+  } catch (err) {
+    if (gen !== oauthLoadGen) return
+    const msg = getUserErrorMessage(err, '加载 OAuth 应用列表失败')
+    oauthLoadError.value = msg
+    if (activeTab.value === 'oauth-apps') {
+      toast.error(msg)
+    }
+  } finally {
+    if (gen === oauthLoadGen) {
+      oauthLoading.value = false
+    }
+  }
+}
+
 async function loadLogs() {
   logsLoading.value = true
   try {
@@ -294,7 +341,7 @@ async function loadLogs() {
 }
 
 onMounted(() => {
-  void Promise.all([loadKeys(), loadWsSessions(), loadWebhooks()])
+  void Promise.all([loadKeys(), loadWsSessions(), loadWebhooks(), loadOAuthApps()])
 })
 
 watch([logsFilterKeyId, logsOnlyFailed], () => {
@@ -528,7 +575,20 @@ function statusBadgeVariant(code: number) {
     <ManagePageHeader title="API 与实时推送">
       <template #action>
         <div
-          v-if="activeTab === 'webhooks'"
+          v-if="activeTab === 'oauth-apps'"
+          class="flex items-center gap-2"
+        >
+          <Button
+            variant="brand"
+            :disabled="oauthLoading || Boolean(oauthLoadError) || !oauthIsBiliVerified || oauthApps.length >= maxOAuthApps"
+            @click="oauthPanelRef?.openCreateDialog()"
+          >
+            <Plus class="size-3.5 mr-1.5" />
+            创建 OAuth 应用
+          </Button>
+        </div>
+        <div
+          v-else-if="activeTab === 'webhooks'"
           class="flex items-center gap-2"
         >
           <Button
@@ -594,6 +654,16 @@ function statusBadgeVariant(code: number) {
             class="ml-1.5 tabular-nums"
           >
             {{ webhookEndpoints.length }} / {{ maxWebhookEndpoints }}
+          </Badge>
+        </TabsTrigger>
+        <TabsTrigger value="oauth-apps">
+          OAuth 应用
+          <Badge
+            variant="secondary"
+            size="xs"
+            class="ml-1.5 tabular-nums"
+          >
+            {{ oauthApps.length }} / {{ maxOAuthApps }}
           </Badge>
         </TabsTrigger>
       </TabsList>
@@ -867,6 +937,23 @@ function statusBadgeVariant(code: number) {
           :loading="webhooksLoading"
           @update:endpoints="handleWebhookEndpointsUpdate"
           @refresh="loadWebhooks"
+        />
+      </TabsContent>
+
+      <!-- Tab 3: OAuth 2.0 / OIDC 应用 -->
+      <TabsContent value="oauth-apps">
+        <OAuthAppsPanel
+          ref="oauthPanelRef"
+          :apps="oauthApps"
+          :max-apps="maxOAuthApps"
+          :is-bili-verified="oauthIsBiliVerified"
+          :available-scopes="oauthAvailableScopes"
+          :issuer="oauthIssuer"
+          :authorize-page-url="oauthAuthorizePageUrl"
+          :discovery-url="oauthDiscoveryUrl"
+          :loading="oauthLoading"
+          :load-error="oauthLoadError"
+          @refresh="loadOAuthApps"
         />
       </TabsContent>
     </Tabs>

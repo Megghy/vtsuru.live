@@ -24,6 +24,7 @@ const DOC_TITLES_BY_SLUG: Record<string, string> = {
   'client/vts-and-transcription': 'VTS 联动与本地语音转写',
   'client/live-and-windows': '开播管理、透明浮窗与多账号池',
   'dev/api-and-keys': '开放 API、API Key 与实时通道',
+  'dev/oauth-oidc': 'OAuth 2.0 与 OIDC 观众登录接入',
   'dev/client-rpc': '桌面客户端本地 RPC',
 }
 

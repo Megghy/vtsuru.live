@@ -339,7 +339,11 @@ WebSocket 事件帧与 Webhook 投递共享同一事件结构：
 | `room.follow` | 关注主播 | `{}` |
 | `live.started` | 开播事件 | `title`、`area`、`parent_area`、`cover_url`、`started_at` |
 | `live.stopped` | 下播事件 | `title`、`started_at`、`stopped_at`、`duration_sec` |
+| `point.changed` | 观众积分变动 | `authId`、`uid`、`openId`、`userName`、`delta`、`balanceAfter`、`type`、`reason`、`source` |
+| `checkin.created` | 观众签到 | `authId`、`uid`、`openId`、`userName`、`pointsGained`、`consecutiveDays`、`todayRank` |
 | `webhook.ping` | Webhook 连通测试 | `endpoint_id`、`message` |
+
+> 需要让主播外部网站接入观众登录（OAuth 2.0 / OIDC）时，请参阅 [OAuth 2.0 与 OIDC 观众登录接入](/docs/dev/oauth-oidc)。
 
 ## 公开只读接口、SignalR 与事件上报
 

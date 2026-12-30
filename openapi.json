@@ -6,6 +6,34 @@
     "version": "v1"
   },
   "paths": {
+    "/.well-known/jwks.json": {
+      "get": {
+        "tags": [
+          "OAuthProtocol"
+        ],
+        "summary": "返回用于验签 id_token 的 RS256 JWKS 公钥集合。",
+        "operationId": "getWellKnownJwksJson",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/.well-known/openid-configuration": {
+      "get": {
+        "tags": [
+          "OAuthProtocol"
+        ],
+        "summary": "返回 OpenID Connect Discovery 元数据文档。",
+        "operationId": "getWellKnownOpenidConfiguration",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/account/bili-auth/complete": {
       "post": {
         "tags": [
@@ -13730,6 +13758,1526 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/admin/suspend": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "管理员封禁或解封指定 OAuth 应用。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppAdminSuspend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSuspendRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSuspendRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSuspendRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/create": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "创建新的 OAuth 外部应用（仅已认证主播可用）。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOAuthAppRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOAuthAppRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOAuthAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthAppSecretResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthAppSecretResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthAppSecretResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/delete": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "删除指定 OAuth 应用并立即吊销全部关联令牌与授权。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/list": {
+      "get": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "获取当前主播的 OAuth 应用列表、可用权限与协议端点。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "getApiOauthAppList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/rotate-secret": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "轮换服务端 OAuth 应用的 Client Secret。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppRotateSecret",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAppId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/toggle": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "启用或暂停指定的 OAuth 应用。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppToggle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthToggleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthToggleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthToggleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth-app/update": {
+      "post": {
+        "tags": [
+          "OAuthApp"
+        ],
+        "summary": "更新 OAuth 应用基础信息、回调地址、权限范围与限流配置。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiOauthAppUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOAuthAppRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOAuthAppRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOAuthAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/revoke": {
+      "post": {
+        "tags": [
+          "OAuthProtocol"
+        ],
+        "summary": "按 RFC 7009 吊销访问令牌或刷新令牌。",
+        "operationId": "postApiOauthRevoke",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/oauth/token": {
+      "post": {
+        "tags": [
+          "OAuthProtocol"
+        ],
+        "summary": "按 RFC 6749 兑换授权码或刷新访问令牌。",
+        "operationId": "postApiOauthToken",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/oauth/v1/checkin": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "查询今日签到状态和历史记录。",
+        "description": "观众授权范围需满足任意一项：streamer:checkin:read。",
+        "operationId": "getApiOauthV1Checkin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthCheckInStatus"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthCheckInStatus"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthCheckInStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "代表授权观众签到。",
+        "description": "观众授权范围需满足任意一项：streamer:checkin:write。",
+        "operationId": "postApiOauthV1Checkin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCheckInResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCheckInResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCheckInResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/fan-card": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "读取已向当前主播投递的名片。",
+        "description": "观众授权范围需满足任意一项：streamer:fancard:read。",
+        "operationId": "getApiOauthV1FanCard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "向当前主播投递或更新名片。",
+        "description": "观众授权范围需满足任意一项：streamer:fancard:write。",
+        "operationId": "postApiOauthV1FanCard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthFanCard"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthFanCard"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthFanCard"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/guard": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "查询大航海状态。",
+        "description": "观众授权范围需满足任意一项：streamer:guard:read。",
+        "operationId": "getApiOauthV1Guard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthGuardStatus"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthGuardStatus"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthGuardStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/points": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "查询积分余额和累计收入。",
+        "description": "观众授权范围需满足任意一项：streamer:points:read。",
+        "operationId": "getApiOauthV1Points",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthPoints"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthPoints"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthPoints"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/points/histories": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "按时间倒序查询积分变动。",
+        "description": "观众授权范围需满足任意一项：streamer:points:read。",
+        "operationId": "getApiOauthV1PointsHistories",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "返回条数，最多 100 条。",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "跳过的记录数。",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfOAuthPointChange"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfOAuthPointChange"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfOAuthPointChange"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/queue": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "查看排队概况和本人的最近排队记录。",
+        "description": "观众授权范围需满足任意一项：streamer:queue:read。",
+        "operationId": "getApiOauthV1Queue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/queue/cancel": {
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "取消本人的排队。",
+        "description": "观众授权范围需满足任意一项：streamer:queue:write。",
+        "operationId": "postApiOauthV1QueueCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelQueueFromWebResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelQueueFromWebResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelQueueFromWebResult"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/queue/join": {
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "加入排队。",
+        "description": "观众授权范围需满足任意一项：streamer:queue:write。",
+        "operationId": "postApiOauthV1QueueJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthQueueJoin"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthQueueJoin"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthQueueJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/queue/priority": {
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "为本人的排队使用优先权。",
+        "description": "观众授权范围需满足任意一项：streamer:queue:write。",
+        "operationId": "postApiOauthV1QueuePriority",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/song-requests": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "查看点歌队列和本人的最近点歌记录。",
+        "description": "观众授权范围需满足任意一项：streamer:song_request:read。",
+        "operationId": "getApiOauthV1SongRequests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteractionList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "从当前主播的歌单点歌。",
+        "description": "观众授权范围需满足任意一项：streamer:song_request:write。",
+        "operationId": "postApiOauthV1SongRequests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/song-requests/cancel": {
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "取消本人的点歌。",
+        "description": "观众授权范围需满足任意一项：streamer:song_request:write。",
+        "operationId": "postApiOauthV1SongRequestsCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelFromWebResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelFromWebResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCancelFromWebResult"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/song-requests/priority": {
+      "post": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "为本人的点歌使用优先权。",
+        "description": "观众授权范围需满足任意一项：streamer:song_request:write。",
+        "operationId": "postApiOauthV1SongRequestsPriority",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthInteractionId"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOAuthInteraction"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/v1/userinfo": {
+      "get": {
+        "tags": [
+          "OAuthResourceV1"
+        ],
+        "summary": "读取观众身份和已授权的主播关系。",
+        "description": "观众授权范围需满足任意一项：openid、profile。",
+        "operationId": "getApiOauthV1Userinfo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "429": {
+            "description": "应用请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/viewer/authorize-decision": {
+      "post": {
+        "tags": [
+          "OAuthViewer"
+        ],
+        "summary": "提交观众对 OAuth 授权请求的批准或拒绝决定。",
+        "description": "认证要求：需要观众 B 站身份认证。",
+        "operationId": "postApiOauthViewerAuthorizeDecision",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthDecisionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthDecisionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/viewer/authorize-preview": {
+      "post": {
+        "tags": [
+          "OAuthViewer"
+        ],
+        "summary": "校验外站 OAuth 授权参数并返回授权确认页信息。",
+        "description": "认证要求：需要观众 B 站身份认证。",
+        "operationId": "postApiOauthViewerAuthorizePreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAuthorizationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/viewer/grants": {
+      "get": {
+        "tags": [
+          "OAuthViewer"
+        ],
+        "summary": "获取当前观众已授权的外部应用列表。",
+        "description": "认证要求：需要观众 B 站身份认证。",
+        "operationId": "getApiOauthViewerGrants",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerOAuthGrantItemArray"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerOAuthGrantItemArray"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerOAuthGrantItemArray"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oauth/viewer/grants/revoke": {
+      "post": {
+        "tags": [
+          "OAuthViewer"
+        ],
+        "summary": "撤销观众对指定外部应用的授权并吊销其全部令牌。",
+        "description": "认证要求：需要观众 B 站身份认证。",
+        "operationId": "postApiOauthViewerGrantsRevoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeOAuthGrantRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeOAuthGrantRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeOAuthGrantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
                 }
               }
             }
@@ -48179,6 +49727,69 @@
         "additionalProperties": false,
         "description": "手动创建粉丝档案请求。"
       },
+      "CreateOAuthAppRequest": {
+        "required": [
+          "allowedScopes",
+          "clientType",
+          "name",
+          "redirectUris",
+          "rateLimitPerMinute"
+        ],
+        "type": "object",
+        "properties": {
+          "clientType": {
+            "minLength": 1,
+            "type": "string",
+            "description": "客户端类型（confidential 或 public）。"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "应用名称，最多 64 字。"
+          },
+          "description": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string",
+            "description": "应用简介，最多 256 字。",
+            "nullable": true
+          },
+          "homepageUrl": {
+            "type": "string",
+            "description": "应用站点主页地址。",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "description": "应用图标地址。",
+            "nullable": true
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许的回调地址列表（1 至 10 条）。"
+          },
+          "allowedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许申请的权限范围列表。"
+          },
+          "rateLimitPerMinute": {
+            "maximum": 6000,
+            "minimum": 1,
+            "type": "integer",
+            "description": "每分钟请求次数上限（1 至 6000）。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "创建 OAuth 应用的请求参数。"
+      },
       "CreateOrgInviteModel": {
         "required": [
           "role"
@@ -54003,6 +55614,680 @@
           "Org",
           "SupportTicket"
         ]
+      },
+      "OAuthAppId": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "应用唯一编号。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "指定 OAuth 应用编号的请求参数。"
+      },
+      "OAuthAppInfo": {
+        "required": [
+          "id",
+          "clientId",
+          "name",
+          "clientType",
+          "redirectUris",
+          "allowedScopes",
+          "isEnabled",
+          "isSuspended",
+          "rateLimitPerMinute",
+          "activeGrantCount",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "应用唯一编号。",
+            "format": "int64"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "OAuth Client ID。"
+          },
+          "clientSecretPrefix": {
+            "type": "string",
+            "description": "Client Secret 识别前缀，纯前端应用为空。",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "应用名称。"
+          },
+          "description": {
+            "type": "string",
+            "description": "应用简介。",
+            "nullable": true
+          },
+          "homepageUrl": {
+            "type": "string",
+            "description": "应用官网地址。",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "description": "应用图标地址。",
+            "nullable": true
+          },
+          "clientType": {
+            "type": "string",
+            "description": "客户端类型（confidential 或 public）。"
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许的回调地址列表。"
+          },
+          "allowedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许申请的权限范围列表。"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "是否处于启用状态。"
+          },
+          "isSuspended": {
+            "type": "boolean",
+            "description": "是否已被管理员封禁。"
+          },
+          "suspendedReason": {
+            "type": "string",
+            "description": "管理员封禁原因。",
+            "nullable": true
+          },
+          "rateLimitPerMinute": {
+            "type": "integer",
+            "description": "每分钟请求次数上限。",
+            "format": "int32"
+          },
+          "activeGrantCount": {
+            "type": "integer",
+            "description": "当前有效授权观众数。",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "创建时间，Unix 秒。",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "最近更新时间，Unix 秒。",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "OAuth 应用摘要信息。"
+      },
+      "OAuthAppSecretResult": {
+        "required": [
+          "app"
+        ],
+        "type": "object",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/OAuthAppInfo"
+          },
+          "plainTextSecret": {
+            "type": "string",
+            "description": "一次性返回的完整 Client Secret，纯前端应用为空。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "创建或轮换 OAuth 应用密钥的返回结果。"
+      },
+      "OAuthAuthorizationRequest": {
+        "required": [
+          "clientId",
+          "redirectUri",
+          "responseType",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "OAuth 应用 Client ID。"
+          },
+          "redirectUri": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string",
+            "description": "授权完成后的回调地址。"
+          },
+          "responseType": {
+            "minLength": 1,
+            "type": "string",
+            "description": "授权响应类型，目前固定为 code。"
+          },
+          "scope": {
+            "minLength": 1,
+            "type": "string",
+            "description": "以空格分隔的请求权限列表。"
+          },
+          "state": {
+            "type": "string",
+            "description": "客户端防跨站伪造状态参数，原样回传。",
+            "nullable": true
+          },
+          "nonce": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string",
+            "description": "OIDC 防重放随机串。",
+            "nullable": true
+          },
+          "codeChallenge": {
+            "type": "string",
+            "description": "PKCE 挑战码（S256 Base64Url 摘要）。",
+            "nullable": true
+          },
+          "codeChallengeMethod": {
+            "type": "string",
+            "description": "PKCE 校验方式，目前仅支持 S256。",
+            "nullable": true
+          },
+          "prompt": {
+            "type": "string",
+            "description": "授权交互提示参数（如 consent 强制确认）。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "外部网站发起的 OAuth 授权请求参数。"
+      },
+      "OAuthCheckInStatus": {
+        "required": [
+          "enabled",
+          "checkedInToday",
+          "consecutiveDays",
+          "monthlyCount",
+          "totalCount",
+          "recentHistory"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用签到。"
+          },
+          "checkedInToday": {
+            "type": "boolean",
+            "description": "今天是否已签到。"
+          },
+          "consecutiveDays": {
+            "type": "integer",
+            "description": "连续签到天数。",
+            "format": "int32"
+          },
+          "monthlyCount": {
+            "type": "integer",
+            "description": "本月签到天数。",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "累计签到天数。",
+            "format": "int32"
+          },
+          "lastCheckInAt": {
+            "type": "integer",
+            "description": "上次签到时间，Unix 秒。",
+            "format": "int64",
+            "nullable": true
+          },
+          "recentHistory": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "最近 31 个签到日的零点时间，Unix 秒。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众签到状态。"
+      },
+      "OAuthDecisionRequest": {
+        "required": [
+          "approved",
+          "clientId",
+          "redirectUri",
+          "responseType",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "description": "是否同意本次授权。"
+          },
+          "clientId": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "OAuth 应用 Client ID。"
+          },
+          "redirectUri": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string",
+            "description": "授权完成后的回调地址。"
+          },
+          "responseType": {
+            "minLength": 1,
+            "type": "string",
+            "description": "授权响应类型，目前固定为 code。"
+          },
+          "scope": {
+            "minLength": 1,
+            "type": "string",
+            "description": "以空格分隔的请求权限列表。"
+          },
+          "state": {
+            "type": "string",
+            "description": "客户端防跨站伪造状态参数，原样回传。",
+            "nullable": true
+          },
+          "nonce": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string",
+            "description": "OIDC 防重放随机串。",
+            "nullable": true
+          },
+          "codeChallenge": {
+            "type": "string",
+            "description": "PKCE 挑战码（S256 Base64Url 摘要）。",
+            "nullable": true
+          },
+          "codeChallengeMethod": {
+            "type": "string",
+            "description": "PKCE 校验方式，目前仅支持 S256。",
+            "nullable": true
+          },
+          "prompt": {
+            "type": "string",
+            "description": "授权交互提示参数（如 consent 强制确认）。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众提交的 OAuth 授权决定请求。"
+      },
+      "OAuthFanCard": {
+        "required": [
+          "showBirthdayPublicly",
+          "showCardPublicly"
+        ],
+        "type": "object",
+        "properties": {
+          "preferredNickname": {
+            "type": "string",
+            "description": "希望被称呼的昵称。",
+            "nullable": true
+          },
+          "pronunciation": {
+            "type": "string",
+            "description": "昵称读音。",
+            "nullable": true
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "description": "生日月份。",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "description": "生日日期。",
+            "format": "int32",
+            "nullable": true
+          },
+          "showBirthdayPublicly": {
+            "type": "boolean",
+            "description": "是否公开生日。"
+          },
+          "showCardPublicly": {
+            "type": "boolean",
+            "description": "是否公开名片。"
+          },
+          "likes": {
+            "type": "string",
+            "description": "喜好。",
+            "nullable": true
+          },
+          "interactionPreference": {
+            "type": "string",
+            "description": "互动偏好。",
+            "nullable": true
+          },
+          "bio": {
+            "type": "string",
+            "description": "个人简介。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "向应用所属主播投递的粉丝名片。"
+      },
+      "OAuthGuardStatus": {
+        "required": [
+          "isActive",
+          "guardLevel",
+          "accompanyDays"
+        ],
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "是否在舰。"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "description": "大航海等级。",
+            "format": "int32"
+          },
+          "accompanyDays": {
+            "type": "integer",
+            "description": "陪伴天数。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众在当前直播间的大航海状态。"
+      },
+      "OAuthInteraction": {
+        "required": [
+          "id",
+          "status",
+          "priorityLevel",
+          "createdAt",
+          "isMine"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "记录编号。",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "处理状态。"
+          },
+          "priorityLevel": {
+            "type": "integer",
+            "description": "优先级。",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "创建时间，Unix 秒。",
+            "format": "int64"
+          },
+          "content": {
+            "type": "string",
+            "description": "歌曲名称或本人的排队备注。",
+            "nullable": true
+          },
+          "isMine": {
+            "type": "boolean",
+            "description": "是否由当前观众提交。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "排队或点歌记录。"
+      },
+      "OAuthInteractionId": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "排队或点歌记录编号。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "指定互动记录。"
+      },
+      "OAuthInteractionList": {
+        "required": [
+          "enabled",
+          "active",
+          "records"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否允许网页参与。"
+          },
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthInteraction"
+            },
+            "description": "当前活动队列。"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthInteraction"
+            },
+            "description": "本人最近 50 条记录。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "排队或点歌概况。"
+      },
+      "OAuthPointChange": {
+        "required": [
+          "id",
+          "delta",
+          "source",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "账本记录编号。",
+            "format": "int64"
+          },
+          "delta": {
+            "type": "number",
+            "description": "积分变动量。",
+            "format": "double"
+          },
+          "type": {
+            "type": "string",
+            "description": "关联互动类型。",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "变动来源。"
+          },
+          "reason": {
+            "type": "string",
+            "description": "变动说明。",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "入账时间，Unix 秒。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "积分变动明细。"
+      },
+      "OAuthPoints": {
+        "required": [
+          "balance",
+          "totalEarned"
+        ],
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "可用余额。",
+            "format": "double"
+          },
+          "totalEarned": {
+            "type": "number",
+            "description": "累计获得积分。",
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "最近变动时间，Unix 秒。",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "当前直播间的积分账户。"
+      },
+      "OAuthQueueJoin": {
+        "required": [
+          "usePriority"
+        ],
+        "type": "object",
+        "properties": {
+          "usePriority": {
+            "type": "boolean",
+            "description": "是否使用优先权。"
+          },
+          "content": {
+            "type": "string",
+            "description": "排队备注。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "排队参数。"
+      },
+      "OAuthScopeDefinition": {
+        "required": [
+          "scope",
+          "label",
+          "description",
+          "category",
+          "group"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "description": "权限标识。"
+          },
+          "label": {
+            "type": "string",
+            "description": "权限显示名称。"
+          },
+          "description": {
+            "type": "string",
+            "description": "权限说明。"
+          },
+          "category": {
+            "type": "string",
+            "description": "权限类别（identity、read 或 write）。"
+          },
+          "group": {
+            "type": "string",
+            "description": "前端展示分组名称。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "OAuth 权限范围元数据定义。"
+      },
+      "OAuthSongRequest": {
+        "required": [
+          "song",
+          "usePriority"
+        ],
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "歌单中的歌曲名称或歌曲 Key。"
+          },
+          "usePriority": {
+            "type": "boolean",
+            "description": "是否使用优先权。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "点歌参数。"
+      },
+      "OAuthSuspendRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "应用唯一编号。",
+            "format": "int64"
+          },
+          "isSuspended": {
+            "type": "boolean",
+            "description": "是否封禁。",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "封禁原因说明。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "管理员封禁或解封 OAuth 应用的请求参数。"
+      },
+      "OAuthToggleRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "应用唯一编号。",
+            "format": "int64"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "目标启用状态。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "切换 OAuth 应用启用状态的请求参数。"
       },
       "OfflineJobView": {
         "required": [
@@ -68599,6 +70884,35 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
+      "ResponseResultOfListOfOAuthPointChange": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthPointChange"
+            },
+            "description": "响应业务数据。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
       "ResponseResultOfListOfOrgInfoModel": {
         "required": [
           "code",
@@ -69996,6 +72310,150 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseSongModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthAppSecretResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthAppSecretResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthCheckInStatus": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthCheckInStatus"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthGuardStatus": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthGuardStatus"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthInteraction": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthInteraction"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthInteractionList": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthInteractionList"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfOAuthPoints": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OAuthPoints"
           }
         },
         "additionalProperties": false,
@@ -73326,6 +75784,35 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
+      "ResponseResultOfViewerOAuthGrantItemArray": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerOAuthGrantItem"
+            },
+            "description": "响应业务数据。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
       "ResponseResultOfViewerStreamerSubmissionDto": {
         "required": [
           "code",
@@ -75456,6 +77943,21 @@
         },
         "additionalProperties": false,
         "description": "投票会话详情响应。"
+      },
+      "RevokeOAuthGrantRequest": {
+        "required": [
+          "grantId"
+        ],
+        "type": "object",
+        "properties": {
+          "grantId": {
+            "type": "integer",
+            "description": "待撤销的授权记录编号。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "撤销观众 OAuth 授权的请求参数。"
       },
       "RevokeRequest": {
         "required": [
@@ -79692,6 +82194,69 @@
         "additionalProperties": false,
         "description": "编辑单条点播记录的请求参数。"
       },
+      "UpdateOAuthAppRequest": {
+        "required": [
+          "allowedScopes",
+          "name",
+          "redirectUris",
+          "id",
+          "rateLimitPerMinute"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "目标应用唯一编号。",
+            "format": "int64"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "应用名称，最多 64 字。"
+          },
+          "description": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string",
+            "description": "应用简介，最多 256 字。",
+            "nullable": true
+          },
+          "homepageUrl": {
+            "type": "string",
+            "description": "应用站点主页地址。",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "description": "应用图标地址。",
+            "nullable": true
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许的回调地址列表（1 至 10 条）。"
+          },
+          "allowedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许申请的权限范围列表。"
+          },
+          "rateLimitPerMinute": {
+            "maximum": 6000,
+            "minimum": 1,
+            "type": "integer",
+            "description": "每分钟请求次数上限（1 至 6000）。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "更新 OAuth 应用的请求参数。"
+      },
       "UpdateOrgMemberPermissionModel": {
         "required": [
           "targetUserId",
@@ -80902,6 +83467,94 @@
         },
         "additionalProperties": false,
         "description": "观众端自填名片全局模板 DTO。"
+      },
+      "ViewerOAuthGrantItem": {
+        "required": [
+          "grantId",
+          "appId",
+          "clientId",
+          "appName",
+          "streamerId",
+          "scopes",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "grantId": {
+            "type": "integer",
+            "description": "授权记录编号。",
+            "format": "int64"
+          },
+          "appId": {
+            "type": "integer",
+            "description": "应用编号。",
+            "format": "int64"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "应用 Client ID。"
+          },
+          "appName": {
+            "type": "string",
+            "description": "应用名称。"
+          },
+          "appDescription": {
+            "type": "string",
+            "description": "应用简介。",
+            "nullable": true
+          },
+          "appHomepageUrl": {
+            "type": "string",
+            "description": "应用主页地址。",
+            "nullable": true
+          },
+          "appLogoUrl": {
+            "type": "string",
+            "description": "应用图标地址。",
+            "nullable": true
+          },
+          "streamerId": {
+            "type": "integer",
+            "description": "归属主播站内编号。",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string",
+            "description": "归属主播名称。",
+            "nullable": true
+          },
+          "streamerAvatar": {
+            "type": "string",
+            "description": "归属主播头像地址。",
+            "nullable": true
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeDefinition"
+            },
+            "description": "当前有效授权的权限定义列表。"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "首次授权时间，Unix 秒。",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "最近更新授权时间，Unix 秒。",
+            "format": "int64",
+            "nullable": true
+          },
+          "lastUsedAt": {
+            "type": "integer",
+            "description": "最近一次使用令牌的时间，Unix 秒。",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众已授权外部应用条目。"
       },
       "ViewerStreamerSubmissionDto": {
         "required": [
@@ -82232,6 +84885,10 @@
   },
   "tags": [
     {
+      "name": "OAuthProtocol",
+      "description": "标准 OAuth 2.0 与 OpenID Connect 协议端点。"
+    },
+    {
       "name": "Account",
       "description": "账号注册登录、身份绑定、安全设置、偏好配置与黑名单管理接口。"
     },
@@ -82318,6 +84975,18 @@
     {
       "name": "Notifaction",
       "description": "站内通知查询与已读标记接口。"
+    },
+    {
+      "name": "OAuthApp",
+      "description": "主播管理 OAuth 2.0 / OIDC 外部应用。"
+    },
+    {
+      "name": "OAuthResourceV1",
+      "description": "观众授权的个人资料及主播互动。"
+    },
+    {
+      "name": "OAuthViewer",
+      "description": "观众侧 OAuth 授权确认与已授权外部应用管理。"
     },
     {
       "name": "ObsScene",

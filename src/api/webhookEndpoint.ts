@@ -78,6 +78,8 @@ export const FALLBACK_EVENT_TYPE_OPTIONS: EventTypeOptionDto[] = [
   { type: 'room.follow', label: '关注主播', priority: false },
   { type: 'live.started', label: '开播事件', priority: true },
   { type: 'live.stopped', label: '下播事件', priority: true },
+  { type: 'point.changed', label: '观众积分变动', priority: false },
+  { type: 'checkin.created', label: '观众签到', priority: false },
 ]
 
 export function createDefaultRealtimeFilter(): RealtimeEventFilterDto {

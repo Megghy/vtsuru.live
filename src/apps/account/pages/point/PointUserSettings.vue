@@ -12,6 +12,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import AccountAccessPanel from './settings/AccountAccessPanel.vue'
 import AddressSettingsPanel from './settings/AddressSettingsPanel.vue'
 import AgreementDialog from './settings/AgreementDialog.vue'
+import AuthorizedAppsPanel from './settings/AuthorizedAppsPanel.vue'
 
 import './settings/pointUserSettings.css'
 
@@ -20,6 +21,7 @@ const account = useAccount()
 const biliAuth = useBiliAuth()
 const accountPanel = ref<InstanceType<typeof AccountAccessPanel>>()
 const securityPanel = ref<InstanceType<typeof AccountSecurityPanel>>()
+const authorizedAppsPanel = ref<InstanceType<typeof AuthorizedAppsPanel>>()
 const showAgreement = ref(false)
 
 function handleLogout() {
@@ -30,6 +32,7 @@ function reset() {
   addressPanel.value?.reset()
   accountPanel.value?.reset()
   securityPanel.value?.reset()
+  authorizedAppsPanel.value?.reset()
   showAgreement.value = false
 }
 
@@ -82,6 +85,7 @@ defineExpose({ reset })
         ref="securityPanel"
         hide-logout
       />
+      <AuthorizedAppsPanel ref="authorizedAppsPanel" />
       <AddressSettingsPanel
         ref="addressPanel"
         @show-agreement="showAgreement = true"

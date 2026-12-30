@@ -169,6 +169,14 @@ const routes: Array<RouteRecordRaw> = [
     },
   },
   {
+    path: '/oauth/authorize',
+    name: 'oauth-authorize',
+    component: async () => import('@/apps/web/pages/auth/OAuthAuthorizeView.vue'),
+    meta: {
+      title: '授权登录',
+    },
+  },
+  {
     path: '/bili-user',
     name: 'bili-user',
     redirect: (to) => ({ name: 'bili-user-points', query: to.query, hash: to.hash }),
