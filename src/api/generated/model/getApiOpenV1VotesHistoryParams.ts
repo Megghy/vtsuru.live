@@ -11,4 +11,12 @@ export type GetApiOpenV1VotesHistoryParams = {
    * 返回条数上限（默认 20）。
    */
   limit?: number
+  /**
+   * 跳过的投票记录数，默认 0。
+   */
+  offset?: number
+  /**
+   * 投票标题关键词。
+   */
+  keyword?: string
 }

@@ -10,11 +10,17 @@ export type PostApiOpenV1QaReplyBody = {
   /** 目标问题 ID。 */
   id?: number
   /**
-   * 回复正文，长度 1 到 10000 字符。
-   * @minLength 1
+   * 回复正文，最长 10000 个字符。上传语音时可省略。
+   * @minLength 0
    * @maxLength 10000
    */
-  message: string
+  message?: string
   /** 可选的附件图片列表。 */
   files?: (Blob | File)[]
+  /** 回复语音文件。 */
+  voice?: Blob | File
+  /** 语音时长，单位为秒。 */
+  voiceDurationSeconds?: number
+  /** 是否移除原有语音。 */
+  removeVoice?: boolean
 }

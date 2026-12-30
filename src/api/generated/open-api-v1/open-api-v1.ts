@@ -7,24 +7,57 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  AddFanMemoryRequest,
   AddSongModel,
   AddSongRequest,
   AdjustPointRequest,
+  BatchCheckInRequest,
   BatchLiveRequestStatusModel,
   BatchQueueStatusModel,
+  CreateWebhookEndpointRequest,
+  DeleteFanMemoryRequest,
+  DeleteFanTodoRequest,
   DeleteSongRequest,
+  EndpointRequest,
+  ExtractLiveFactsRequest,
+  FanAiSummarizeRequest,
   GetApiOpenV1CheckinHistoryParams,
   GetApiOpenV1CheckinRankingParams,
+  GetApiOpenV1CheckinStatusParams,
   GetApiOpenV1EventsParams,
+  GetApiOpenV1FansAiJobsParams,
+  GetApiOpenV1FansDanmakusParams,
+  GetApiOpenV1FansDetailParams,
   GetApiOpenV1FansParams,
+  GetApiOpenV1FansRemindersParams,
+  GetApiOpenV1FansReviewJournalParams,
+  GetApiOpenV1LiveIdMysteryBoxParams,
+  GetApiOpenV1LiveIdParams,
+  GetApiOpenV1LiveIdRankingParams,
+  GetApiOpenV1LiveIdThankYouParams,
+  GetApiOpenV1LiveIdTranscriptActiveSegmentsParams,
+  GetApiOpenV1LiveIdTranscriptSegmentsParams,
+  GetApiOpenV1LiveParams,
+  GetApiOpenV1MusicRequestsSearchKugouParams,
+  GetApiOpenV1MusicRequestsSearchNeteaseParams,
   GetApiOpenV1ObsSyncStateParams,
   GetApiOpenV1PointsAnalyticsParams,
   GetApiOpenV1PointsHistoriesParams,
+  GetApiOpenV1PointsUsersHistoriesParams,
+  GetApiOpenV1PointsUsersOrdersParams,
+  GetApiOpenV1PointsUsersParams,
+  GetApiOpenV1QueuesHistoryParams,
+  GetApiOpenV1SongRequestsHistoryParams,
+  GetApiOpenV1SongRequestsPlaybackParams,
+  GetApiOpenV1StatsChannelProfileParams,
+  GetApiOpenV1StatsGuardsAllParams,
   GetApiOpenV1StatsGuardsParams,
   GetApiOpenV1StatsOverviewParams,
   GetApiOpenV1StatsRankingsParams,
   GetApiOpenV1TtsVoicesParams,
   GetApiOpenV1VotesHistoryParams,
+  GetApiOpenV1WebhooksDeliveriesParams,
+  KickRequest,
   OpenApiAddQueueRequest,
   OpenApiDeleteIdsRequest,
   OpenApiEndVoteRequest,
@@ -34,32 +67,85 @@ import type {
   OpenApiQaPublicRequest,
   OpenApiQaReadRequest,
   OpenApiVideoCollectStatusRequest,
+  PaginationResponseOfListOfResponsePointUserModel,
+  PaginationResponseOfListOfResponseQueueModel,
+  PaginationResponseOfListOfResponseSongRequestModel,
+  PlaybackSyncState,
+  PostApiOpenV1CheckinForParams,
+  PostApiOpenV1PointsGoodsDeleteParams,
+  PostApiOpenV1QaApproveParams,
+  PostApiOpenV1QaCurrentParams,
   PostApiOpenV1QaReplyBody,
+  PostApiOpenV1QaTagsDeleteParams,
+  PostApiOpenV1QaTagsParams,
+  PostApiOpenV1QaTagsUpdateParams,
+  PostApiOpenV1QueuesDeactivateParams,
   PostApiOpenV1QueuesFinishAndNextParams,
+  PostApiOpenV1QueuesNextBatchParams,
+  PostApiOpenV1SchedulesDeleteItemParams,
+  PostApiOpenV1SchedulesDeleteParams,
+  PostApiOpenV1SongRequestsDeactivateParams,
+  PostApiOpenV1SongsParams,
+  PostApiOpenV1VideoCollectFinishParams,
+  PostApiOpenV1VideoCollectRemoveVideoParams,
+  QuickNoteRequest,
+  ReplaceQueueMemberModel,
+  RequestBatchAdjustPointsModel,
+  RequestBatchQAOperation,
+  RequestBatchSetStatus,
+  RequestBatchUpdateExpressModel,
+  RequestBatchUpdateOrderStatusModel,
+  RequestCopyScheduleModel,
   RequestCreateBulletVote,
   RequestExtendVote,
+  RequestMergeVoteOption,
   RequestObsSyncUpdate,
+  RequestPointGoodsModel,
+  RequestProcessVoteEvent,
+  RequestRemoveVoteOption,
   RequestSetOrderStatusModel,
   RequestSetWatched,
   RequestSwitchScene,
+  RequestTiebreakDraw,
+  RequestTiebreakOvertime,
+  RequestUpdateGoodsStatusModel,
   RequestUpdateOrderExpressModel,
   RequestUpdateOrderNoteModel,
   RequestUpdateScheduleModel,
+  RequestVideoTable,
   ResponseResult,
   ResponseResultOfBoolean,
+  ResponseResultOfCheckInResponse,
   ResponseResultOfDanmakuEventPageDto,
   ResponseResultOfFanDetailResponse,
   ResponseResultOfFanListResponse,
+  ResponseResultOfFanMemoryItem,
+  ResponseResultOfFanProfileAiJobStatus,
+  ResponseResultOfFanProfileDashboardItem,
+  ResponseResultOfFanReviewJournalResponse,
+  ResponseResultOfFanTodoItem,
   ResponseResultOfFinishAndNextResult,
   ResponseResultOfGivePointResult,
   ResponseResultOfGuardStats,
+  ResponseResultOfGuardStatsModel,
   ResponseResultOfIEnumerableOfResponseVideoCollectModel,
+  ResponseResultOfIReadOnlyListOfTtsVoiceInfo,
   ResponseResultOfInt32,
+  ResponseResultOfInt32Array,
   ResponseResultOfInt64Array,
+  ResponseResultOfKeywordResponse,
+  ResponseResultOfListOfFanDanmakuItem,
+  ResponseResultOfListOfFanProfileAiJobStatus,
+  ResponseResultOfListOfFanReminderItem,
+  ResponseResultOfListOfGuardMemberModel,
+  ResponseResultOfListOfPendingFactInboxItem,
+  ResponseResultOfListOfQATagInfo,
   ResponseResultOfListOfResponseBasePointGoodsModel,
   ResponseResultOfListOfResponseCheckInHistoryModel,
   ResponseResultOfListOfResponseLiveInfoModel,
   ResponseResultOfListOfResponseLiveRankingEntryModel,
+  ResponseResultOfListOfResponseLiveTranscriptSessionModel,
+  ResponseResultOfListOfResponsePointHistoryModel,
   ResponseResultOfListOfResponsePointUserModel,
   ResponseResultOfListOfResponseQueueModel,
   ResponseResultOfListOfResponseSceneProjectSummary,
@@ -68,34 +154,147 @@ import type {
   ResponseResultOfListOfResponseSongRequestModel,
   ResponseResultOfListOfResponseUserCheckInModel,
   ResponseResultOfListOfResponseVoteSession,
+  ResponseResultOfLiveDanmakuSentimentReport,
+  ResponseResultOfLiveSessionInsightsResponse,
+  ResponseResultOfLiveTranscriptActiveSegmentsView,
+  ResponseResultOfLiveTranscriptTaskStatusView,
+  ResponseResultOfMysteryBoxPeriodSummaryResponse,
+  ResponseResultOfOpenApiKeySelfInfo,
   ResponseResultOfOverviewStats,
+  ResponseResultOfPlaybackSyncState,
+  ResponseResultOfPublicChannelProfile,
   ResponseResultOfQueueBatchActionResult,
   ResponseResultOfRankingStats,
+  ResponseResultOfReplaceQueueMemberResult,
   ResponseResultOfResponseAllHistoryModel,
+  ResponseResultOfResponseBatchAdjustPointsResult,
+  ResponseResultOfResponseBatchQAOperationResult,
+  ResponseResultOfResponseBatchSetStatus,
+  ResponseResultOfResponseBatchUpdateExpressResult,
+  ResponseResultOfResponseBiliLiveReserveModel,
+  ResponseResultOfResponseCheckInModel,
   ResponseResultOfResponseCurrentLiveModel,
+  ResponseResultOfResponseCurrentQuestionAndSettingModel,
   ResponseResultOfResponseGlobalPointHistoriesResult,
   ResponseResultOfResponseLiveDetailModel,
+  ResponseResultOfResponseLiveReplayInfo,
   ResponseResultOfResponseLiveRequestStatsModel,
+  ResponseResultOfResponseLiveTranscriptSegmentPage,
   ResponseResultOfResponseObsSyncState,
   ResponseResultOfResponsePointAnalyticsResult,
+  ResponseResultOfResponsePointGoodsModel,
+  ResponseResultOfResponsePointOrder2OwnerModel,
   ResponseResultOfResponsePointOrder2OwnerModelArray,
   ResponseResultOfResponseQAInfoToTarget,
   ResponseResultOfResponseQueueModel,
   ResponseResultOfResponseQueueStatsModel,
+  ResponseResultOfResponseSceneProjectDetail,
   ResponseResultOfResponseScheduleModel,
+  ResponseResultOfResponseSongModel,
   ResponseResultOfResponseSongRequestModel,
+  ResponseResultOfResponseSongrequestResponseAndSettings,
   ResponseResultOfResponseSwitchSceneResult,
+  ResponseResultOfResponseTtsHealth,
   ResponseResultOfResponseUserInfo,
   ResponseResultOfResponseVideoCollectDetail,
+  ResponseResultOfResponseVideoCollectModel,
   ResponseResultOfResponseVoteSession,
   ResponseResultOfString,
+  ResponseResultOfSummary,
   ResponseResultOfTempResponseRecievedQuestions,
+  ResponseResultOfUpdateLiveLotteryUsersModel,
   ResponseResultOfUpsertSongsBatchResult,
+  ResponseResultOfVoteConfig,
+  ResponseResultOfWebhookDeliveryLogListResponse,
+  ResponseResultOfWebhookEndpointInfo,
+  ResponseResultOfWebhookEndpointListResponse,
+  ResponseResultOfWebhookPingResponse,
+  ResponseResultOfWebhookSecretIssuedResponse,
+  ResponseResultOfWitingListModel,
+  ResponseResultOfWsSessionListResponse,
   SaveFanProfileRequest,
+  ServiceOwnerUpdateRequest,
+  ToggleFanStarRequest,
+  ToggleFanTodoRequest,
   ToggleLiveRequestPinModel,
   ToggleQueuePinModel,
+  ToggleRequest,
   TtsSynthesizeRequest,
+  UpdateFanMemoryRequest,
+  UpdateLiveLotteryUsersModel,
+  UpdateLiveRequestItemModel,
+  UpdateQueueItemModel,
+  UpdateWebhookEndpointRequest,
+  UpsertFanTodoRequest,
+  VoteConfig,
+  WitingListModel,
 } from '../model'
+
+export const getPostApiOpenV1CheckinBatchUrl = () => {
+  return `/api/open/v1/checkin/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:checkin`，满足任意一项即可。
+ * @summary 为多名观众批量签到。
+ */
+export const postApiOpenV1CheckinBatch = async (
+  batchCheckInRequest?: BatchCheckInRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1CheckinBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(batchCheckInRequest),
+  })
+}
+
+export const getPostApiOpenV1CheckinForUrl = (params?: PostApiOpenV1CheckinForParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/checkin/for?${stringifiedParams}` : `/api/open/v1/checkin/for`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:checkin`，满足任意一项即可。
+ * @summary 为指定观众签到。
+ */
+export const postApiOpenV1CheckinFor = async (
+  params?: PostApiOpenV1CheckinForParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfCheckInResponse> => {
+  return vtsuruMutator<ResponseResultOfCheckInResponse>(getPostApiOpenV1CheckinForUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
 
 export const getGetApiOpenV1CheckinHistoryUrl = (params?: GetApiOpenV1CheckinHistoryParams) => {
   const normalizedParams = new URLSearchParams()
@@ -114,7 +313,7 @@ export const getGetApiOpenV1CheckinHistoryUrl = (params?: GetApiOpenV1CheckinHis
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:checkin`，满足任意一项即可。
  * @summary 查询指定观众在当前直播间的签到历史日期。
@@ -124,6 +323,25 @@ export const getApiOpenV1CheckinHistory = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseCheckInHistoryModel> => {
   return vtsuruMutator<ResponseResultOfListOfResponseCheckInHistoryModel>(getGetApiOpenV1CheckinHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1CheckinKeywordUrl = () => {
+  return `/api/open/v1/checkin/keyword`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:checkin`，满足任意一项即可。
+ * @summary 获取直播间签到关键词。
+ */
+export const getApiOpenV1CheckinKeyword = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKeywordResponse> => {
+  return vtsuruMutator<ResponseResultOfKeywordResponse>(getGetApiOpenV1CheckinKeywordUrl(), {
     ...options,
     method: 'GET',
   })
@@ -146,7 +364,7 @@ export const getGetApiOpenV1CheckinRankingUrl = (params?: GetApiOpenV1CheckinRan
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:checkin`，满足任意一项即可。
  * @summary 获取当前主播的观众连续签到排行榜。
@@ -161,12 +379,44 @@ export const getApiOpenV1CheckinRanking = async (
   })
 }
 
+export const getGetApiOpenV1CheckinStatusUrl = (params?: GetApiOpenV1CheckinStatusParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/checkin/status?${stringifiedParams}`
+    : `/api/open/v1/checkin/status`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:checkin`，满足任意一项即可。
+ * @summary 查询观众的签到状态。
+ */
+export const getApiOpenV1CheckinStatus = async (
+  params?: GetApiOpenV1CheckinStatusParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseCheckInModel> => {
+  return vtsuruMutator<ResponseResultOfResponseCheckInModel>(getGetApiOpenV1CheckinStatusUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getGetApiOpenV1CheckinUsersUrl = () => {
   return `/api/open/v1/checkin/users`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:checkin`，满足任意一项即可。
  * @summary 获取当前主播下全部有签到记录的观众列表。
@@ -204,7 +454,7 @@ export const getGetApiOpenV1EventsUrl = (params?: GetApiOpenV1EventsParams) => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:event`，满足任意一项即可。
  * @summary 查询统一弹幕事件。
@@ -234,7 +484,7 @@ export const getGetApiOpenV1FansUrl = (params?: GetApiOpenV1FansParams) => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:fan`，满足任意一项即可。
  * @summary 分页查询粉丝档案列表。
@@ -254,7 +504,7 @@ export const getPostApiOpenV1FansUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:fan`，满足任意一项即可。
  * @summary 新增或更新粉丝档案信息。
@@ -285,60 +535,910 @@ export const postApiOpenV1Fans = async (
   })
 }
 
-export const getGetApiOpenV1LiveUrl = () => {
-  return `/api/open/v1/live`
+export const getPostApiOpenV1FansAiExtractLiveUrl = () => {
+  return `/api/open/v1/fans/ai/extract-live`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
- * API Key 作用域为 `read:live`，满足任意一项即可。
- * @summary 获取当前账号的直播场次列表。
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 提交从直播中提取粉丝信息的任务。
  */
-export const getApiOpenV1Live = async (
+export const postApiOpenV1FansAiExtractLive = async (
+  extractLiveFactsRequest?: ExtractLiveFactsRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfListOfResponseLiveInfoModel> => {
-  return vtsuruMutator<ResponseResultOfListOfResponseLiveInfoModel>(getGetApiOpenV1LiveUrl(), {
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getPostApiOpenV1FansAiExtractLiveUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(extractLiveFactsRequest),
+  })
+}
+
+export const getGetApiOpenV1FansAiJobsUrl = (params?: GetApiOpenV1FansAiJobsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/fans/ai/jobs?${stringifiedParams}` : `/api/open/v1/fans/ai/jobs`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 查询粉丝档案的智能处理任务。
+ */
+export const getApiOpenV1FansAiJobs = async (
+  params?: GetApiOpenV1FansAiJobsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfFanProfileAiJobStatus> => {
+  return vtsuruMutator<ResponseResultOfListOfFanProfileAiJobStatus>(getGetApiOpenV1FansAiJobsUrl(params), {
     ...options,
     method: 'GET',
   })
 }
 
-export const getGetApiOpenV1LiveIdUrl = (id: string) => {
-  return `/api/open/v1/live/${id}`
+export const getGetApiOpenV1FansAiJobsJobIdUrl = (jobId: string) => {
+  return `/api/open/v1/fans/ai/jobs/${jobId}`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 获取指定粉丝档案任务的进度与结果。
+ */
+export const getApiOpenV1FansAiJobsJobId = async (
+  jobId: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getGetApiOpenV1FansAiJobsJobIdUrl(jobId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1FansAiSummarizeUrl = () => {
+  return `/api/open/v1/fans/ai/summarize`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 提交粉丝档案智能总结任务。
+ */
+export const postApiOpenV1FansAiSummarize = async (
+  fanAiSummarizeRequest?: FanAiSummarizeRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getPostApiOpenV1FansAiSummarizeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fanAiSummarizeRequest),
+  })
+}
+
+export const getGetApiOpenV1FansDanmakusUrl = (params?: GetApiOpenV1FansDanmakusParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/fans/danmakus?${stringifiedParams}` : `/api/open/v1/fans/danmakus`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 分页查询粉丝的直播互动记录。
+ */
+export const getApiOpenV1FansDanmakus = async (
+  params?: GetApiOpenV1FansDanmakusParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfFanDanmakuItem> => {
+  return vtsuruMutator<ResponseResultOfListOfFanDanmakuItem>(getGetApiOpenV1FansDanmakusUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1FansDetailUrl = (params?: GetApiOpenV1FansDetailParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/fans/detail?${stringifiedParams}` : `/api/open/v1/fans/detail`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 获取粉丝档案详情。
+ */
+export const getApiOpenV1FansDetail = async (
+  params?: GetApiOpenV1FansDetailParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanDetailResponse> => {
+  return vtsuruMutator<ResponseResultOfFanDetailResponse>(getGetApiOpenV1FansDetailUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1FansMemoryUrl = () => {
+  return `/api/open/v1/fans/memory`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 添加粉丝记忆。
+ */
+export const postApiOpenV1FansMemory = async (
+  addFanMemoryRequest?: AddFanMemoryRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanMemoryItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanMemoryItem>(getPostApiOpenV1FansMemoryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(addFanMemoryRequest),
+  })
+}
+
+export const getPostApiOpenV1FansMemoryDeleteUrl = () => {
+  return `/api/open/v1/fans/memory/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 删除粉丝记忆。
+ */
+export const postApiOpenV1FansMemoryDelete = async (
+  deleteFanMemoryRequest?: DeleteFanMemoryRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiOpenV1FansMemoryDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteFanMemoryRequest),
+  })
+}
+
+export const getPostApiOpenV1FansMemoryUpdateUrl = () => {
+  return `/api/open/v1/fans/memory/update`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 更新粉丝记忆。
+ */
+export const postApiOpenV1FansMemoryUpdate = async (
+  updateFanMemoryRequest?: UpdateFanMemoryRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanMemoryItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanMemoryItem>(getPostApiOpenV1FansMemoryUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateFanMemoryRequest),
+  })
+}
+
+export const getGetApiOpenV1FansPendingFactsUrl = () => {
+  return `/api/open/v1/fans/pending-facts`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 获取待确认的粉丝档案信息。
+ */
+export const getApiOpenV1FansPendingFacts = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfPendingFactInboxItem> => {
+  return vtsuruMutator<ResponseResultOfListOfPendingFactInboxItem>(getGetApiOpenV1FansPendingFactsUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1FansQuickNoteUrl = () => {
+  return `/api/open/v1/fans/quick-note`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 为粉丝添加快捷备注。
+ */
+export const postApiOpenV1FansQuickNote = async (
+  quickNoteRequest?: QuickNoteRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileDashboardItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanProfileDashboardItem>(getPostApiOpenV1FansQuickNoteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(quickNoteRequest),
+  })
+}
+
+export const getGetApiOpenV1FansRemindersUrl = (params?: GetApiOpenV1FansRemindersParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/fans/reminders?${stringifiedParams}`
+    : `/api/open/v1/fans/reminders`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 获取即将到期的粉丝提醒。
+ */
+export const getApiOpenV1FansReminders = async (
+  params?: GetApiOpenV1FansRemindersParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfFanReminderItem> => {
+  return vtsuruMutator<ResponseResultOfListOfFanReminderItem>(getGetApiOpenV1FansRemindersUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1FansReviewJournalUrl = (params?: GetApiOpenV1FansReviewJournalParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/fans/review-journal?${stringifiedParams}`
+    : `/api/open/v1/fans/review-journal`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:fan`，满足任意一项即可。
+ * @summary 获取粉丝互动回顾。
+ */
+export const getApiOpenV1FansReviewJournal = async (
+  params?: GetApiOpenV1FansReviewJournalParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanReviewJournalResponse> => {
+  return vtsuruMutator<ResponseResultOfFanReviewJournalResponse>(getGetApiOpenV1FansReviewJournalUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1FansStarUrl = () => {
+  return `/api/open/v1/fans/star`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 设置粉丝星标。
+ */
+export const postApiOpenV1FansStar = async (
+  toggleFanStarRequest?: ToggleFanStarRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiOpenV1FansStarUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleFanStarRequest),
+  })
+}
+
+export const getPostApiOpenV1FansTodoUrl = () => {
+  return `/api/open/v1/fans/todo`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 新增或更新粉丝待办事项。
+ */
+export const postApiOpenV1FansTodo = async (
+  upsertFanTodoRequest?: UpsertFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanTodoItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanTodoItem>(getPostApiOpenV1FansTodoUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertFanTodoRequest),
+  })
+}
+
+export const getPostApiOpenV1FansTodoDeleteUrl = () => {
+  return `/api/open/v1/fans/todo/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 删除粉丝待办事项。
+ */
+export const postApiOpenV1FansTodoDelete = async (
+  deleteFanTodoRequest?: DeleteFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiOpenV1FansTodoDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteFanTodoRequest),
+  })
+}
+
+export const getPostApiOpenV1FansTodoToggleUrl = () => {
+  return `/api/open/v1/fans/todo/toggle`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:fan`，满足任意一项即可。
+ * @summary 设置粉丝待办事项的完成状态。
+ */
+export const postApiOpenV1FansTodoToggle = async (
+  toggleFanTodoRequest?: ToggleFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanTodoItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanTodoItem>(getPostApiOpenV1FansTodoToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleFanTodoRequest),
+  })
+}
+
+export const getGetApiOpenV1LiveUrl = (params?: GetApiOpenV1LiveParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/live?${stringifiedParams}` : `/api/open/v1/live`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取当前账号的直播场次列表。
+ */
+export const getApiOpenV1Live = async (
+  params?: GetApiOpenV1LiveParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseLiveInfoModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseLiveInfoModel>(getGetApiOpenV1LiveUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1LiveIdUrl = (id: string, params?: GetApiOpenV1LiveIdParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['types']
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v))
+      })
+      return
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/live/${id}?${stringifiedParams}` : `/api/open/v1/live/${id}`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:live`，满足任意一项即可。
  * @summary 获取指定直播场次的详细统计与事件明细。
  */
 export const getApiOpenV1LiveId = async (
   id: string,
+  params?: GetApiOpenV1LiveIdParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseLiveDetailModel> => {
-  return vtsuruMutator<ResponseResultOfResponseLiveDetailModel>(getGetApiOpenV1LiveIdUrl(id), {
+  return vtsuruMutator<ResponseResultOfResponseLiveDetailModel>(getGetApiOpenV1LiveIdUrl(id, params), {
     ...options,
     method: 'GET',
   })
 }
 
-export const getGetApiOpenV1LiveIdRankingUrl = (id: string) => {
-  return `/api/open/v1/live/${id}/ranking`
+export const getGetApiOpenV1LiveIdInsightsUrl = (id: string) => {
+  return `/api/open/v1/live/${id}/insights`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取直播复盘报告。
+ */
+export const getApiOpenV1LiveIdInsights = async (
+  id: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveSessionInsightsResponse> => {
+  return vtsuruMutator<ResponseResultOfLiveSessionInsightsResponse>(getGetApiOpenV1LiveIdInsightsUrl(id), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1LiveIdMysteryBoxUrl = (id: string, params?: GetApiOpenV1LiveIdMysteryBoxParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/live/${id}/mystery-box?${stringifiedParams}`
+    : `/api/open/v1/live/${id}/mystery-box`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 汇总本场直播的盲盒收益。
+ */
+export const getApiOpenV1LiveIdMysteryBox = async (
+  id: string,
+  params?: GetApiOpenV1LiveIdMysteryBoxParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfMysteryBoxPeriodSummaryResponse> => {
+  return vtsuruMutator<ResponseResultOfMysteryBoxPeriodSummaryResponse>(
+    getGetApiOpenV1LiveIdMysteryBoxUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1LiveIdRankingUrl = (id: string, params?: GetApiOpenV1LiveIdRankingParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/live/${id}/ranking?${stringifiedParams}`
+    : `/api/open/v1/live/${id}/ranking`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:live`，满足任意一项即可。
  * @summary 获取指定直播场次的观众互动/贡献排行榜。
  */
 export const getApiOpenV1LiveIdRanking = async (
   id: string,
+  params?: GetApiOpenV1LiveIdRankingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseLiveRankingEntryModel> => {
-  return vtsuruMutator<ResponseResultOfListOfResponseLiveRankingEntryModel>(getGetApiOpenV1LiveIdRankingUrl(id), {
+  return vtsuruMutator<ResponseResultOfListOfResponseLiveRankingEntryModel>(
+    getGetApiOpenV1LiveIdRankingUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1LiveIdReplayUrl = (id: string) => {
+  return `/api/open/v1/live/${id}/replay`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取本场直播的录播信息。
+ */
+export const getApiOpenV1LiveIdReplay = async (
+  id: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseLiveReplayInfo> => {
+  return vtsuruMutator<ResponseResultOfResponseLiveReplayInfo>(getGetApiOpenV1LiveIdReplayUrl(id), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1LiveIdSentimentUrl = (id: string) => {
+  return `/api/open/v1/live/${id}/sentiment`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 分析本场直播的弹幕情绪。
+ */
+export const getApiOpenV1LiveIdSentiment = async (
+  id: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveDanmakuSentimentReport> => {
+  return vtsuruMutator<ResponseResultOfLiveDanmakuSentimentReport>(getGetApiOpenV1LiveIdSentimentUrl(id), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1LiveIdThankYouUrl = (id: string, params?: GetApiOpenV1LiveIdThankYouParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/live/${id}/thank-you?${stringifiedParams}`
+    : `/api/open/v1/live/${id}/thank-you`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取本场直播的感谢名单。
+ */
+export const getApiOpenV1LiveIdThankYou = async (
+  id: string,
+  params?: GetApiOpenV1LiveIdThankYouParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfSummary> => {
+  return vtsuruMutator<ResponseResultOfSummary>(getGetApiOpenV1LiveIdThankYouUrl(id, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1LiveIdTranscriptActiveSegmentsUrl = (
+  id: string,
+  params?: GetApiOpenV1LiveIdTranscriptActiveSegmentsParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/live/${id}/transcript/active-segments?${stringifiedParams}`
+    : `/api/open/v1/live/${id}/transcript/active-segments`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 读取转写中的最新字幕片段。
+ */
+export const getApiOpenV1LiveIdTranscriptActiveSegments = async (
+  id: string,
+  params?: GetApiOpenV1LiveIdTranscriptActiveSegmentsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveTranscriptActiveSegmentsView> => {
+  return vtsuruMutator<ResponseResultOfLiveTranscriptActiveSegmentsView>(
+    getGetApiOpenV1LiveIdTranscriptActiveSegmentsUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1LiveIdTranscriptSegmentsUrl = (
+  id: string,
+  params?: GetApiOpenV1LiveIdTranscriptSegmentsParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/live/${id}/transcript/segments?${stringifiedParams}`
+    : `/api/open/v1/live/${id}/transcript/segments`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 分页读取已保存的字幕片段。
+ */
+export const getApiOpenV1LiveIdTranscriptSegments = async (
+  id: string,
+  params?: GetApiOpenV1LiveIdTranscriptSegmentsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseLiveTranscriptSegmentPage> => {
+  return vtsuruMutator<ResponseResultOfResponseLiveTranscriptSegmentPage>(
+    getGetApiOpenV1LiveIdTranscriptSegmentsUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1LiveIdTranscriptSessionsUrl = (id: string) => {
+  return `/api/open/v1/live/${id}/transcript/sessions`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 列出本场直播的字幕会话。
+ */
+export const getApiOpenV1LiveIdTranscriptSessions = async (
+  id: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseLiveTranscriptSessionModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseLiveTranscriptSessionModel>(
+    getGetApiOpenV1LiveIdTranscriptSessionsUrl(id),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1LiveIdTranscriptStatusUrl = (id: string) => {
+  return `/api/open/v1/live/${id}/transcript/status`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 查询本场直播的转写进度。
+ */
+export const getApiOpenV1LiveIdTranscriptStatus = async (
+  id: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveTranscriptTaskStatusView> => {
+  return vtsuruMutator<ResponseResultOfLiveTranscriptTaskStatusView>(getGetApiOpenV1LiveIdTranscriptStatusUrl(id), {
     ...options,
     method: 'GET',
   })
@@ -349,7 +1449,7 @@ export const getGetApiOpenV1LiveCurrentUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:live`，满足任意一项即可。
  * @summary 获取当前账号的实时开播状态与直播间信息。
@@ -363,12 +1463,313 @@ export const getApiOpenV1LiveCurrent = async (
   })
 }
 
+export const getGetApiOpenV1LotteryLiveUsersUrl = () => {
+  return `/api/open/v1/lottery/live/users`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:lottery`，满足任意一项即可。
+ * @summary 获取当前直播间的抽奖名单。
+ */
+export const getApiOpenV1LotteryLiveUsers = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfUpdateLiveLotteryUsersModel> => {
+  return vtsuruMutator<ResponseResultOfUpdateLiveLotteryUsersModel>(getGetApiOpenV1LotteryLiveUsersUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1LotteryLiveUsersUrl = () => {
+  return `/api/open/v1/lottery/live/users`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:lottery`，满足任意一项即可。
+ * @summary 更新当前直播间的抽奖名单。
+ */
+export const postApiOpenV1LotteryLiveUsers = async (
+  updateLiveLotteryUsersModel?: UpdateLiveLotteryUsersModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1LotteryLiveUsersUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateLiveLotteryUsersModel),
+  })
+}
+
+export const getGetApiOpenV1MeUrl = () => {
+  return `/api/open/v1/me`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ * @summary 查看当前 API Key 的权限、使用限制及所属账号。
+ */
+export const getApiOpenV1Me = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOpenApiKeySelfInfo> => {
+  return vtsuruMutator<ResponseResultOfOpenApiKeySelfInfo>(getGetApiOpenV1MeUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1MusicRequestsSearchKugouUrl = (params?: GetApiOpenV1MusicRequestsSearchKugouParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/music-requests/search/kugou?${stringifiedParams}`
+    : `/api/open/v1/music-requests/search/kugou`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:music_request`，满足任意一项即可。
+ * @summary 在酷狗音乐搜索歌曲。
+ */
+export const getApiOpenV1MusicRequestsSearchKugou = async (
+  params?: GetApiOpenV1MusicRequestsSearchKugouParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseSongModel> => {
+  return vtsuruMutator<ResponseResultOfResponseSongModel>(getGetApiOpenV1MusicRequestsSearchKugouUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1MusicRequestsSearchNeteaseUrl = (params?: GetApiOpenV1MusicRequestsSearchNeteaseParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/music-requests/search/netease?${stringifiedParams}`
+    : `/api/open/v1/music-requests/search/netease`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:music_request`，满足任意一项即可。
+ * @summary 在网易云音乐搜索歌曲。
+ */
+export const getApiOpenV1MusicRequestsSearchNetease = async (
+  params?: GetApiOpenV1MusicRequestsSearchNeteaseParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseSongModel> => {
+  return vtsuruMutator<ResponseResultOfResponseSongModel>(getGetApiOpenV1MusicRequestsSearchNeteaseUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1MusicRequestsSongsUrl = () => {
+  return `/api/open/v1/music-requests/songs`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:music_request`，满足任意一项即可。
+ * @summary 获取听歌歌单。
+ */
+export const getApiOpenV1MusicRequestsSongs = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseSongModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseSongModel>(getGetApiOpenV1MusicRequestsSongsUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1MusicRequestsSongsUrl = () => {
+  return `/api/open/v1/music-requests/songs`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:music_request`，满足任意一项即可。
+ * @summary 向听歌歌单添加歌曲。
+ */
+export const postApiOpenV1MusicRequestsSongs = async (
+  addSongModel?: AddSongModel[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseSongModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfListOfResponseSongModel>(getPostApiOpenV1MusicRequestsSongsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(addSongModel),
+  })
+}
+
+export const getPostApiOpenV1MusicRequestsSongsClearUrl = () => {
+  return `/api/open/v1/music-requests/songs/clear`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:music_request`，满足任意一项即可。
+ * @summary 清空听歌歌单。
+ */
+export const postApiOpenV1MusicRequestsSongsClear = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1MusicRequestsSongsClearUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1MusicRequestsSongsDeleteUrl = () => {
+  return `/api/open/v1/music-requests/songs/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:music_request`，满足任意一项即可。
+ * @summary 从听歌歌单删除指定歌曲。
+ */
+export const postApiOpenV1MusicRequestsSongsDelete = async (
+  postApiOpenV1MusicRequestsSongsDeleteBody?: string[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1MusicRequestsSongsDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(postApiOpenV1MusicRequestsSongsDeleteBody),
+  })
+}
+
+export const getGetApiOpenV1MusicRequestsWaitingUrl = () => {
+  return `/api/open/v1/music-requests/waiting`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:music_request`，满足任意一项即可。
+ * @summary 获取听歌队列及播放设置。
+ */
+export const getApiOpenV1MusicRequestsWaiting = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWitingListModel> => {
+  return vtsuruMutator<ResponseResultOfWitingListModel>(getGetApiOpenV1MusicRequestsWaitingUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1MusicRequestsWaitingUrl = () => {
+  return `/api/open/v1/music-requests/waiting`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:music_request`，满足任意一项即可。
+ * @summary 更新听歌队列及播放设置。
+ */
+export const postApiOpenV1MusicRequestsWaiting = async (
+  witingListModel?: WitingListModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWitingListModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfWitingListModel>(getPostApiOpenV1MusicRequestsWaitingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(witingListModel),
+  })
+}
+
 export const getGetApiOpenV1ObsScenesUrl = () => {
   return `/api/open/v1/obs/scenes`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:obs`，满足任意一项即可。
  * @summary 获取当前账号的 OBS 场景项目列表。
@@ -382,12 +1783,32 @@ export const getApiOpenV1ObsScenes = async (
   })
 }
 
+export const getGetApiOpenV1ObsScenesIdUrl = (id: number) => {
+  return `/api/open/v1/obs/scenes/${id}`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:obs`，满足任意一项即可。
+ * @summary 获取指定场景项目详情。
+ */
+export const getApiOpenV1ObsScenesId = async (
+  id: number,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseSceneProjectDetail> => {
+  return vtsuruMutator<ResponseResultOfResponseSceneProjectDetail>(getGetApiOpenV1ObsScenesIdUrl(id), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getPostApiOpenV1ObsScenesIdSwitchUrl = (id: number) => {
   return `/api/open/v1/obs/scenes/${id}/switch`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:obs`，满足任意一项即可。
  * @summary 切换指定 OBS 场景项目的当前活动场景并实时推送。
@@ -436,7 +1857,7 @@ export const getGetApiOpenV1ObsSyncStateUrl = (params?: GetApiOpenV1ObsSyncState
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:obs`，满足任意一项即可。
  * @summary 读取当前账号的指定 OBS 组件同步状态。
@@ -456,7 +1877,7 @@ export const getPostApiOpenV1ObsSyncStateUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:obs`，满足任意一项即可。
  * @summary 更新当前账号的 OBS 组件同步状态并广播至已连接客户端。
@@ -492,7 +1913,7 @@ export const getGetApiOpenV1PointsUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:point`，满足任意一项即可。
  * @summary 获取当前账号下所有积分用户列表。
@@ -511,7 +1932,7 @@ export const getPostApiOpenV1PointsAdjustUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:point`，满足任意一项即可。
  * @summary 调整指定观众的积分余额（受 API Key 的扣分开关与单次上限策略约束）。
@@ -542,6 +1963,42 @@ export const postApiOpenV1PointsAdjust = async (
   })
 }
 
+export const getPostApiOpenV1PointsAdjustBatchUrl = () => {
+  return `/api/open/v1/points/adjust/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point`，满足任意一项即可。
+ * @summary 批量调整观众积分，整批增减数量的绝对值之和受密钥单次上限约束。
+ */
+export const postApiOpenV1PointsAdjustBatch = async (
+  requestBatchAdjustPointsModel?: RequestBatchAdjustPointsModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchAdjustPointsResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchAdjustPointsResult>(getPostApiOpenV1PointsAdjustBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchAdjustPointsModel),
+  })
+}
+
 export const getGetApiOpenV1PointsAnalyticsUrl = (params?: GetApiOpenV1PointsAnalyticsParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -559,7 +2016,7 @@ export const getGetApiOpenV1PointsAnalyticsUrl = (params?: GetApiOpenV1PointsAna
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:point`，满足任意一项即可。
  * @summary 获取当前账号积分商城的数据分析报告。
@@ -579,7 +2036,7 @@ export const getGetApiOpenV1PointsGoodsUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:point`，满足任意一项即可。
  * @summary 获取当前账号积分商城的全部商品列表。
@@ -590,6 +2047,110 @@ export const getApiOpenV1PointsGoods = async (
   return vtsuruMutator<ResponseResultOfListOfResponseBasePointGoodsModel>(getGetApiOpenV1PointsGoodsUrl(), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1PointsGoodsUrl = () => {
+  return `/api/open/v1/points/goods`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 新增或更新积分商品。
+ */
+export const postApiOpenV1PointsGoods = async (
+  requestPointGoodsModel?: RequestPointGoodsModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointGoodsModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointGoodsModel>(getPostApiOpenV1PointsGoodsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestPointGoodsModel),
+  })
+}
+
+export const getPostApiOpenV1PointsGoodsDeleteUrl = (params?: PostApiOpenV1PointsGoodsDeleteParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/points/goods/delete?${stringifiedParams}`
+    : `/api/open/v1/points/goods/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 删除指定积分商品。
+ */
+export const postApiOpenV1PointsGoodsDelete = async (
+  params?: PostApiOpenV1PointsGoodsDeleteParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointGoodsModel> => {
+  return vtsuruMutator<ResponseResultOfResponsePointGoodsModel>(getPostApiOpenV1PointsGoodsDeleteUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1PointsGoodsStatusUrl = () => {
+  return `/api/open/v1/points/goods/status`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 批量上架或下架积分商品。
+ */
+export const postApiOpenV1PointsGoodsStatus = async (
+  requestUpdateGoodsStatusModel?: RequestUpdateGoodsStatusModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointGoodsModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointGoodsModel>(getPostApiOpenV1PointsGoodsStatusUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUpdateGoodsStatusModel),
   })
 }
 
@@ -610,7 +2171,7 @@ export const getGetApiOpenV1PointsHistoriesUrl = (params?: GetApiOpenV1PointsHis
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:point`，满足任意一项即可。
  * @summary 分页查询积分变动历史流水。
@@ -630,7 +2191,7 @@ export const getGetApiOpenV1PointsOrdersUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:point`，满足任意一项即可。
  * @summary 获取当前账号积分商城的全部兑换订单列表。
@@ -649,7 +2210,7 @@ export const getPostApiOpenV1PointsOrdersExpressUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:point_order`，满足任意一项即可。
  * @summary 更新指定积分兑换订单的物流单号信息。
@@ -680,12 +2241,51 @@ export const postApiOpenV1PointsOrdersExpress = async (
   })
 }
 
+export const getPostApiOpenV1PointsOrdersExpressBatchUrl = () => {
+  return `/api/open/v1/points/orders/express/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 批量更新积分订单物流信息。
+ */
+export const postApiOpenV1PointsOrdersExpressBatch = async (
+  requestBatchUpdateExpressModel?: RequestBatchUpdateExpressModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchUpdateExpressResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchUpdateExpressResult>(
+    getPostApiOpenV1PointsOrdersExpressBatchUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(requestBatchUpdateExpressModel),
+    },
+  )
+}
+
 export const getPostApiOpenV1PointsOrdersNoteUrl = () => {
   return `/api/open/v1/points/orders/note`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:point_order`，满足任意一项即可。
  * @summary 更新指定积分兑换订单的商家备注。
@@ -721,7 +2321,7 @@ export const getPostApiOpenV1PointsOrdersStatusUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:point_order`，满足任意一项即可。
  * @summary 更新指定积分兑换订单的状态。
@@ -752,12 +2352,203 @@ export const postApiOpenV1PointsOrdersStatus = async (
   })
 }
 
+export const getPostApiOpenV1PointsOrdersStatusBatchUrl = () => {
+  return `/api/open/v1/points/orders/status/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 批量更新积分订单状态。
+ */
+export const postApiOpenV1PointsOrdersStatusBatch = async (
+  requestBatchUpdateOrderStatusModel?: RequestBatchUpdateOrderStatusModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32Array> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32Array>(getPostApiOpenV1PointsOrdersStatusBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchUpdateOrderStatusModel),
+  })
+}
+
+export const getGetApiOpenV1PointsServiceOrdersUrl = () => {
+  return `/api/open/v1/points/service-orders`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:point`，满足任意一项即可。
+ * @summary 获取当前主播的服务类积分订单列表。
+ */
+export const getApiOpenV1PointsServiceOrders = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2OwnerModelArray> => {
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2OwnerModelArray>(getGetApiOpenV1PointsServiceOrdersUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1PointsServiceOrdersUpdateUrl = () => {
+  return `/api/open/v1/points/service-orders/update`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:point_order`，满足任意一项即可。
+ * @summary 更新服务类积分订单的状态、预约时间、交付链接或留言。
+ */
+export const postApiOpenV1PointsServiceOrdersUpdate = async (
+  serviceOwnerUpdateRequest?: ServiceOwnerUpdateRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2OwnerModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2OwnerModel>(getPostApiOpenV1PointsServiceOrdersUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(serviceOwnerUpdateRequest),
+  })
+}
+
+export const getGetApiOpenV1PointsUsersUrl = (params?: GetApiOpenV1PointsUsersParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/points/users?${stringifiedParams}` : `/api/open/v1/points/users`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:point`，满足任意一项即可。
+ * @summary 分页查询当前直播间的观众积分账户。
+ */
+export const getApiOpenV1PointsUsers = async (
+  params?: GetApiOpenV1PointsUsersParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<PaginationResponseOfListOfResponsePointUserModel> => {
+  return vtsuruMutator<PaginationResponseOfListOfResponsePointUserModel>(getGetApiOpenV1PointsUsersUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1PointsUsersHistoriesUrl = (params?: GetApiOpenV1PointsUsersHistoriesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/points/users/histories?${stringifiedParams}`
+    : `/api/open/v1/points/users/histories`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:point`，满足任意一项即可。
+ * @summary 查询指定观众的积分变动记录。
+ */
+export const getApiOpenV1PointsUsersHistories = async (
+  params?: GetApiOpenV1PointsUsersHistoriesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponsePointHistoryModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponsePointHistoryModel>(
+    getGetApiOpenV1PointsUsersHistoriesUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1PointsUsersOrdersUrl = (params?: GetApiOpenV1PointsUsersOrdersParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/points/users/orders?${stringifiedParams}`
+    : `/api/open/v1/points/users/orders`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:point`，满足任意一项即可。
+ * @summary 查询指定观众的积分兑换订单。
+ */
+export const getApiOpenV1PointsUsersOrders = async (
+  params?: GetApiOpenV1PointsUsersOrdersParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2OwnerModelArray> => {
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2OwnerModelArray>(
+    getGetApiOpenV1PointsUsersOrdersUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
 export const getGetApiOpenV1ProfileUrl = () => {
   return `/api/open/v1/profile`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:profile`，满足任意一项即可。
  * @summary 获取当前账号的基础资料信息。
@@ -776,7 +2567,7 @@ export const getGetApiOpenV1QaUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:qa`，满足任意一项即可。
  * @summary 获取当前账号收到的提问箱问题列表。
@@ -790,12 +2581,127 @@ export const getApiOpenV1Qa = async (
   })
 }
 
+export const getPostApiOpenV1QaApproveUrl = (params?: PostApiOpenV1QaApproveParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/qa/approve?${stringifiedParams}` : `/api/open/v1/qa/approve`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 设置提问的审核结果。
+ */
+export const postApiOpenV1QaApprove = async (
+  params?: PostApiOpenV1QaApproveParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1QaApproveUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1QaBatchUrl = () => {
+  return `/api/open/v1/qa/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 批量管理提问，删除操作还需提问删除权限。
+ */
+export const postApiOpenV1QaBatch = async (
+  requestBatchQAOperation?: RequestBatchQAOperation,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchQAOperationResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchQAOperationResult>(getPostApiOpenV1QaBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchQAOperation),
+  })
+}
+
+export const getGetApiOpenV1QaCurrentUrl = () => {
+  return `/api/open/v1/qa/current`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:qa`，满足任意一项即可。
+ * @summary 获取当前展示的提问及显示设置。
+ */
+export const getApiOpenV1QaCurrent = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseCurrentQuestionAndSettingModel> => {
+  return vtsuruMutator<ResponseResultOfResponseCurrentQuestionAndSettingModel>(getGetApiOpenV1QaCurrentUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1QaCurrentUrl = (params?: PostApiOpenV1QaCurrentParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/qa/current?${stringifiedParams}` : `/api/open/v1/qa/current`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 设置或清空当前展示的提问。
+ */
+export const postApiOpenV1QaCurrent = async (
+  params?: PostApiOpenV1QaCurrentParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1QaCurrentUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiOpenV1QaDeleteUrl = () => {
   return `/api/open/v1/qa/delete`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `delete:qa`，满足任意一项即可。
  * @summary 永久删除指定的提问箱提问（需独立 delete:qa 高危权限）。
@@ -831,7 +2737,7 @@ export const getPostApiOpenV1QaFavoriteUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:qa`，满足任意一项即可。
  * @summary 收藏或取消收藏指定提问。
@@ -867,7 +2773,7 @@ export const getPostApiOpenV1QaPinUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:qa`，满足任意一项即可。
  * @summary 置顶或取消置顶指定提问。
@@ -903,7 +2809,7 @@ export const getPostApiOpenV1QaPublicUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:qa`，满足任意一项即可。
  * @summary 设置指定提问是否公开展示。
@@ -939,7 +2845,7 @@ export const getPostApiOpenV1QaReadUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:qa`，满足任意一项即可。
  * @summary 标记指定提问为已读或未读。
@@ -975,7 +2881,7 @@ export const getPostApiOpenV1QaReplyUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:qa`，满足任意一项即可。
  * @summary 回复指定提问箱问题。
@@ -994,6 +2900,15 @@ export const postApiOpenV1QaReply = async (
   if (postApiOpenV1QaReplyBody?.files !== undefined) {
     postApiOpenV1QaReplyBody?.files.forEach((value) => formData.append(`files`, value))
   }
+  if (postApiOpenV1QaReplyBody?.voice !== undefined) {
+    formData.append(`voice`, postApiOpenV1QaReplyBody.voice)
+  }
+  if (postApiOpenV1QaReplyBody?.voiceDurationSeconds !== undefined) {
+    formData.append(`voiceDurationSeconds`, postApiOpenV1QaReplyBody.voiceDurationSeconds.toString())
+  }
+  if (postApiOpenV1QaReplyBody?.removeVoice !== undefined) {
+    formData.append(`removeVoice`, postApiOpenV1QaReplyBody.removeVoice.toString())
+  }
 
   return vtsuruMutator<ResponseResultOfResponseQAInfoToTarget>(getPostApiOpenV1QaReplyUrl(), {
     ...options,
@@ -1002,12 +2917,125 @@ export const postApiOpenV1QaReply = async (
   })
 }
 
+export const getGetApiOpenV1QaTagsUrl = () => {
+  return `/api/open/v1/qa/tags`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:qa`，满足任意一项即可。
+ * @summary 获取全部提问标签。
+ */
+export const getApiOpenV1QaTags = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfQATagInfo> => {
+  return vtsuruMutator<ResponseResultOfListOfQATagInfo>(getGetApiOpenV1QaTagsUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1QaTagsUrl = (params?: PostApiOpenV1QaTagsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/qa/tags?${stringifiedParams}` : `/api/open/v1/qa/tags`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 创建提问标签。
+ */
+export const postApiOpenV1QaTags = async (
+  params?: PostApiOpenV1QaTagsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1QaTagsUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1QaTagsDeleteUrl = (params?: PostApiOpenV1QaTagsDeleteParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/qa/tags/delete?${stringifiedParams}`
+    : `/api/open/v1/qa/tags/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 删除提问标签。
+ */
+export const postApiOpenV1QaTagsDelete = async (
+  params?: PostApiOpenV1QaTagsDeleteParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1QaTagsDeleteUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1QaTagsUpdateUrl = (params?: PostApiOpenV1QaTagsUpdateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/qa/tags/update?${stringifiedParams}`
+    : `/api/open/v1/qa/tags/update`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:qa`，满足任意一项即可。
+ * @summary 设置提问标签的可见性。
+ */
+export const postApiOpenV1QaTagsUpdate = async (
+  params?: PostApiOpenV1QaTagsUpdateParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1QaTagsUpdateUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getGetApiOpenV1QueuesUrl = () => {
   return `/api/open/v1/queues`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:queue`，满足任意一项即可。
  * @summary 获取当前账号的有效排队队列。
@@ -1026,7 +3054,7 @@ export const getPostApiOpenV1QueuesUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:queue`，满足任意一项即可。
  * @summary 向当前排队队列添加成员。
@@ -1057,12 +3085,44 @@ export const postApiOpenV1Queues = async (
   })
 }
 
+export const getPostApiOpenV1QueuesDeactivateUrl = (params?: PostApiOpenV1QueuesDeactivateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/queues/deactivate?${stringifiedParams}`
+    : `/api/open/v1/queues/deactivate`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:queue`，满足任意一项即可。
+ * @summary 停用当前排队条目。
+ */
+export const postApiOpenV1QueuesDeactivate = async (
+  params?: PostApiOpenV1QueuesDeactivateParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt64Array> => {
+  return vtsuruMutator<ResponseResultOfInt64Array>(getPostApiOpenV1QueuesDeactivateUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiOpenV1QueuesDeleteUrl = () => {
   return `/api/open/v1/queues/delete`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:queue`，满足任意一项即可。
  * @summary 删除指定的排队记录。
@@ -1110,7 +3170,7 @@ export const getPostApiOpenV1QueuesFinishAndNextUrl = (params?: PostApiOpenV1Que
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:queue`，满足任意一项即可。
  * @summary 完成当前进行中的排队成员并推进下一批成员。
@@ -1125,12 +3185,112 @@ export const postApiOpenV1QueuesFinishAndNext = async (
   })
 }
 
+export const getGetApiOpenV1QueuesHistoryUrl = (params?: GetApiOpenV1QueuesHistoryParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/queues/history?${stringifiedParams}`
+    : `/api/open/v1/queues/history`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:queue`，满足任意一项即可。
+ * @summary 分页查询历史排队记录。
+ */
+export const getApiOpenV1QueuesHistory = async (
+  params?: GetApiOpenV1QueuesHistoryParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<PaginationResponseOfListOfResponseQueueModel> => {
+  return vtsuruMutator<PaginationResponseOfListOfResponseQueueModel>(getGetApiOpenV1QueuesHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1QueuesItemUrl = () => {
+  return `/api/open/v1/queues/item`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:queue`，满足任意一项即可。
+ * @summary 更新指定排队条目。
+ */
+export const postApiOpenV1QueuesItem = async (
+  updateQueueItemModel?: UpdateQueueItemModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseQueueModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseQueueModel>(getPostApiOpenV1QueuesItemUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateQueueItemModel),
+  })
+}
+
+export const getPostApiOpenV1QueuesNextBatchUrl = (params?: PostApiOpenV1QueuesNextBatchParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/queues/next-batch?${stringifiedParams}`
+    : `/api/open/v1/queues/next-batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:queue`，满足任意一项即可。
+ * @summary 通知下一批排队成员。
+ */
+export const postApiOpenV1QueuesNextBatch = async (
+  params?: PostApiOpenV1QueuesNextBatchParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfQueueBatchActionResult> => {
+  return vtsuruMutator<ResponseResultOfQueueBatchActionResult>(getPostApiOpenV1QueuesNextBatchUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiOpenV1QueuesPinUrl = () => {
   return `/api/open/v1/queues/pin`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:queue`，满足任意一项即可。
  * @summary 置顶或取消置顶指定的排队条目。
@@ -1161,12 +3321,84 @@ export const postApiOpenV1QueuesPin = async (
   })
 }
 
+export const getPostApiOpenV1QueuesReorderUrl = () => {
+  return `/api/open/v1/queues/reorder`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:queue`，满足任意一项即可。
+ * @summary 调整排队顺序。
+ */
+export const postApiOpenV1QueuesReorder = async (
+  postApiOpenV1QueuesReorderBody?: number[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1QueuesReorderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(postApiOpenV1QueuesReorderBody),
+  })
+}
+
+export const getPostApiOpenV1QueuesReplaceUrl = () => {
+  return `/api/open/v1/queues/replace`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:queue`，满足任意一项即可。
+ * @summary 替换指定排队成员。
+ */
+export const postApiOpenV1QueuesReplace = async (
+  replaceQueueMemberModel?: ReplaceQueueMemberModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfReplaceQueueMemberResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfReplaceQueueMemberResult>(getPostApiOpenV1QueuesReplaceUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replaceQueueMemberModel),
+  })
+}
+
 export const getGetApiOpenV1QueuesStatsUrl = () => {
   return `/api/open/v1/queues/stats`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:queue`，满足任意一项即可。
  * @summary 获取当前账号的排队统计概览。
@@ -1185,7 +3417,7 @@ export const getPostApiOpenV1QueuesStatusUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:queue`，满足任意一项即可。
  * @summary 批量更新排队队列条目的状态。
@@ -1221,7 +3453,7 @@ export const getGetApiOpenV1SchedulesUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:schedule`，满足任意一项即可。
  * @summary 获取当前账号的直播日程列表。
@@ -1240,7 +3472,7 @@ export const getPostApiOpenV1SchedulesUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:schedule`，满足任意一项即可。
  * @summary 更新指定周的直播日程。
@@ -1271,12 +3503,150 @@ export const postApiOpenV1Schedules = async (
   })
 }
 
+export const getGetApiOpenV1SchedulesBiliReserveUrl = () => {
+  return `/api/open/v1/schedules/bili-reserve`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:schedule`，满足任意一项即可。
+ * @summary 获取哔哩哔哩直播预约。
+ */
+export const getApiOpenV1SchedulesBiliReserve = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBiliLiveReserveModel> => {
+  return vtsuruMutator<ResponseResultOfResponseBiliLiveReserveModel>(getGetApiOpenV1SchedulesBiliReserveUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1SchedulesBiliReserveRefreshUrl = () => {
+  return `/api/open/v1/schedules/bili-reserve/refresh`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:schedule`，满足任意一项即可。
+ * @summary 刷新哔哩哔哩直播预约。
+ */
+export const postApiOpenV1SchedulesBiliReserveRefresh = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBiliLiveReserveModel> => {
+  return vtsuruMutator<ResponseResultOfResponseBiliLiveReserveModel>(getPostApiOpenV1SchedulesBiliReserveRefreshUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1SchedulesCopyUrl = () => {
+  return `/api/open/v1/schedules/copy`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:schedule`，满足任意一项即可。
+ * @summary 复制指定周的日程。
+ */
+export const postApiOpenV1SchedulesCopy = async (
+  requestCopyScheduleModel?: RequestCopyScheduleModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseScheduleModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseScheduleModel>(getPostApiOpenV1SchedulesCopyUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestCopyScheduleModel),
+  })
+}
+
+export const getPostApiOpenV1SchedulesDeleteItemUrl = (params: PostApiOpenV1SchedulesDeleteItemParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/schedules/delete-item?${stringifiedParams}`
+    : `/api/open/v1/schedules/delete-item`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:schedule`，满足任意一项即可。
+ * @summary 删除单条日程。
+ */
+export const postApiOpenV1SchedulesDeleteItem = async (
+  params: PostApiOpenV1SchedulesDeleteItemParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1SchedulesDeleteItemUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1SchedulesDeleteUrl = (params: PostApiOpenV1SchedulesDeleteParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/schedules/delete?${stringifiedParams}`
+    : `/api/open/v1/schedules/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:schedule`，满足任意一项即可。
+ * @summary 删除指定周的日程。
+ */
+export const postApiOpenV1SchedulesDelete = async (
+  params: PostApiOpenV1SchedulesDeleteParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseScheduleModel> => {
+  return vtsuruMutator<ResponseResultOfResponseScheduleModel>(getPostApiOpenV1SchedulesDeleteUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getGetApiOpenV1SongRequestsUrl = () => {
   return `/api/open/v1/song-requests`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:live`，满足任意一项即可。
  * @summary 获取当前账号的点歌队列。
@@ -1295,7 +3665,7 @@ export const getPostApiOpenV1SongRequestsUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:live_request`，满足任意一项即可。
  * @summary 向当前点歌队列添加一首歌曲。
@@ -1326,12 +3696,44 @@ export const postApiOpenV1SongRequests = async (
   })
 }
 
+export const getPostApiOpenV1SongRequestsDeactivateUrl = (params?: PostApiOpenV1SongRequestsDeactivateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/song-requests/deactivate?${stringifiedParams}`
+    : `/api/open/v1/song-requests/deactivate`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:live_request`，满足任意一项即可。
+ * @summary 停用当前点歌队列中的条目。
+ */
+export const postApiOpenV1SongRequestsDeactivate = async (
+  params?: PostApiOpenV1SongRequestsDeactivateParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt64Array> => {
+  return vtsuruMutator<ResponseResultOfInt64Array>(getPostApiOpenV1SongRequestsDeactivateUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiOpenV1SongRequestsDeleteUrl = () => {
   return `/api/open/v1/song-requests/delete`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:live_request`，满足任意一项即可。
  * @summary 删除指定的点播队列条目。
@@ -1367,7 +3769,7 @@ export const getPostApiOpenV1SongRequestsFinishAndNextUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:live_request`，满足任意一项即可。
  * @summary 结束当前正在演唱的点播并自动切至下一首。
@@ -1381,12 +3783,83 @@ export const postApiOpenV1SongRequestsFinishAndNext = async (
   })
 }
 
+export const getGetApiOpenV1SongRequestsHistoryUrl = (params?: GetApiOpenV1SongRequestsHistoryParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/song-requests/history?${stringifiedParams}`
+    : `/api/open/v1/song-requests/history`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 分页查询历史点歌记录。
+ */
+export const getApiOpenV1SongRequestsHistory = async (
+  params?: GetApiOpenV1SongRequestsHistoryParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<PaginationResponseOfListOfResponseSongRequestModel> => {
+  return vtsuruMutator<PaginationResponseOfListOfResponseSongRequestModel>(
+    getGetApiOpenV1SongRequestsHistoryUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOpenV1SongRequestsItemUrl = () => {
+  return `/api/open/v1/song-requests/item`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:live_request`，满足任意一项即可。
+ * @summary 更新指定点歌条目。
+ */
+export const postApiOpenV1SongRequestsItem = async (
+  updateLiveRequestItemModel?: UpdateLiveRequestItemModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseSongRequestModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseSongRequestModel>(getPostApiOpenV1SongRequestsItemUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateLiveRequestItemModel),
+  })
+}
+
 export const getPostApiOpenV1SongRequestsPinUrl = () => {
   return `/api/open/v1/song-requests/pin`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:live_request`，满足任意一项即可。
  * @summary 置顶或取消置顶指定的点播条目。
@@ -1417,12 +3890,116 @@ export const postApiOpenV1SongRequestsPin = async (
   })
 }
 
+export const getGetApiOpenV1SongRequestsPlaybackUrl = (params?: GetApiOpenV1SongRequestsPlaybackParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/song-requests/playback?${stringifiedParams}`
+    : `/api/open/v1/song-requests/playback`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取点歌播放器的同步状态。
+ */
+export const getApiOpenV1SongRequestsPlayback = async (
+  params?: GetApiOpenV1SongRequestsPlaybackParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPlaybackSyncState> => {
+  return vtsuruMutator<ResponseResultOfPlaybackSyncState>(getGetApiOpenV1SongRequestsPlaybackUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1SongRequestsPlaybackUrl = () => {
+  return `/api/open/v1/song-requests/playback`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:live_request`，满足任意一项即可。
+ * @summary 同步点歌播放器的播放状态。
+ */
+export const postApiOpenV1SongRequestsPlayback = async (
+  playbackSyncState?: PlaybackSyncState,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPlaybackSyncState> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfPlaybackSyncState>(getPostApiOpenV1SongRequestsPlaybackUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(playbackSyncState),
+  })
+}
+
+export const getPostApiOpenV1SongRequestsReorderUrl = () => {
+  return `/api/open/v1/song-requests/reorder`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:live_request`，满足任意一项即可。
+ * @summary 调整点歌队列顺序。
+ */
+export const postApiOpenV1SongRequestsReorder = async (
+  postApiOpenV1SongRequestsReorderBody?: number[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1SongRequestsReorderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(postApiOpenV1SongRequestsReorderBody),
+  })
+}
+
 export const getGetApiOpenV1SongRequestsStatsUrl = () => {
   return `/api/open/v1/song-requests/stats`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:live`，满足任意一项即可。
  * @summary 获取当前账号的点播队列统计概览。
@@ -1441,7 +4018,7 @@ export const getPostApiOpenV1SongRequestsStatusUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:live_request`，满足任意一项即可。
  * @summary 批量更新点播队列条目的状态。
@@ -1472,12 +4049,31 @@ export const postApiOpenV1SongRequestsStatus = async (
   })
 }
 
+export const getGetApiOpenV1SongRequestsTodayUrl = () => {
+  return `/api/open/v1/song-requests/today`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:live`，满足任意一项即可。
+ * @summary 获取今天已处理的点歌记录及设置。
+ */
+export const getApiOpenV1SongRequestsToday = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseSongrequestResponseAndSettings> => {
+  return vtsuruMutator<ResponseResultOfResponseSongrequestResponseAndSettings>(getGetApiOpenV1SongRequestsTodayUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getGetApiOpenV1SongsUrl = () => {
   return `/api/open/v1/songs`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:song`，满足任意一项即可。
  * @summary 获取当前账号的歌单列表。
@@ -1491,18 +4087,29 @@ export const getApiOpenV1Songs = async (
   })
 }
 
-export const getPostApiOpenV1SongsUrl = () => {
-  return `/api/open/v1/songs`
+export const getPostApiOpenV1SongsUrl = (params?: PostApiOpenV1SongsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/songs?${stringifiedParams}` : `/api/open/v1/songs`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:song`，满足任意一项即可。
  * @summary 批量新增或更新歌单歌曲。
  */
 export const postApiOpenV1Songs = async (
   addSongModel: AddSongModel[],
+  params?: PostApiOpenV1SongsParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfUpsertSongsBatchResult> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1519,11 +4126,47 @@ export const postApiOpenV1Songs = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResultOfUpsertSongsBatchResult>(getPostApiOpenV1SongsUrl(), {
+  return vtsuruMutator<ResponseResultOfUpsertSongsBatchResult>(getPostApiOpenV1SongsUrl(params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(addSongModel),
+  })
+}
+
+export const getPostApiOpenV1SongsDeleteBatchUrl = () => {
+  return `/api/open/v1/songs/delete-batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:song`，满足任意一项即可。
+ * @summary 批量删除歌单中的歌曲。
+ */
+export const postApiOpenV1SongsDeleteBatch = async (
+  postApiOpenV1SongsDeleteBatchBody?: string[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1SongsDeleteBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(postApiOpenV1SongsDeleteBatchBody),
   })
 }
 
@@ -1532,7 +4175,7 @@ export const getPostApiOpenV1SongsDeleteUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:song`，满足任意一项即可。
  * @summary 删除歌单中的指定歌曲。
@@ -1563,6 +4206,74 @@ export const postApiOpenV1SongsDelete = async (
   })
 }
 
+export const getPostApiOpenV1SongsReorderUrl = () => {
+  return `/api/open/v1/songs/reorder`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:song`，满足任意一项即可。
+ * @summary 调整歌单中的歌曲顺序。
+ */
+export const postApiOpenV1SongsReorder = async (
+  postApiOpenV1SongsReorderBody?: string[],
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOpenV1SongsReorderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(postApiOpenV1SongsReorderBody),
+  })
+}
+
+export const getGetApiOpenV1StatsChannelProfileUrl = (params?: GetApiOpenV1StatsChannelProfileParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/stats/channel-profile?${stringifiedParams}`
+    : `/api/open/v1/stats/channel-profile`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:stats`，满足任意一项即可。
+ * @summary 获取频道资料与近期直播记录。
+ */
+export const getApiOpenV1StatsChannelProfile = async (
+  params?: GetApiOpenV1StatsChannelProfileParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPublicChannelProfile> => {
+  return vtsuruMutator<ResponseResultOfPublicChannelProfile>(getGetApiOpenV1StatsChannelProfileUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getGetApiOpenV1StatsGuardsUrl = (params?: GetApiOpenV1StatsGuardsParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -1578,7 +4289,7 @@ export const getGetApiOpenV1StatsGuardsUrl = (params?: GetApiOpenV1StatsGuardsPa
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:stats`，满足任意一项即可。
  * @summary 获取当前主播的大航海成员汇总与明细列表。
@@ -1593,12 +4304,63 @@ export const getApiOpenV1StatsGuards = async (
   })
 }
 
+export const getGetApiOpenV1StatsGuardsAllUrl = (params?: GetApiOpenV1StatsGuardsAllParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/stats/guards/all?${stringifiedParams}`
+    : `/api/open/v1/stats/guards/all`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:stats`，满足任意一项即可。
+ * @summary 获取舰队成员名单。
+ */
+export const getApiOpenV1StatsGuardsAll = async (
+  params?: GetApiOpenV1StatsGuardsAllParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfGuardMemberModel> => {
+  return vtsuruMutator<ResponseResultOfListOfGuardMemberModel>(getGetApiOpenV1StatsGuardsAllUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1StatsGuardsSummaryUrl = () => {
+  return `/api/open/v1/stats/guards/summary`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:stats`，满足任意一项即可。
+ * @summary 获取舰队统计摘要。
+ */
+export const getApiOpenV1StatsGuardsSummary = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfGuardStatsModel> => {
+  return vtsuruMutator<ResponseResultOfGuardStatsModel>(getGetApiOpenV1StatsGuardsSummaryUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getGetApiOpenV1StatsHistoryUrl = () => {
   return `/api/open/v1/stats/history`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:stats`，满足任意一项即可。
  * @summary 获取当前账号综合历史趋势数据（粉丝、大航海与开播统计）。
@@ -1629,10 +4391,10 @@ export const getGetApiOpenV1StatsOverviewUrl = (params?: GetApiOpenV1StatsOvervi
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:stats`，满足任意一项即可。
- * @summary 获取当前主播近期的公开直播统计概览。
+ * @summary 获取当前主播近期的直播统计概览。
  */
 export const getApiOpenV1StatsOverview = async (
   params?: GetApiOpenV1StatsOverviewParams,
@@ -1661,7 +4423,7 @@ export const getGetApiOpenV1StatsRankingsUrl = (params?: GetApiOpenV1StatsRankin
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:stats`，满足任意一项即可。
  * @summary 获取当前主播的弹幕榜、粉丝牌榜或点歌榜。
@@ -1676,12 +4438,31 @@ export const getApiOpenV1StatsRankings = async (
   })
 }
 
+export const getGetApiOpenV1TtsHealthUrl = () => {
+  return `/api/open/v1/tts/health`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:tts`、`write:tts`，满足任意一项即可。
+ * @summary 查询语音合成服务状态与可用提供商。
+ */
+export const getApiOpenV1TtsHealth = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseTtsHealth> => {
+  return vtsuruMutator<ResponseResultOfResponseTtsHealth>(getGetApiOpenV1TtsHealthUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getPostApiOpenV1TtsSynthesizeUrl = () => {
   return `/api/open/v1/tts/synthesize`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:tts`，满足任意一项即可。
  * @summary 调用站内语音合成（TTS）并返回音频文件流。
@@ -1689,7 +4470,7 @@ export const getPostApiOpenV1TtsSynthesizeUrl = () => {
 export const postApiOpenV1TtsSynthesize = async (
   ttsSynthesizeRequest?: TtsSynthesizeRequest,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
+): Promise<Blob> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -1704,7 +4485,7 @@ export const postApiOpenV1TtsSynthesize = async (
     }
     return headers
   }
-  return vtsuruMutator<void>(getPostApiOpenV1TtsSynthesizeUrl(), {
+  return vtsuruMutator<Blob>(getPostApiOpenV1TtsSynthesizeUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -1727,16 +4508,16 @@ export const getGetApiOpenV1TtsVoicesUrl = (params?: GetApiOpenV1TtsVoicesParams
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
- * API Key 作用域为 `write:tts`，满足任意一项即可。
- * @summary 获取可用的 TTS 语音合成提供商与音色列表。
+ * API Key 作用域为 `read:tts`、`write:tts`，满足任意一项即可。
+ * @summary 获取指定语音合成提供商的音色列表。
  */
 export const getApiOpenV1TtsVoices = async (
   params?: GetApiOpenV1TtsVoicesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
-  return vtsuruMutator<void>(getGetApiOpenV1TtsVoicesUrl(params), {
+): Promise<ResponseResultOfIReadOnlyListOfTtsVoiceInfo> => {
+  return vtsuruMutator<ResponseResultOfIReadOnlyListOfTtsVoiceInfo>(getGetApiOpenV1TtsVoicesUrl(params), {
     ...options,
     method: 'GET',
   })
@@ -1747,7 +4528,7 @@ export const getGetApiOpenV1VideoCollectUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:video_collect`，满足任意一项即可。
  * @summary 获取当前账号创建的全部视频征集表列表。
@@ -1761,12 +4542,48 @@ export const getApiOpenV1VideoCollect = async (
   })
 }
 
+export const getPostApiOpenV1VideoCollectUrl = () => {
+  return `/api/open/v1/video-collect`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:video_collect`，满足任意一项即可。
+ * @summary 创建视频征集表。
+ */
+export const postApiOpenV1VideoCollect = async (
+  requestVideoTable?: RequestVideoTable,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVideoCollectModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVideoCollectModel>(getPostApiOpenV1VideoCollectUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestVideoTable),
+  })
+}
+
 export const getGetApiOpenV1VideoCollectIdUrl = (id: string) => {
   return `/api/open/v1/video-collect/${id}`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:video_collect`，满足任意一项即可。
  * @summary 获取指定视频征集表的详情与投稿列表。
@@ -1781,12 +4598,76 @@ export const getApiOpenV1VideoCollectId = async (
   })
 }
 
+export const getPostApiOpenV1VideoCollectFinishUrl = (params?: PostApiOpenV1VideoCollectFinishParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/video-collect/finish?${stringifiedParams}`
+    : `/api/open/v1/video-collect/finish`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:video_collect`，满足任意一项即可。
+ * @summary 结束或重新开放视频征集。
+ */
+export const postApiOpenV1VideoCollectFinish = async (
+  params?: PostApiOpenV1VideoCollectFinishParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1VideoCollectFinishUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1VideoCollectRemoveVideoUrl = (params?: PostApiOpenV1VideoCollectRemoveVideoParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/video-collect/remove-video?${stringifiedParams}`
+    : `/api/open/v1/video-collect/remove-video`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:video_collect`，满足任意一项即可。
+ * @summary 从征集表移除指定视频。
+ */
+export const postApiOpenV1VideoCollectRemoveVideo = async (
+  params?: PostApiOpenV1VideoCollectRemoveVideoParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1VideoCollectRemoveVideoUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiOpenV1VideoCollectStatusUrl = () => {
   return `/api/open/v1/video-collect/status`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:video_collect`，满足任意一项即可。
  * @summary 更新指定征集稿件的审核状态。
@@ -1817,12 +4698,84 @@ export const postApiOpenV1VideoCollectStatus = async (
   })
 }
 
+export const getPostApiOpenV1VideoCollectStatusBatchUrl = () => {
+  return `/api/open/v1/video-collect/status/batch`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:video_collect`，满足任意一项即可。
+ * @summary 批量更新征集视频的审核状态。
+ */
+export const postApiOpenV1VideoCollectStatusBatch = async (
+  requestBatchSetStatus?: RequestBatchSetStatus,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchSetStatus> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchSetStatus>(getPostApiOpenV1VideoCollectStatusBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchSetStatus),
+  })
+}
+
+export const getPostApiOpenV1VideoCollectUpdateUrl = () => {
+  return `/api/open/v1/video-collect/update`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:video_collect`，满足任意一项即可。
+ * @summary 更新视频征集表。
+ */
+export const postApiOpenV1VideoCollectUpdate = async (
+  requestVideoTable?: RequestVideoTable,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVideoCollectModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVideoCollectModel>(getPostApiOpenV1VideoCollectUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestVideoTable),
+  })
+}
+
 export const getPostApiOpenV1VideoCollectWatchedUrl = () => {
   return `/api/open/v1/video-collect/watched`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:video_collect`，满足任意一项即可。
  * @summary 标记指定征集稿件是否已观看。
@@ -1858,7 +4811,7 @@ export const getPostApiOpenV1VotesUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:vote`，满足任意一项即可。
  * @summary 发起一个新的弹幕投票会话。
@@ -1894,7 +4847,7 @@ export const getGetApiOpenV1VotesActiveUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:vote`，满足任意一项即可。
  * @summary 获取当前进行中的弹幕投票会话。
@@ -1908,12 +4861,103 @@ export const getApiOpenV1VotesActive = async (
   })
 }
 
+export const getPostApiOpenV1VotesCastUrl = () => {
+  return `/api/open/v1/votes/cast`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 提交观众投票事件。
+ */
+export const postApiOpenV1VotesCast = async (
+  requestProcessVoteEvent?: RequestProcessVoteEvent,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesCastUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestProcessVoteEvent),
+  })
+}
+
+export const getGetApiOpenV1VotesConfigUrl = () => {
+  return `/api/open/v1/votes/config`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:vote`，满足任意一项即可。
+ * @summary 获取弹幕投票设置。
+ */
+export const getApiOpenV1VotesConfig = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfVoteConfig> => {
+  return vtsuruMutator<ResponseResultOfVoteConfig>(getGetApiOpenV1VotesConfigUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1VotesConfigUrl = () => {
+  return `/api/open/v1/votes/config`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 保存弹幕投票设置。
+ */
+export const postApiOpenV1VotesConfig = async (
+  voteConfig?: VoteConfig,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiOpenV1VotesConfigUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(voteConfig),
+  })
+}
+
 export const getPostApiOpenV1VotesEndUrl = () => {
   return `/api/open/v1/votes/end`
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:vote`，满足任意一项即可。
  * @summary 立即结束指定的弹幕投票会话。
@@ -1949,7 +4993,7 @@ export const getPostApiOpenV1VotesExtendUrl = () => {
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `write:vote`，满足任意一项即可。
  * @summary 延长当前进行中投票的剩余时间。
@@ -1995,7 +5039,7 @@ export const getGetApiOpenV1VotesHistoryUrl = (params?: GetApiOpenV1VotesHistory
 }
 
 /**
- * 认证要求：需要账号登录。
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
  *
  * API Key 作用域为 `read:vote`，满足任意一项即可。
  * @summary 获取历史弹幕投票记录列表。
@@ -2007,5 +5051,473 @@ export const getApiOpenV1VotesHistory = async (
   return vtsuruMutator<ResponseResultOfListOfResponseVoteSession>(getGetApiOpenV1VotesHistoryUrl(params), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1VotesOptionsMergeUrl = () => {
+  return `/api/open/v1/votes/options/merge`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 合并投票选项。
+ */
+export const postApiOpenV1VotesOptionsMerge = async (
+  requestMergeVoteOption?: RequestMergeVoteOption,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesOptionsMergeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestMergeVoteOption),
+  })
+}
+
+export const getPostApiOpenV1VotesOptionsRemoveUrl = () => {
+  return `/api/open/v1/votes/options/remove`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 移除投票选项。
+ */
+export const postApiOpenV1VotesOptionsRemove = async (
+  requestRemoveVoteOption?: RequestRemoveVoteOption,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesOptionsRemoveUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestRemoveVoteOption),
+  })
+}
+
+export const getPostApiOpenV1VotesPauseUrl = () => {
+  return `/api/open/v1/votes/pause`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 暂停当前投票。
+ */
+export const postApiOpenV1VotesPause = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesPauseUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1VotesResumeUrl = () => {
+  return `/api/open/v1/votes/resume`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 恢复当前投票。
+ */
+export const postApiOpenV1VotesResume = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesResumeUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOpenV1VotesTiebreakDrawUrl = () => {
+  return `/api/open/v1/votes/tiebreak/draw`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 从平票选项中随机抽取结果。
+ */
+export const postApiOpenV1VotesTiebreakDraw = async (
+  requestTiebreakDraw?: RequestTiebreakDraw,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesTiebreakDrawUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestTiebreakDraw),
+  })
+}
+
+export const getPostApiOpenV1VotesTiebreakOvertimeUrl = () => {
+  return `/api/open/v1/votes/tiebreak/overtime`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:vote`，满足任意一项即可。
+ * @summary 为平票选项开启加时投票。
+ */
+export const postApiOpenV1VotesTiebreakOvertime = async (
+  requestTiebreakOvertime?: RequestTiebreakOvertime,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoteSession> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoteSession>(getPostApiOpenV1VotesTiebreakOvertimeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestTiebreakOvertime),
+  })
+}
+
+export const getGetApiOpenV1WebhooksUrl = () => {
+  return `/api/open/v1/webhooks`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:webhook`，满足任意一项即可。
+ * @summary 获取回调地址列表及配额。
+ */
+export const getApiOpenV1Webhooks = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookEndpointListResponse> => {
+  return vtsuruMutator<ResponseResultOfWebhookEndpointListResponse>(getGetApiOpenV1WebhooksUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1WebhooksUrl = () => {
+  return `/api/open/v1/webhooks`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 创建回调地址并返回签名密钥。
+ */
+export const postApiOpenV1Webhooks = async (
+  createWebhookEndpointRequest?: CreateWebhookEndpointRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookSecretIssuedResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfWebhookSecretIssuedResponse>(getPostApiOpenV1WebhooksUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createWebhookEndpointRequest),
+  })
+}
+
+export const getPostApiOpenV1WebhooksDeleteUrl = () => {
+  return `/api/open/v1/webhooks/delete`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 删除回调地址。
+ */
+export const postApiOpenV1WebhooksDelete = async (
+  endpointRequest?: EndpointRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiOpenV1WebhooksDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(endpointRequest),
+  })
+}
+
+export const getGetApiOpenV1WebhooksDeliveriesUrl = (params?: GetApiOpenV1WebhooksDeliveriesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/webhooks/deliveries?${stringifiedParams}`
+    : `/api/open/v1/webhooks/deliveries`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:webhook`，满足任意一项即可。
+ * @summary 查询回调投递记录。
+ */
+export const getApiOpenV1WebhooksDeliveries = async (
+  params?: GetApiOpenV1WebhooksDeliveriesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookDeliveryLogListResponse> => {
+  return vtsuruMutator<ResponseResultOfWebhookDeliveryLogListResponse>(getGetApiOpenV1WebhooksDeliveriesUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1WebhooksPingUrl = () => {
+  return `/api/open/v1/webhooks/ping`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 向回调地址发送测试事件。
+ */
+export const postApiOpenV1WebhooksPing = async (
+  endpointRequest?: EndpointRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookPingResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfWebhookPingResponse>(getPostApiOpenV1WebhooksPingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(endpointRequest),
+  })
+}
+
+export const getPostApiOpenV1WebhooksToggleUrl = () => {
+  return `/api/open/v1/webhooks/toggle`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 启用或停用回调地址。
+ */
+export const postApiOpenV1WebhooksToggle = async (
+  toggleRequest?: ToggleRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookEndpointInfo> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfWebhookEndpointInfo>(getPostApiOpenV1WebhooksToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleRequest),
+  })
+}
+
+export const getPostApiOpenV1WebhooksUpdateUrl = () => {
+  return `/api/open/v1/webhooks/update`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 更新回调地址及订阅设置。
+ */
+export const postApiOpenV1WebhooksUpdate = async (
+  updateWebhookEndpointRequest?: UpdateWebhookEndpointRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWebhookEndpointInfo> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfWebhookEndpointInfo>(getPostApiOpenV1WebhooksUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateWebhookEndpointRequest),
+  })
+}
+
+export const getGetApiOpenV1WsSessionsUrl = () => {
+  return `/api/open/v1/ws/sessions`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:webhook`，满足任意一项即可。
+ * @summary 获取当前账号的实时连接列表。
+ */
+export const getApiOpenV1WsSessions = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfWsSessionListResponse> => {
+  return vtsuruMutator<ResponseResultOfWsSessionListResponse>(getGetApiOpenV1WsSessionsUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1WsSessionsKickUrl = () => {
+  return `/api/open/v1/ws/sessions/kick`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:webhook`，满足任意一项即可。
+ * @summary 断开指定实时连接。
+ */
+export const postApiOpenV1WsSessionsKick = async (
+  kickRequest?: KickRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiOpenV1WsSessionsKickUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kickRequest),
   })
 }

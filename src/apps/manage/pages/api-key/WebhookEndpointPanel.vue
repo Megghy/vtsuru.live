@@ -127,6 +127,16 @@ defineExpose({
   openDeliveries,
 })
 
+const DISABLED_REASON_LABELS: Record<string, string> = {
+  ssrf_blocked: '目标地址受安全策略限制，已自动停用',
+  endpoint_gone: '接收端返回 410，已自动停用',
+  circuit_breaker: '连续投递失败过多，已自动停用',
+}
+
+function formatDisabledReason(reason: string): string {
+  return DISABLED_REASON_LABELS[reason] ?? '已停用'
+}
+
 function formatTime(ts?: number | null) {
   if (!ts) return '从未'
   const normalized = ts < 1e12 ? ts * 1000 : ts
@@ -142,10 +152,10 @@ function circuitBadge(item: WebhookEndpointInfo): {
   }
   if (item.circuitState === 'open') {
     const cd = item.cooldownRemainingSec > 0 ? ` (${item.cooldownRemainingSec}s)` : ''
-    return { label: `熔断冷却${cd}`, variant: 'destructive' }
+    return { label: `暂停冷却${cd}`, variant: 'destructive' }
   }
   if (item.circuitState === 'half_open') {
-    return { label: '半开探测', variant: 'warning' }
+    return { label: '恢复探测', variant: 'warning' }
   }
   return { label: '运行中', variant: 'success' }
 }
@@ -241,13 +251,13 @@ async function handlePing(item: WebhookEndpointInfo) {
     const res = await pingWebhookEndpoint(item.id)
     lastPingByEndpoint.value = { ...lastPingByEndpoint.value, [item.id]: res }
     if (res.ok) {
-      toast.success(`Ping 连通成功 (HTTP ${res.statusCode ?? 200} · ${res.durationMs} ms)`)
+      toast.success(`连通测试通过 (HTTP ${res.statusCode ?? 200} · ${res.durationMs} ms)`)
     } else {
-      toast.error(`Ping 失败：${res.errorMessage || (res.statusCode ? `HTTP ${res.statusCode}` : '无响应')}`)
+      toast.error(`连通测试失败：${res.errorMessage || (res.statusCode ? `HTTP ${res.statusCode}` : '无响应')}`)
     }
     emit('refresh')
   } catch (err) {
-    toast.error(getUserErrorMessage(err, 'Ping 测试失败'))
+    toast.error(getUserErrorMessage(err, '连通测试失败'))
   } finally {
     pingingId.value = null
   }
@@ -262,7 +272,7 @@ async function handlePing(item: WebhookEndpointInfo) {
     >
       <AlertTriangle class="size-4" />
       <AlertDescription class="text-xs">
-        出站安全中继当前未就绪，外部 Webhook 实时投递处于阻断保护状态。
+        Webhook 投递通道暂不可用，外部推送已暂停。
       </AlertDescription>
     </Alert>
 
@@ -333,7 +343,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                     >
                       {{
                         item.deliveryMode === 'batch'
-                          ? `微批 ${item.batchWindowMs}ms / ≤${item.maxBatchSize}条`
+                          ? `批量 · ${item.batchWindowMs}ms / 最多 ${item.maxBatchSize} 条`
                           : '单条即时'
                       }}
                     </Badge>
@@ -346,7 +356,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                       size="xs"
                       class="tabular-nums"
                     >
-                      双签宽限至 {{ formatTime(item.prevSecretExpiresAt) }}
+                      旧密钥过渡至 {{ formatTime(item.prevSecretExpiresAt) }}
                     </Badge>
                   </div>
 
@@ -367,7 +377,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                     </span>
                     <span v-if="item.queueDepth > 0">队列待发：{{ item.queueDepth }}</span>
                     <span v-if="item.droppedEvents > 0" class="text-destructive">
-                      背压丢弃：{{ item.droppedEvents }}
+                      队列丢弃：{{ item.droppedEvents }}
                     </span>
                     <span>
                       最近投递：{{ formatTime(item.lastDeliveryAt) }}
@@ -381,7 +391,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                     v-if="item.disabledReason"
                     class="text-[11px] text-destructive break-all"
                   >
-                    停用原因：{{ item.disabledReason }}
+                    停用原因：{{ formatDisabledReason(item.disabledReason) }}
                   </div>
                   <div
                     v-else-if="item.lastErrorMessage"
@@ -398,7 +408,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                       :variant="lastPingByEndpoint[item.id].ok ? 'success' : 'destructive'"
                       size="xs"
                     >
-                      Ping {{ lastPingByEndpoint[item.id].ok ? '成功' : '失败' }}
+                      {{ lastPingByEndpoint[item.id].ok ? '连通正常' : '连通失败' }}
                     </Badge>
                     <span v-if="lastPingByEndpoint[item.id].statusCode != null">
                       HTTP {{ lastPingByEndpoint[item.id].statusCode }}
@@ -423,7 +433,7 @@ async function handlePing(item: WebhookEndpointInfo) {
                       class="size-3.5 mr-1"
                       :class="{ 'animate-pulse': pingingId === item.id }"
                     />
-                    Ping
+                    测试连通
                   </Button>
 
                   <Button
@@ -518,12 +528,12 @@ async function handlePing(item: WebhookEndpointInfo) {
         <DialogHeader>
           <DialogTitle>轮换签名密钥「{{ rotatingTarget?.name }}」</DialogTitle>
           <DialogDescription class="text-xs">
-            宽限期内请求头 <code class="font-mono">X-VTsuru-Signature</code> 同时携带新旧两个 <code class="font-mono">v1=</code> 签名，便于接收端平滑切换。
+            过渡期内请求头 <code class="font-mono">X-VTsuru-Signature</code> 会同时附带新旧两个 <code class="font-mono">v1</code> 签名，便于接收端平滑切换。
           </DialogDescription>
         </DialogHeader>
 
         <FormField
-          label="旧密钥平滑宽限期"
+          label="旧密钥过渡期"
           class="py-1"
         >
           <ToggleGroup

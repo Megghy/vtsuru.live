@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Copy,
+  ExternalLink,
   KeyRound,
   Pause,
   Pencil,
@@ -96,8 +97,13 @@ const REJECT_REASON_LABELS: Record<string, string> = {
   disabled: '密钥已暂停',
   ip_not_allowed: 'IP 不在白名单',
   rate_limited: '超出频率限制',
-  scope_denied: '作用域不足',
-  policy_denied: '写策略受限',
+  scope_denied: '权限不足',
+  policy_denied: '策略限制',
+  unauthorized: '凭据无效或已过期',
+  api_key_required: '需使用 API Key',
+  email_unverified: '邮箱未验证',
+  invalid_query: '连接参数无效',
+  quota_exceeded: '连接数已达上限',
 }
 
 const activeTab = useRouteQueryParam('tab', 'api-keys', { transform: String })
@@ -180,6 +186,11 @@ const groupedScopes = computed(() => {
 const readScopes = computed(() => mergedScopes.value.filter((item) => item.category === 'read'))
 
 const httpOpenBaseUrl = computed(() => `${getApiBaseUrl().replace(/\/+$/, '')}/open/v1`)
+const openApiSpecUrl = computed(() => {
+  const apiBase = getApiBaseUrl().replace(/\/+$/, '')
+  const origin = apiBase.replace(/\/api$/i, '')
+  return `${origin}/swagger/open-v1/swagger.json`
+})
 const wsEndpointUrl = computed(() => {
   const base = getApiBaseUrl().replace(/\/+$/, '')
   const wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:')
@@ -356,17 +367,17 @@ async function handleSaveKey() {
     return
   }
   if (selectedScopes.value.length === 0) {
-    toast.error('请至少选择一项权限作用域')
+    toast.error('请至少选择一项权限')
     return
   }
   const limit = Number(rateLimitPerMinute.value)
   if (!Number.isFinite(limit) || limit < 1 || limit > 6000) {
-    toast.error('频率限制须在 1 至 6000 次/分钟之间')
+    toast.error('频率上限须在 1 至 6000 次/分钟之间')
     return
   }
   const pointCap = enableMaxPointAdjust.value ? Number(maxPointAdjust.value) : null
   if (pointCap !== null && (!Number.isFinite(pointCap) || pointCap <= 0)) {
-    toast.error('单次积分调整上限须大于 0')
+    toast.error('单次调整上限须大于 0')
     return
   }
 
@@ -596,28 +607,46 @@ function statusBadgeVariant(code: number) {
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           <div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
             <div class="min-w-0 space-y-0.5">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-[11px] font-semibold text-muted-foreground">HTTP 开放接口</span>
-                <code class="text-[11px] font-mono text-muted-foreground">Bearer vts_...</code>
+                <code class="text-[11px] font-mono text-muted-foreground">Bearer / X-API-Key</code>
               </div>
               <code class="block text-xs font-mono text-foreground truncate">{{ httpOpenBaseUrl }}/*</code>
             </div>
-            <SimpleTooltip content="复制 HTTP 接口前缀">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="复制 HTTP 接口前缀"
-                @click="copyToClipboard(httpOpenBaseUrl, '已复制 HTTP 接口地址')"
-              >
-                <Copy class="size-3.5" />
-              </Button>
-            </SimpleTooltip>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <SimpleTooltip content="打开 OpenAPI 描述文件">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="打开 OpenAPI 描述文件"
+                  as-child
+                >
+                  <a
+                    :href="openApiSpecUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink class="size-3.5" />
+                  </a>
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="复制接口前缀">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="复制接口前缀"
+                  @click="copyToClipboard(httpOpenBaseUrl, '已复制接口地址')"
+                >
+                  <Copy class="size-3.5" />
+                </Button>
+              </SimpleTooltip>
+            </div>
           </div>
 
           <div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
             <div class="min-w-0 space-y-0.5">
               <div class="flex items-center gap-1.5">
-                <span class="text-[11px] font-semibold text-muted-foreground">WebSocket 实时流</span>
+                <span class="text-[11px] font-semibold text-muted-foreground">WebSocket 实时事件流</span>
                 <Badge
                   variant="secondary"
                   size="xs"
@@ -628,12 +657,12 @@ function statusBadgeVariant(code: number) {
               </div>
               <code class="block text-xs font-mono text-foreground truncate">{{ wsEndpointUrl }}</code>
             </div>
-            <SimpleTooltip content="复制 WebSocket 端点地址">
+            <SimpleTooltip content="复制 WebSocket 地址">
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="复制 WebSocket 端点地址"
-                @click="copyToClipboard(wsEndpointUrl, '已复制 WebSocket 端点地址')"
+                aria-label="复制 WebSocket 地址"
+                @click="copyToClipboard(wsEndpointUrl, '已复制 WebSocket 地址')"
               >
                 <Copy class="size-3.5" />
               </Button>
@@ -714,7 +743,7 @@ function statusBadgeVariant(code: number) {
                       </div>
 
                       <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground tabular-nums">
-                        <span>限流：{{ item.rateLimitPerMinute }} 次/分</span>
+                        <span>频率上限：{{ item.rateLimitPerMinute }} 次/分钟</span>
                         <span>
                           IP 白名单：{{ item.allowedIps.length > 0 ? `${item.allowedIps.length} 条` : '不限' }}
                         </span>
@@ -777,7 +806,7 @@ function statusBadgeVariant(code: number) {
                             <AlertDialogHeader>
                               <AlertDialogTitle>轮换 API Key「{{ item.name }}」？</AlertDialogTitle>
                               <AlertDialogDescription class="text-xs">
-                                将生成新的明文密钥，旧密钥立即失效并断开关联 WebSocket 连接；权限作用域与策略完整保留。
+                                将生成新的明文密钥，旧密钥立即失效并断开关联 WebSocket 连接，权限范围与策略配置保持不变。
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -885,7 +914,7 @@ function statusBadgeVariant(code: number) {
 
           <div class="space-y-2.5">
             <div class="flex-between">
-              <span class="text-xs font-semibold text-foreground">权限作用域（已选 {{ selectedScopes.length }}）</span>
+              <span class="text-xs font-semibold text-foreground">权限范围（已选 {{ selectedScopes.length }}）</span>
               <div class="flex items-center gap-2">
                 <Button
                   variant="ghost"
@@ -974,7 +1003,7 @@ function statusBadgeVariant(code: number) {
               v-if="hasWritePointScope"
               class="space-y-2.5 p-3 rounded-lg border border-border/80 bg-muted/15"
             >
-              <div class="text-xs font-medium text-foreground">积分写策略（write:point）</div>
+              <div class="text-xs font-medium text-foreground">积分调整限制</div>
               <SettingRow
                 v-model="allowPointDeduct"
                 type="switch"
@@ -985,11 +1014,11 @@ function statusBadgeVariant(code: number) {
                 v-model="enableMaxPointAdjust"
                 type="switch"
                 variant="compact"
-                title="限制单次积分变动上限"
+                title="限制单次调整上限"
               />
               <FormField
                 v-if="enableMaxPointAdjust"
-                label="单次最大变动绝对值"
+                label="单次调整上限"
               >
                 <NumberField
                   v-model="maxPointAdjust"
@@ -1084,9 +1113,9 @@ function statusBadgeVariant(code: number) {
         class="w-full sm:max-w-xl flex flex-col"
       >
         <SheetHeader>
-          <SheetTitle>API 调用审计日志</SheetTitle>
+          <SheetTitle>API 调用日志</SheetTitle>
           <SheetDescription class="text-xs">
-            最近 30 天开放接口与 WebSocket 握手明细（总计 {{ auditTotal }} 次，失败 {{ auditFailedCount }} 次）
+            最近 30 天开放接口与 WebSocket 连接记录（共 {{ auditTotal }} 次，失败 {{ auditFailedCount }} 次）
           </SheetDescription>
         </SheetHeader>
 

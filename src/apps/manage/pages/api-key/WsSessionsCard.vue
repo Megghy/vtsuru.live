@@ -108,7 +108,7 @@ async function handleKick(session: WsSessionInfo) {
 
         <Empty
           v-else-if="props.sessions.length === 0"
-          description="当前无在线外部 WebSocket 连接"
+          description="当前无在线 WebSocket 连接"
         />
 
         <div
@@ -147,14 +147,14 @@ async function handleKick(session: WsSessionInfo) {
                 <span :class="{ 'text-destructive font-medium': session.droppedFrames > 0 }">
                   丢帧：{{ session.droppedFrames }}
                 </span>
-                <span>最新序号：#{{ session.lastSeq }}</span>
+                <span>最新事件序号：#{{ session.lastSeq }}</span>
               </div>
             </div>
 
             <div class="shrink-0">
               <Popconfirm
                 title="断开该 WebSocket 连接？"
-                description="客户端若启用自动重连且密钥仍有效，可能会重新建立连接。"
+                description="若客户端启用了自动重连且密钥仍有效，可能会再次连接。"
                 positive-text="断开"
                 align="end"
                 @confirm="handleKick(session)"

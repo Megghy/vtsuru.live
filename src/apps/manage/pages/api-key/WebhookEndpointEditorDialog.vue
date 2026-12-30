@@ -42,7 +42,7 @@ const emit = defineEmits<{
 const name = ref('')
 const url = ref('')
 const deliveryMode = ref<WebhookDeliveryMode>('batch')
-const batchWindowMs = ref<number>(200)
+const batchWindowMs = ref<number>(80)
 const maxBatchSize = ref<number>(50)
 
 const subscriptionMode = ref<'all' | 'custom'>('all')
@@ -69,7 +69,7 @@ watch(
       name.value = item.name
       url.value = item.url
       deliveryMode.value = item.deliveryMode
-      batchWindowMs.value = item.batchWindowMs || 200
+      batchWindowMs.value = item.batchWindowMs ?? 80
       maxBatchSize.value = item.maxBatchSize || 50
 
       const types = item.filter?.eventTypes ?? ['*']
@@ -94,7 +94,7 @@ watch(
       name.value = ''
       url.value = ''
       deliveryMode.value = 'batch'
-      batchWindowMs.value = 200
+      batchWindowMs.value = 80
       maxBatchSize.value = 50
       subscriptionMode.value = 'all'
       selectedEventTypes.value = ['superchat.created', 'guard.purchased', 'gift.sent']
@@ -141,34 +141,34 @@ function handleConfirm() {
 
   const trimmedUrl = url.value.trim()
   if (!trimmedUrl) {
-    toast.error('请填写接收 URL')
+    toast.error('请填写接收地址')
     return
   }
   try {
     const parsed = new URL(trimmedUrl)
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      toast.error('URL 协议须为 HTTPS 或 HTTP')
+      toast.error('接收地址须以 https:// 或 http:// 开头')
       return
     }
   } catch {
-    toast.error('URL 格式无效')
+    toast.error('接收地址格式无效')
     return
   }
 
   if (subscriptionMode.value === 'custom' && selectedEventTypes.value.length === 0) {
-    toast.error('请至少勾选一种事件类型')
+    toast.error('请至少选择一种事件类型')
     return
   }
 
-  const windowMs = Math.round(Number(batchWindowMs.value) || 200)
-  const batchSize = Math.round(Number(maxBatchSize.value) || 50)
+  const windowMs = Math.round(Number(batchWindowMs.value))
+  const batchSize = Math.round(Number(maxBatchSize.value))
   if (deliveryMode.value === 'batch') {
-    if (windowMs < 50 || windowMs > 10000) {
-      toast.error('攒批窗口须在 50 至 10000 毫秒之间')
+    if (!Number.isFinite(windowMs) || windowMs < 0 || windowMs > 500) {
+      toast.error('聚合窗口须在 0 至 500 毫秒之间')
       return
     }
-    if (batchSize < 1 || batchSize > 200) {
-      toast.error('单批条数须在 1 至 200 之间')
+    if (!Number.isFinite(batchSize) || batchSize < 1 || batchSize > 100) {
+      toast.error('单批条数须在 1 至 100 条之间')
       return
     }
   }
@@ -180,8 +180,8 @@ function handleConfirm() {
   }
 
   const minMedal = enableMinMedal.value ? Math.round(Number(minMedalLevel.value)) : null
-  if (minMedal !== null && (!Number.isFinite(minMedal) || minMedal < 1 || minMedal > 100)) {
-    toast.error('粉丝牌等级须在 1 至 100 之间')
+  if (minMedal !== null && (!Number.isFinite(minMedal) || minMedal < 1 || minMedal > 120)) {
+    toast.error('粉丝牌等级须在 1 至 120 之间')
     return
   }
 
@@ -236,14 +236,14 @@ function handleConfirm() {
               class="w-full grid grid-cols-2"
               @update:model-value="(val) => { if (val === 'batch' || val === 'single') deliveryMode = val }"
             >
-              <ToggleGroupItem value="batch">微批合并</ToggleGroupItem>
+              <ToggleGroupItem value="batch">批量合并</ToggleGroupItem>
               <ToggleGroupItem value="single">单条即时</ToggleGroupItem>
             </ToggleGroup>
           </FormField>
         </div>
 
         <FormField
-          label="接收 URL"
+          label="接收地址"
           required
         >
           <Input
@@ -258,25 +258,27 @@ function handleConfirm() {
           class="grid grid-cols-2 gap-2"
         >
           <FormField
-            label="攒批窗口 (ms)"
+            label="聚合窗口 (ms)"
+            description="0 至 500 毫秒"
             class="min-w-0"
           >
             <NumberField
               v-model="batchWindowMs"
-              :min="50"
-              :max="10000"
-              :step="50"
+              :min="0"
+              :max="500"
+              :step="20"
             />
           </FormField>
 
           <FormField
-            label="单批最大条数"
+            label="单批条数上限"
+            description="1 至 100 条"
             class="min-w-0"
           >
             <NumberField
               v-model="maxBatchSize"
               :min="1"
-              :max="200"
+              :max="100"
               :step="10"
             />
           </FormField>
@@ -293,8 +295,8 @@ function handleConfirm() {
               size="xs"
               @update:model-value="(val) => { if (val === 'all' || val === 'custom') subscriptionMode = val }"
             >
-              <ToggleGroupItem value="all">全部事件 (*)</ToggleGroupItem>
-              <ToggleGroupItem value="custom">按类型勾选</ToggleGroupItem>
+              <ToggleGroupItem value="all">全部事件</ToggleGroupItem>
+              <ToggleGroupItem value="custom">按类型选择</ToggleGroupItem>
             </ToggleGroup>
           </div>
 
@@ -321,7 +323,7 @@ function handleConfirm() {
                   variant="secondary"
                   size="xs"
                 >
-                  高优
+                  优先保护
                 </Badge>
               </div>
             </label>
@@ -399,7 +401,7 @@ function handleConfirm() {
                 v-model="minMedalLevel"
                 :disabled="!enableMinMedal"
                 :min="1"
-                :max="100"
+                :max="120"
                 :step="1"
               />
             </div>
@@ -407,11 +409,11 @@ function handleConfirm() {
 
           <FormField
             label="弹幕文本前缀过滤"
-            description="多个前缀用逗号分隔（如 点歌, #打卡），留空表示不限"
+            description="多个前缀用逗号分隔，留空不限制"
           >
             <Input
               v-model="textPrefixesInput"
-              placeholder="留空不限制文本前缀"
+              placeholder="例如：点歌, #打卡"
             />
           </FormField>
         </div>

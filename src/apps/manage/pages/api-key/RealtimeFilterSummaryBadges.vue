@@ -95,7 +95,7 @@ const guardLevelText = computed(() => {
       variant="outline"
       size="xs"
     >
-      需佩戴粉丝牌
+      需佩戴本房粉丝牌
     </Badge>
     <Badge
       v-if="filter.textPrefixes?.length"
@@ -103,7 +103,7 @@ const guardLevelText = computed(() => {
       size="xs"
       class="font-mono"
     >
-      前缀: {{ filter.textPrefixes.join(' / ') }}
+      前缀：{{ filter.textPrefixes.join(' / ') }}
     </Badge>
   </div>
 </template>

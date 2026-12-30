@@ -4,6 +4,7 @@ import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import {
+  FALLBACK_EVENT_TYPE_OPTIONS,
   listWebhookDeliveries,
   type WebhookDeliveryLogItem,
   type WebhookEndpointInfo,
@@ -39,6 +40,16 @@ const onlyFailed = ref(false)
 const items = ref<WebhookDeliveryLogItem[]>([])
 const totalFailed = ref(0)
 let loadGen = 0
+
+const EVENT_SUMMARY_LABELS = new Map<string, string>([
+  ['batch', '批量事件'],
+  ['webhook.ping', '连通测试'],
+  ...FALLBACK_EVENT_TYPE_OPTIONS.map((item) => [item.type, item.label] as [string, string]),
+])
+
+function formatEventSummary(summary: string): string {
+  return EVENT_SUMMARY_LABELS.get(summary) ?? summary
+}
 
 function formatTime(ts?: number | null) {
   if (!ts) return '—'
@@ -107,7 +118,7 @@ watch(
       <SheetHeader>
         <SheetTitle>Webhook 投递记录</SheetTitle>
         <SheetDescription class="text-xs">
-          最近投递流水与异常响应（累计失败 {{ totalFailed }} 次）
+          最近投递记录（累计失败 {{ totalFailed }} 次）
         </SheetDescription>
       </SheetHeader>
 
@@ -180,7 +191,7 @@ watch(
               >
                 {{ item.statusCode != null ? `HTTP ${item.statusCode}` : item.isSuccess ? '成功' : '失败' }}
               </Badge>
-              <span class="text-xs font-medium text-foreground">{{ item.eventTypeSummary }}</span>
+              <span class="text-xs font-medium text-foreground">{{ formatEventSummary(item.eventTypeSummary) }}</span>
               <Badge
                 variant="secondary"
                 size="xs"
@@ -203,7 +214,7 @@ watch(
           </div>
 
           <div class="text-[11px] font-mono text-muted-foreground break-all">
-            Delivery ID: {{ item.deliveryId }}
+            投递编号：{{ item.deliveryId }}
           </div>
 
           <div
