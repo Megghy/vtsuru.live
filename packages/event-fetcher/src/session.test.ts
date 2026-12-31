@@ -151,14 +151,16 @@ const openLiveFetch: typeof fetch = async (url) => {
   return jsonResponse({ code: 200 })
 }
 
+const waitFor = <T>(callback: () => T | Promise<T>) => vi.waitFor(callback, { interval: 2 })
+
 describe('event fetcher session', () => {
   it('connects open live, uploads raw frames, logs activity, and restarts when the room code changes', async () => {
     const harness = createHarness(openLiveFetch)
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(1))
+    await waitFor(() => expect(harness.lives).toHaveLength(1))
     harness.lives[0].raw?.('{"cmd":"LIVE_OPEN_PLATFORM_DM"}')
     harness.timers.find((timer) => timer.ms === 1_000)?.fn()
-    await vi.waitFor(() => expect(harness.invokes).toHaveLength(1))
+    await waitFor(() => expect(harness.invokes).toHaveLength(1))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(decodeClientUpload(harness.invokes[0]).Events).toEqual(['{"cmd":"LIVE_OPEN_PLATFORM_DM"}'])
     expect(harness.logs).toContain('已连接至 VTsuru 服务器')
@@ -168,7 +170,7 @@ describe('event fetcher session', () => {
     harness.lives[0].raw?.('next')
     harness.setUploadResponse({ Success: true, Message: 'room-b', Version: '1.0.0.0', EventCount: 0 })
     harness.timers.find((timer) => timer.ms === 1_000)?.fn()
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(2))
+    await waitFor(() => expect(harness.lives).toHaveLength(2))
     expect(harness.lives[0].stop).toHaveBeenCalled()
     await fetcher.stop()
   })
@@ -176,18 +178,18 @@ describe('event fetcher session', () => {
   it('restarts open live when the heartbeat is no longer accepted', async () => {
     const harness = createHarness(openLiveFetch)
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.timers.some((timer) => timer.ms === 20_000)).toBe(true))
+    await waitFor(() => expect(harness.timers.some((timer) => timer.ms === 20_000)).toBe(true))
     harness.timers.find((timer) => timer.ms === 20_000)?.fn()
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(2))
+    await waitFor(() => expect(harness.lives).toHaveLength(2))
     await fetcher.stop()
   })
 
   it('restarts live with fresh auth when the live websocket reports connection loss', async () => {
     const harness = createHarness(openLiveFetch)
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.lives[0]?.lost).toBeDefined())
+    await waitFor(() => expect(harness.lives[0]?.lost).toBeDefined())
     harness.lives[0].lost?.('WebSocket 断开后未能自动恢复')
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(2))
+    await waitFor(() => expect(harness.lives).toHaveLength(2))
     expect(harness.lives[0].stop).toHaveBeenCalled()
     expect(harness.logs.some((line) => line.includes('弹幕连接断开'))).toBe(true)
     await fetcher.stop()
@@ -228,7 +230,7 @@ describe('event fetcher session', () => {
       return live
     }
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(tried).toEqual(['wss://bad.example/sub', 'wss://good.example/sub']))
+    await waitFor(() => expect(tried).toEqual(['wss://bad.example/sub', 'wss://good.example/sub']))
     expect(harness.lives[0].stop).toHaveBeenCalled()
     expect(harness.lives[1].stop).not.toHaveBeenCalled()
     await fetcher.stop()
@@ -237,20 +239,20 @@ describe('event fetcher session', () => {
   it('reconnects hub after close, keeps live session buffering, and resends ConnectFinished on auto-reconnect', async () => {
     const harness = createHarness(openLiveFetch)
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(1))
+    await waitFor(() => expect(harness.lives).toHaveLength(1))
 
     harness.hubs[0].emitReconnected()
     expect(harness.hubs[0].sent.filter((item) => item.method === 'ConnectFinished')).toHaveLength(2)
 
     harness.hubs[0].emitClose(new Error('network down'))
     harness.lives[0].raw?.('{"cmd":"BUFFERED_DM"}')
-    await vi.waitFor(() => expect(harness.hubs).toHaveLength(2))
-    await vi.waitFor(() => expect(harness.hubs[1].state).toBe('connected'))
+    await waitFor(() => expect(harness.hubs).toHaveLength(2))
+    await waitFor(() => expect(harness.hubs[1].state).toBe('connected'))
     expect(harness.urls[1]).toContain('https://failover-api.vtsuru.suki.club/hub/event-fetcher?token=token')
     expect(harness.lives).toHaveLength(1)
 
     harness.timers.find((timer) => timer.ms === 1_000)?.fn()
-    await vi.waitFor(() => expect(harness.invokes).toHaveLength(1))
+    await waitFor(() => expect(harness.invokes).toHaveLength(1))
     expect(decodeClientUpload(harness.invokes[0]).Events).toEqual(['{"cmd":"BUFFERED_DM"}'])
     await fetcher.stop()
   })
@@ -288,8 +290,8 @@ describe('event fetcher session', () => {
       return hub
     }
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.hubs.some((hub) => hub.state === 'connected')).toBe(true))
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(1))
+    await waitFor(() => expect(harness.hubs.some((hub) => hub.state === 'connected')).toBe(true))
+    await waitFor(() => expect(harness.lives).toHaveLength(1))
     expect(harness.urls[0]).toContain('https://api.vtsuru.suki.club/hub/event-fetcher?token=token')
     expect(harness.urls.at(-1)).toContain('https://failover-api.vtsuru.suki.club/hub/event-fetcher?token=token')
     await fetcher.stop()
@@ -298,8 +300,8 @@ describe('event fetcher session', () => {
   it('reports and logs an unbound account without opening a live socket', async () => {
     const harness = createHarness(async () => jsonResponse({ code: 200, data: { biliAuthCode: null } }))
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.timers.some((timer) => timer.ms === 1_000)).toBe(true))
-    await vi.waitFor(() => {
+    await waitFor(() => expect(harness.timers.some((timer) => timer.ms === 1_000)).toBe(true))
+    await waitFor(() => {
       harness.timers.find((timer) => timer.ms === 1_000)?.fn()
       const uploaded = harness.invokes.at(-1)
       expect(uploaded && decodeClientUpload(uploaded).Error[ErrorCodes.ACCOUNT_NOT_BIND]).toContain('尚未绑定')
@@ -348,7 +350,7 @@ describe('event fetcher session', () => {
       return live
     }
     const fetcher = startFetcher({ token: 'token', cookie: 'SESSDATA=abc' }, harness.deps)
-    await vi.waitFor(() => expect(auths).toHaveLength(1))
+    await waitFor(() => expect(auths).toHaveLength(1))
     expect(auths[0]).toMatchObject({ type: 'direct', roomId: 8, token: 'room-token', uid: 99 })
     await fetcher.stop()
   })
@@ -371,7 +373,7 @@ describe('event fetcher session', () => {
       return new Response('{"code":0}', { status: 200 })
     })
     const fetcher = startFetcher({ token: 'token', cookie: 'SESSDATA=abc' }, harness.deps)
-    await vi.waitFor(() => expect(harness.hubs).toHaveLength(1))
+    await waitFor(() => expect(harness.hubs).toHaveLength(1))
     const result = await harness.hubs[0].handlers.get('Request')?.(
       'https://api.bilibili.com/x/relation/stat?vmid=1',
       'GET',
@@ -385,8 +387,8 @@ describe('event fetcher session', () => {
   it('registers Finished, ConnectClient, and Standby handlers and ignores stale hub Disconnect events', async () => {
     const harness = createHarness(openLiveFetch)
     const fetcher = startFetcher({ token: 'token' }, harness.deps)
-    await vi.waitFor(() => expect(harness.hubs).toHaveLength(1))
-    await vi.waitFor(() => expect(harness.lives).toHaveLength(1))
+    await waitFor(() => expect(harness.hubs).toHaveLength(1))
+    await waitFor(() => expect(harness.lives).toHaveLength(1))
 
     expect(harness.hubs[0].handlers.has('Finished')).toBe(true)
     expect(harness.hubs[0].handlers.has('ConnectClient')).toBe(true)
@@ -397,8 +399,8 @@ describe('event fetcher session', () => {
 
     // Move to a second active hub, then fire Disconnect on the stale first hub
     harness.hubs[0].emitClose(new Error('network drop'))
-    await vi.waitFor(() => expect(harness.hubs).toHaveLength(2))
-    await vi.waitFor(() => expect(harness.hubs[1].state).toBe('connected'))
+    await waitFor(() => expect(harness.hubs).toHaveLength(2))
+    await waitFor(() => expect(harness.hubs[1].state).toBe('connected'))
 
     await harness.hubs[0].handlers.get('Disconnect')?.('旧连接清理')
     expect(harness.lives[0].stop).not.toHaveBeenCalled()

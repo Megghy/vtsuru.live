@@ -145,9 +145,15 @@ describe('fans-viewer 粉丝查看相关接口与工具', () => {
     ]
 
     const progressLogs: Array<{ done: number; total: number }> = []
-    await batchFetchFollowerStats(items, (done, total) => {
-      progressLogs.push({ done, total })
-    })
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    await batchFetchFollowerStats(
+      items,
+      (done, total) => {
+        progressLogs.push({ done, total })
+      },
+      2,
+      0,
+    )
 
     expect(items[0].statLoaded).toBe(true)
     expect(items[0].followerCount).toBe(250000)

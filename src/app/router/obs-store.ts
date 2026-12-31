@@ -487,5 +487,24 @@ export default {
         forceReload: true,
       },
     },
+    {
+      path: 'vstock-ticker-manage',
+      name: 'obs-store-vstock-ticker-manage',
+      component: async () => import('@/apps/obs-store/components/vstock-ticker/VStockTickerViewer.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: 'VStock 实时股价牌控制台',
+        forceReload: true,
+      },
+    },
+    {
+      path: 'vstock-ticker',
+      name: 'obs-store-vstock-ticker-display',
+      component: async () => import('@/apps/obs-store/components/vstock-ticker/VStockTickerDisplay.vue'),
+      meta: {
+        title: 'VStock 实时股价牌',
+        forceReload: true,
+      },
+    },
   ],
 }

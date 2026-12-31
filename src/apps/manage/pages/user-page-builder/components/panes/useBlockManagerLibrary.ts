@@ -179,6 +179,7 @@ const blockGroups = [
       'nowPlaying',
       'checkInRanking',
       'liveStats',
+      'vstockTicker',
       'danmakuRanking',
       'medalRanking',
       'guardList',

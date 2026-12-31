@@ -138,107 +138,137 @@ function scrollToTop() {
       <!-- 结构化链接栏 -->
       <div
         v-reveal="'section'"
-        class="mt-12 flex flex-col gap-6 md:flex-row md:items-center md:justify-between"
+        class="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-10"
       >
-        <div class="flex items-center gap-3">
-          <span class="flex size-9 items-center justify-center rounded-xl bg-brand/12 ring-1 ring-brand/25">
-            <vtb class="size-5" />
-          </span>
-          <div>
-            <div class="text-sm font-bold text-foreground">VTSURU.LIVE</div>
-            <div class="text-xs text-muted-foreground">
-              BY
-              <a
-                :href="EXTERNAL_LINKS.authorBili"
-                target="_blank"
-                rel="noreferrer"
-                class="font-semibold text-foreground transition-colors hover:text-brand"
-              >
-                Megghy
-              </a>
+        <div class="flex flex-col justify-between gap-6 lg:col-span-5 lg:pr-10">
+          <div class="space-y-3.5">
+            <div class="flex items-center gap-3">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-brand/12 ring-1 ring-brand/25 shrink-0">
+                <vtb class="size-5" />
+              </span>
+              <div>
+                <div class="text-sm font-bold tracking-tight text-foreground">VTSURU.LIVE</div>
+                <div class="text-xs text-muted-foreground">
+                  BY
+                  <a
+                    :href="EXTERNAL_LINKS.authorBili"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="font-semibold text-foreground transition-colors hover:text-brand"
+                  >
+                    Megghy
+                  </a>
+                </div>
+              </div>
             </div>
+            <p class="max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+              OBS 互动挂件、歌单点歌、直播日程与自定义个人主页，按需取用，开箱即用。
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <a
+              :href="COMMUNITY_INFO.qqGroupJoinUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+            >
+              <span>交流群 {{ COMMUNITY_INFO.qqGroupNumber }}</span>
+              <ExternalLink class="size-3 opacity-60" />
+            </a>
+            <a
+              :href="EXTERNAL_LINKS.clientRepo"
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+            >
+              <span>GitHub</span>
+              <ExternalLink class="size-3 opacity-60" />
+            </a>
           </div>
         </div>
 
         <nav
           aria-label="页脚链接"
-          class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground"
+          class="grid grid-cols-2 gap-x-8 gap-y-8 text-[13px] sm:grid-cols-3 lg:col-span-7 lg:gap-x-10"
         >
-          <RouterLink
-            :to="{ name: 'docs-index' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            使用文档
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'live-directory' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            直播与关注
-          </RouterLink>
-          <RouterLink
-            :to="obsStoreRoute"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            OBS 组件库
-          </RouterLink>
-          <RouterLink
-            to="/@Megghy"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            示例主页
-          </RouterLink>
-          <a
-            :href="EXTERNAL_LINKS.huanxing"
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            幻星平台
-            <ExternalLink class="size-3 opacity-60" />
-          </a>
-          <RouterLink
-            :to="{ name: 'client-download' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            下载客户端
-          </RouterLink>
-          <a
-            :href="EXTERNAL_LINKS.clientRepo"
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            GitHub
-            <ExternalLink class="size-3 opacity-60" />
-          </a>
-          <RouterLink
-            :to="{ name: isLoggedIn ? 'manage-feedback' : 'feedback' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            工单与反馈
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'support' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            技术支持
-          </RouterLink>
-          <a
-            :href="COMMUNITY_INFO.qqGroupJoinUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <span>交流群 {{ COMMUNITY_INFO.qqGroupNumber }}</span>
-            <ExternalLink class="size-3 opacity-60" />
-          </a>
-          <RouterLink
-            :to="{ name: 'about' }"
-            class="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            关于
-          </RouterLink>
+          <div class="flex flex-col gap-2.5">
+            <div class="mb-1 text-xs font-semibold tracking-wide text-foreground">功能与工具</div>
+            <RouterLink
+              :to="{ name: 'docs-index' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              使用文档
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'live-directory' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              直播与关注
+            </RouterLink>
+            <RouterLink
+              :to="obsStoreRoute"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              OBS 组件库
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'client-download' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              下载客户端
+            </RouterLink>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <div class="mb-1 text-xs font-semibold tracking-wide text-foreground">示例与相关站点</div>
+            <RouterLink
+              to="/@Megghy"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              示例主页
+            </RouterLink>
+            <a
+              :href="EXTERNAL_LINKS.vstock"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span>VStock 虚拟股市</span>
+              <ExternalLink class="size-3 opacity-60" />
+            </a>
+            <a
+              :href="EXTERNAL_LINKS.huanxing"
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span>幻星平台</span>
+              <ExternalLink class="size-3 opacity-60" />
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-2.5 col-span-2 sm:col-span-1">
+            <div class="mb-1 text-xs font-semibold tracking-wide text-foreground">服务与关于</div>
+            <RouterLink
+              :to="{ name: isLoggedIn ? 'manage-feedback' : 'feedback' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              工单与反馈
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'support' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              技术支持
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'about' }"
+              class="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              关于
+            </RouterLink>
+          </div>
         </nav>
       </div>
 
@@ -258,7 +288,7 @@ function scrollToTop() {
         </div>
 
         <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-          <span>面向B站主播与虚拟主播的直播工具与主页平台</span>
+          <span>面向 B 站主播与虚拟主播的直播工具与主页平台</span>
 
           <button
             type="button"

@@ -43,7 +43,7 @@ function mountHost() {
 }
 
 async function waitForConfirmation(host: ReturnType<typeof mountHost>) {
-  await vi.waitFor(() => expect(host.dialog.song.value?.key).toBe('song-key'))
+  await vi.waitFor(() => expect(host.dialog.song.value?.key).toBe('song-key'), { interval: 2 })
 }
 
 beforeEach(() => {

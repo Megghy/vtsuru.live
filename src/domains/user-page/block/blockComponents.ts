@@ -58,6 +58,7 @@ const VIEWERS: Record<BlockType, AsyncComponentLoader> = {
   guardList: async () => import('./blocks/stats/GuardListBlock.vue'),
   songRanking: async () => import('./blocks/stats/SongRankingBlock.vue'),
   giftCatalog: async () => import('./blocks/content/GiftCatalogBlock.vue'),
+  vstockTicker: async () => import('./blocks/stats/VStockBlock.vue'),
 }
 
 const AsyncBlockLoading = defineComponent({

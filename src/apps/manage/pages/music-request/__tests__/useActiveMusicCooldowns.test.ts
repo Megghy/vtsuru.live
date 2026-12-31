@@ -25,11 +25,6 @@ vi.mock('@/domains/music/useMusicRequest', () => ({
   }),
 }))
 
-vi.mock('worker-timers', () => ({
-  setInterval: (fn: () => void, ms: number) => globalThis.setInterval(fn, ms),
-  clearInterval: (id: ReturnType<typeof setInterval>) => globalThis.clearInterval(id),
-}))
-
 import { useActiveMusicCooldowns } from '../useActiveMusicCooldowns'
 
 describe('useActiveMusicCooldowns', () => {

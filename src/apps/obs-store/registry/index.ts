@@ -21,6 +21,7 @@ import { subtitleComponent } from './items/subtitle'
 import { typingCatComponent } from './items/typingCat'
 import { videoCollectComponent } from './items/videoCollect'
 import { voiceAvatarsComponent } from './items/voiceAvatars'
+import { vstockTickerComponent } from './items/vstockTicker'
 import { wheelComponent } from './items/wheel'
 import type { ObsCategory, ObsComponentDefinition, ObsComponentStatus } from './types'
 
@@ -38,6 +39,7 @@ export const obsComponentList: ObsComponentDefinition[] = [
   giftTypewriterComponent,
   fireworksComponent,
   liveHudComponent,
+  vstockTickerComponent,
   giftBoardComponent,
   scheduleComponent,
   nowPlayingComponent,

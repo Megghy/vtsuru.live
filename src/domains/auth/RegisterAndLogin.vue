@@ -710,22 +710,8 @@ onUnmounted(() => {
           class="pt-3 space-y-3"
         >
           <p class="text-xs text-muted-foreground leading-relaxed m-0">
-            {{
-              props.showBiliLogin
-                ? '已关联B站的账号，可直接通过上方弹幕登录后在账号设置中重设密码。'
-                : '已关联B站的账号，可直接通过弹幕登录后在账号设置中重设密码。'
-            }}
+            已关联B站的账号，可直接通过弹幕登录后在账号设置中重设密码。
           </p>
-
-          <Button
-            v-if="!props.showBiliLogin"
-            variant="outline"
-            class="w-full gap-2"
-            @click="goBiliOneClickLogin"
-          >
-            <BilibiliIcon class="size-4 text-[#fb7299]" />
-            通过B站弹幕登录
-          </Button>
 
           <FormField label="注册邮箱">
             <Input

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { effectScope, nextTick, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

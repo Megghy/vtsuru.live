@@ -53,6 +53,7 @@ export const BLOCK_TYPES = [
   'guardList',
   'songRanking',
   'giftCatalog',
+  'vstockTicker',
 ] as const
 
 export type BlockType = (typeof BLOCK_TYPES)[number]

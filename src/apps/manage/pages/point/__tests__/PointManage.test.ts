@@ -43,6 +43,14 @@ vi.mock('@/api/point-orders', () => ({
   fetchOwnerOrders: vi.fn(async () => []),
 }))
 
+vi.mock('@/api/point-grants', () => ({
+  fetchOwnerGrants: vi.fn(async () => ({ items: [], total: 0 })),
+}))
+
+vi.mock('@/api/point-redeem-codes', () => ({
+  fetchRedeemBatches: vi.fn(async () => ({ items: [], total: 0 })),
+}))
+
 vi.mock('@/api/point-categories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/point-categories')>()
   return {

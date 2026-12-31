@@ -39,6 +39,7 @@ import {
   Store,
   Tag,
   Timer,
+  TrendingUp,
   UserCircle,
   Video,
   Volume2,
@@ -119,6 +120,7 @@ const ICONS: Record<BlockType, Component> = {
   guardList: Crown,
   songRanking: Flame,
   giftCatalog: Gift,
+  vstockTicker: TrendingUp,
 }
 
 export const BLOCK_DEFINITIONS = SHARED_BLOCK_DEFINITIONS.map((definition): BlockDefinition => ({

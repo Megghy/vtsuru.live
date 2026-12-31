@@ -1,10 +1,10 @@
+// @vitest-environment node
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import ts from 'typescript'
+import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
-import { parse } from 'vue/compiler-sfc'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const legacyDirs = ['components', 'composables', 'types', 'svgs', 'store', 'apps/user-page', 'apps/assistant', 'apps/layouts']
@@ -12,51 +12,193 @@ const legacyIconScope = '@vicons'
 const sourcePattern = /\.(?:[cm]?[jt]s|[jt]sx|vue|md)$/
 const testPattern = /(?:^|\/)(?:__tests__|__mocks__)\/|\.(?:test|spec)\.[^/]+$/
 
-function scripts(path: string, source: string): string[] {
-  if (path.endsWith('.vue')) {
-    const { descriptor } = parse(source, { filename: path })
-    return [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean)
-  }
-  if (path.endsWith('.md')) {
-    return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1])
-  }
-  return [source]
+interface ScriptBlock {
+  content: string
+  lang: 'ts' | 'tsx' | 'js' | 'jsx'
 }
 
-function collectImports(path: string, source: string) {
-  const references: { specifier: string; lazyOrType: boolean }[] = []
-  const kind = /\.[jt]sx$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false, kind)
-
-  function add(specifier: ts.Node | undefined, lazyOrType: boolean) {
-    if (specifier && ts.isStringLiteralLike(specifier)) references.push({ specifier: specifier.text, lazyOrType })
-  }
-
-  function visit(node: ts.Node) {
-    if (ts.isImportDeclaration(node)) {
-      const bindings = node.importClause?.namedBindings
-      const typeOnly = node.importClause?.isTypeOnly ||
-        (!node.importClause?.name && bindings && ts.isNamedImports(bindings) &&
-          bindings.elements.length > 0 && bindings.elements.every((item) => item.isTypeOnly))
-      add(node.moduleSpecifier, Boolean(typeOnly))
-    } else if (ts.isExportDeclaration(node)) {
-      const bindings = node.exportClause
-      const typeOnly = node.isTypeOnly ||
-        (bindings && ts.isNamedExports(bindings) && bindings.elements.length > 0 &&
-          bindings.elements.every((item) => item.isTypeOnly))
-      add(node.moduleSpecifier, Boolean(typeOnly))
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      add(node.argument.literal, true)
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-      add(node.moduleReference.expression, node.isTypeOnly)
-    } else if (ts.isCallExpression(node)) {
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], true)
-      if (ts.isIdentifier(node.expression) && node.expression.text === 'require') add(node.arguments[0], false)
+function walkSourceFiles(dir: string, relPrefix = '', out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      if (rel === 'api/generated') continue
+      walkSourceFiles(`${dir}/${entry.name}`, rel, out)
+    } else if (sourcePattern.test(entry.name)) {
+      out.push(rel)
     }
-    ts.forEachChild(node, visit)
+  }
+  return out
+}
+
+// Extract top-level <script> blocks without building full Vue template ASTs.
+function extractVueScripts(source: string): ScriptBlock[] {
+  const out: ScriptBlock[] = []
+  let i = 0
+  const len = source.length
+  while (i < len) {
+    const lt = source.indexOf('<', i)
+    if (lt === -1) break
+    if (source.startsWith('<!--', lt)) {
+      const end = source.indexOf('-->', lt + 4)
+      i = end === -1 ? len : end + 3
+      continue
+    }
+    const m = /^<(template|script|style)\b([^>]*)>/i.exec(source.slice(lt, lt + 512))
+    if (!m) {
+      i = lt + 1
+      continue
+    }
+    const tag = m[1].toLowerCase()
+    const attrs = m[2]
+    const bodyStart = lt + m[0].length
+    if (attrs.trimEnd().endsWith('/')) {
+      i = bodyStart
+      continue
+    }
+    if (tag === 'script' || tag === 'style') {
+      const closeRe = new RegExp(`</${tag}\\s*>`, 'i')
+      const cm = closeRe.exec(source.slice(bodyStart))
+      const bodyEnd = cm ? bodyStart + cm.index : len
+      if (tag === 'script') {
+        const content = source.slice(bodyStart, bodyEnd)
+        if (content) {
+          const rawLang = /\blang\s*=\s*["'](tsx|jsx|ts|js)["']/i.exec(attrs)?.[1]?.toLowerCase()
+          const lang: ScriptBlock['lang'] =
+            rawLang === 'tsx' || rawLang === 'jsx' || rawLang === 'js' ? rawLang : 'ts'
+          out.push({ content, lang })
+        }
+      }
+      i = cm ? bodyEnd + cm[0].length : len
+    } else {
+      let depth = 1
+      let pos = bodyStart
+      const tplRe = /<!--[\s\S]*?-->|<(\/?)template\b([^>]*)>/gi
+      tplRe.lastIndex = pos
+      let tm: RegExpExecArray | null
+      while ((tm = tplRe.exec(source))) {
+        if (tm[0].startsWith('<!--')) continue
+        if (tm[1] === '/') {
+          depth--
+          if (depth === 0) {
+            pos = tplRe.lastIndex
+            break
+          }
+        } else if (!tm[2].trimEnd().endsWith('/')) {
+          depth++
+        }
+      }
+      i = depth === 0 ? pos : len
+    }
+  }
+  return out
+}
+
+function scripts(path: string, source: string): ScriptBlock[] {
+  if (path.endsWith('.vue')) return extractVueScripts(source)
+  if (path.endsWith('.md')) {
+    return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((match) => ({
+      content: match[1],
+      lang: 'ts',
+    }))
+  }
+  const lang: ScriptBlock['lang'] = path.endsWith('.tsx')
+    ? 'tsx'
+    : path.endsWith('.jsx')
+      ? 'jsx'
+      : 'ts'
+  return [{ content: source, lang }]
+}
+
+function stringLiteralValue(node: any): string | null {
+  if (!node) return null
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
+    return node.quasis[0].value.cooked ?? node.quasis[0].value.raw
+  }
+  return null
+}
+
+function collectImports(path: string, block: ScriptBlock) {
+  if (!/\b(?:import|export|require)\b/.test(block.content)) return []
+  const references: { specifier: string; lazyOrType: boolean }[] = []
+  const { program, errors, module } = parseSync(`${path}.${block.lang}`, block.content)
+  if (errors.length > 0) {
+    throw new Error(`Failed to parse ${path}: ${errors.map((e) => e.message).join('; ')}`)
   }
 
-  visit(file)
+  function add(node: any, lazyOrType: boolean) {
+    const specifier = stringLiteralValue(node)
+    if (specifier !== null) references.push({ specifier, lazyOrType })
+  }
+
+  function inspectNode(node: any) {
+    switch (node.type) {
+      case 'ImportDeclaration': {
+        const specifiers: any[] = node.specifiers ?? []
+        const hasDefaultOrNs = specifiers.some(
+          (s) => s.type === 'ImportDefaultSpecifier' || s.type === 'ImportNamespaceSpecifier',
+        )
+        const named = specifiers.filter((s) => s.type === 'ImportSpecifier')
+        const typeOnly =
+          node.importKind === 'type' ||
+          (!hasDefaultOrNs && named.length > 0 && named.every((s) => s.importKind === 'type'))
+        add(node.source, Boolean(typeOnly))
+        break
+      }
+      case 'ExportNamedDeclaration':
+      case 'ExportAllDeclaration': {
+        if (node.source) {
+          const specifiers: any[] = node.specifiers ?? []
+          const typeOnly =
+            node.exportKind === 'type' ||
+            (specifiers.length > 0 && specifiers.every((s) => s.exportKind === 'type'))
+          add(node.source, Boolean(typeOnly))
+        }
+        break
+      }
+      case 'TSImportType':
+        add(node.source, true)
+        break
+      case 'TSImportEqualsDeclaration':
+        if (node.moduleReference?.type === 'TSExternalModuleReference') {
+          add(node.moduleReference.expression, node.importKind === 'type')
+        }
+        break
+      case 'ImportExpression':
+        add(node.source, true)
+        break
+      case 'CallExpression':
+        if (node.callee?.type === 'Identifier' && node.callee.name === 'require') {
+          add(node.arguments?.[0], false)
+        }
+        break
+    }
+  }
+
+  function visit(node: any) {
+    if (!node || typeof node !== 'object') return
+    inspectNode(node)
+    for (const key in node) {
+      if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue
+      const child = node[key]
+      if (Array.isArray(child)) {
+        for (let idx = 0; idx < child.length; idx++) visit(child[idx])
+      } else if (child && typeof child === 'object') {
+        visit(child)
+      }
+    }
+  }
+
+  // Static import/export statements only appear at top level unless nested inside module/namespace blocks or dynamic import/require calls.
+  if (
+    module.dynamicImports.length > 0 ||
+    /\b(?:require|namespace|module)\b/.test(block.content) ||
+    /\bimport\b(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*\(/.test(block.content)
+  ) {
+    visit(program)
+  } else {
+    for (const stmt of program.body) inspectNode(stmt)
+  }
   return references
 }
 
@@ -77,11 +219,8 @@ describe('directory architecture', () => {
   })
 
   it('keeps imports within the directory boundaries', () => {
-    const violations = []
-    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile() || !sourcePattern.test(entry.name)) continue
-      const path = (entry.parentPath.slice(root.length) + '/' + entry.name).replaceAll('\\', '/').replace(/^\//, '')
-      if (path.startsWith('api/generated/')) continue
+    const violations: string[] = []
+    for (const path of walkSourceFiles(root.slice(0, -1))) {
       const isTest = testPattern.test(path)
       const isShared = path.startsWith('shared/')
       const isClient = path.startsWith('apps/client/')

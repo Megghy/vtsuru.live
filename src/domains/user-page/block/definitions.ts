@@ -1298,6 +1298,31 @@ export const SHARED_BLOCK_DEFINITIONS = [
       optionalBoolean(p, 'showBlindBox', path, errors)
     }),
   ),
+  definition(
+    'vstockTicker',
+    'VStock 实时行情',
+    'data',
+    ['VStock', '股价', '行情', '虚拟股市', '股东会'],
+    {
+      title: 'VStock 实时行情',
+      roomId: null,
+      layout: 'card',
+      colorScheme: 'cn',
+      showSparkline: true,
+      showClub: true,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      if (p.roomId !== undefined && p.roomId !== null) {
+        optionalNumber(p, 'roomId', 1, Number.MAX_SAFE_INTEGER, path, errors, true)
+      }
+      optionalEnum(p, 'layout', ['card', 'compact'], path, errors)
+      optionalEnum(p, 'colorScheme', ['cn', 'intl'], path, errors)
+      booleans(p, ['showSparkline', 'showClub'], path, errors)
+    }),
+  ),
 ] as const satisfies readonly SharedBlockDefinition[]
 
 export const SHARED_BLOCK_DEFINITION_MAP = Object.fromEntries(

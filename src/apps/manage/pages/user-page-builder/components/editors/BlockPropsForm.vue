@@ -59,6 +59,7 @@ const RemoteContentPropsEditor = defineAsyncComponent(() => import('../block-pro
 const SectionNavPropsEditor = defineAsyncComponent(() => import('../block-props-editors/SectionNavPropsEditor.vue'))
 const SongListPropsEditor = defineAsyncComponent(() => import('../block-props-editors/SongListPropsEditor.vue'))
 const VideoCollectPropsEditor = defineAsyncComponent(() => import('../block-props-editors/VideoCollectPropsEditor.vue'))
+const VStockPropsEditor = defineAsyncComponent(() => import('../block-props-editors/VStockPropsEditor.vue'))
 const ImageGalleryPropsEditor = defineAsyncComponent(() => import('./ImageGalleryPropsEditor.vue'))
 
 const props = defineProps<{ block: BlockNode }>()
@@ -116,6 +117,7 @@ const editorByType: Partial<Record<BlockType, Component>> = {
   guardList: PublicStatsPropsEditor,
   songRanking: PublicStatsPropsEditor,
   giftCatalog: PublicStatsPropsEditor,
+  vstockTicker: VStockPropsEditor,
 }
 
 const unframedTypes = new Set<BlockType>([

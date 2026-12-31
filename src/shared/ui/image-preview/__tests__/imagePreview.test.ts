@@ -61,7 +61,7 @@ describe('ImagePreview & ImageLightbox', () => {
     const closeBtn = lightbox!.querySelector('button[aria-label="关闭预览"]') as HTMLButtonElement
     closeBtn.click()
     await flushPromises()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-lightbox"]')).toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-lightbox"]')).toBeNull(), { interval: 2 })
 
     wrapper.unmount()
   })
@@ -133,7 +133,7 @@ describe('ImagePreview & ImageLightbox', () => {
     const closeBtn = lightbox!.querySelector('button[aria-label="关闭预览"]') as HTMLButtonElement
     closeBtn.click()
     await flushPromises()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-lightbox"]')).toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-lightbox"]')).toBeNull(), { interval: 2 })
     expect(outerOpen.value).toBe(true)
 
     wrapper.unmount()

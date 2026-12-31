@@ -24,6 +24,9 @@ const widgetComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   pngtuber: defineAsyncComponent(() => import('./PngtuberSceneWidget.vue')),
   'alert-box': defineAsyncComponent(() => import('@/apps/obs-store/components/alert-box/AlertBoxDisplay.vue')),
   'live-hud': defineAsyncComponent(() => import('@/apps/obs-store/components/live-hud/LiveHudDisplay.vue')),
+  'vstock-ticker': defineAsyncComponent(
+    () => import('@/apps/obs-store/components/vstock-ticker/VStockTickerDisplay.vue'),
+  ),
   'gift-board': defineAsyncComponent(() => import('@/apps/obs-store/components/gift-board/GiftBoardDisplay.vue')),
   schedule: defineAsyncComponent(() => import('@/apps/obs-store/components/schedule/ScheduleDisplay.vue')),
   'point-showcase': defineAsyncComponent(

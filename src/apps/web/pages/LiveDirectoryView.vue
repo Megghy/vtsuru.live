@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
+import { ArrowUpRight, TrendingDown, TrendingUp } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -7,6 +8,14 @@ import { ACCOUNT, isLoggedIn } from '@/api/account'
 import { getDirectory } from '@/api/following'
 import type { DirectoryEntry } from '@/api/generated/model'
 import FollowButton from '@/domains/auth/FollowButton.vue'
+import {
+  buildVStockHomeUrl,
+  buildVStockStockUrl,
+  fetchVStockQuotes,
+  formatVStockChangePct,
+  formatVStockPrice,
+  type VStockPublicQuote,
+} from '@/shared/api/vstock'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
@@ -21,6 +30,8 @@ const route = useRoute()
 const tab = ref(route.query.tab === 'following' ? 'following' : 'live')
 const search = ref('')
 const entries = ref<DirectoryEntry[]>([])
+const vstockQuotes = ref<Record<number, VStockPublicQuote>>({})
+const vstockHomeUrl = buildVStockHomeUrl('live_directory')
 const loading = ref(false)
 const error = ref('')
 const revision = ref(0)
@@ -47,6 +58,23 @@ watch(
       error.value = getUserErrorMessage(cause, '加载直播列表失败，请稍后重试')
     } finally {
       if (!controller.signal.aborted) loading.value = false
+    }
+  },
+  { immediate: true },
+)
+watch(
+  entries,
+  async (list, _, onCleanup) => {
+    const roomIds = list.map((item) => item.roomId).filter((id) => Number.isSafeInteger(id) && id > 0)
+    if (!roomIds.length) {
+      vstockQuotes.value = {}
+      return
+    }
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    const quotes = await fetchVStockQuotes(roomIds, controller.signal)
+    if (!controller.signal.aborted) {
+      vstockQuotes.value = quotes
     }
   },
   { immediate: true },
@@ -91,13 +119,25 @@ function formatTime(sec: number) {
         <h1 class="text-2xl font-bold tracking-tight">直播与关注</h1>
         <p class="text-sm text-muted-foreground mt-1">查看正在开播的主播与个人关注列表。</p>
       </div>
-      <Button
-        variant="outline"
-        :disabled="loading"
-        @click="revision++"
-      >
-        {{ loading ? '刷新中...' : '刷新' }}
-      </Button>
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          :href="vstockHomeUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex h-control-default items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          <TrendingUp class="size-3.5 text-primary" />
+          <span>VStock 盘面</span>
+          <ArrowUpRight class="size-3.5 text-muted-foreground" />
+        </a>
+        <Button
+          variant="outline"
+          :disabled="loading"
+          @click="revision++"
+        >
+          {{ loading ? '刷新中...' : '刷新' }}
+        </Button>
+      </div>
     </header>
 
     <Tabs
@@ -208,19 +248,50 @@ function formatTime(sec: number) {
                 @changed="changed(entry, $event)"
               />
             </div>
-            <p
-              class="streamer-meta text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1 border-t border-border/50"
-            >
-              <span class="truncate">{{ entry.area }}</span>
-              <template v-if="entry.updatedAt">
-                <span>·</span>
-                <span class="font-mono">{{ formatTime(entry.updatedAt) }} 更新</span>
-              </template>
-              <template v-else>
-                <span>·</span>
-                <span>状态待更新</span>
-              </template>
-            </p>
+            <div class="streamer-meta text-[11px] text-muted-foreground flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+              <p class="flex items-center gap-1.5 min-w-0">
+                <span class="truncate">{{ entry.area }}</span>
+                <template v-if="entry.updatedAt">
+                  <span>·</span>
+                  <span class="font-mono shrink-0">{{ formatTime(entry.updatedAt) }} 更新</span>
+                </template>
+                <template v-else>
+                  <span>·</span>
+                  <span class="shrink-0">状态待更新</span>
+                </template>
+              </p>
+              <a
+                v-if="vstockQuotes[entry.roomId]"
+                :href="buildVStockStockUrl(entry.roomId, 'live_directory')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] leading-none transition-colors hover:border-primary/50 hover:bg-muted"
+              >
+                <component
+                  :is="vstockQuotes[entry.roomId]!.changePct < 0 ? TrendingDown : TrendingUp"
+                  class="size-3"
+                  :class="
+                    vstockQuotes[entry.roomId]!.changePct > 0
+                      ? 'text-rose-500'
+                      : vstockQuotes[entry.roomId]!.changePct < 0
+                        ? 'text-emerald-500'
+                        : 'text-muted-foreground'
+                  "
+                />
+                <span class="font-semibold text-foreground">{{ formatVStockPrice(vstockQuotes[entry.roomId]!.currentPrice) }}</span>
+                <span
+                  :class="
+                    vstockQuotes[entry.roomId]!.changePct > 0
+                      ? 'text-rose-500'
+                      : vstockQuotes[entry.roomId]!.changePct < 0
+                        ? 'text-emerald-500'
+                        : 'text-muted-foreground'
+                  "
+                >
+                  {{ formatVStockChangePct(vstockQuotes[entry.roomId]!.changePct) }}
+                </span>
+              </a>
+            </div>
           </div>
         </article>
       </div>

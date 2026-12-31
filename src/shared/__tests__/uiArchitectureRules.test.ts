@@ -1,3 +1,4 @@
+// @vitest-environment node
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,7 +46,7 @@ const ALL_TS_FILES = walkFiles(SRC_DIR, new Set(['.ts']))
 
 const PARSED_VUES: ParsedVueFile[] = ALL_VUE_FILES.map((filePath) => {
   const raw = fs.readFileSync(filePath, 'utf8')
-  const { descriptor } = parseSfc(raw, { filename: filePath })
+  const { descriptor } = parseSfc(raw, { filename: filePath, pad: false, ignoreEmpty: true })
   return {
     rel: toRel(filePath),
     raw,

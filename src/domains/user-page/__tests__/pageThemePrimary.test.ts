@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { wcagContrast } from '@/shared/config/theme/culori'
 import { describe, expect, it } from 'vitest'

@@ -6,11 +6,6 @@ import { createAudioGate } from '@/domains/pngtuber/audioGate'
 import { useAudioReactive } from '@/domains/pngtuber/useAudioReactive'
 import type { UseAudioReactiveOptions } from '@/domains/pngtuber/useAudioReactive'
 
-vi.mock('worker-timers', () => ({
-  setInterval: (callback: () => void, delay: number) => window.setInterval(callback, delay),
-  clearInterval: (id: number) => window.clearInterval(id),
-}))
-
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason: unknown) => void

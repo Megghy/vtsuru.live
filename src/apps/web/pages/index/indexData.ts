@@ -31,6 +31,7 @@ import {
 import type { Component } from 'vue'
 
 import { getObsComponentById, type ObsComponentDefinition } from '@/apps/obs-store/registry'
+import { buildVStockHomeUrl } from '@/shared/api/vstock'
 
 export interface IndexStreamerModel {
   name: string
@@ -97,6 +98,7 @@ export const EXTERNAL_LINKS = {
   clientRepo: 'https://github.com/Megghy/vtsuru-fetcher-client',
   clientWebLogic: 'https://github.com/Megghy/vtsuru.live/tree/master/src/apps/client',
   authorBili: 'https://space.bilibili.com/10021741',
+  vstock: buildVStockHomeUrl('footer'),
 } as const
 
 export const INDEX_SCREENSHOTS = {

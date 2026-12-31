@@ -48,11 +48,6 @@ vi.mock('@laplace.live/ws/client', () => ({
   KeepLiveWS: mocks.KeepLiveWSMock,
 }))
 
-vi.mock('worker-timers', () => ({
-  clearTimeout: (timer: ReturnType<typeof globalThis.setTimeout>) => globalThis.clearTimeout(timer),
-  setTimeout: (callback: () => void, delay: number) => globalThis.setTimeout(callback, delay),
-}))
-
 vi.mock('@/api/query', () => ({
   QueryGetAPI: mocks.queryGet,
   QueryPostAPI: mocks.queryPost,

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
@@ -37,11 +38,13 @@ describe('custom HTML bridge', () => {
     window.dispatchEvent(
       new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data: request }),
     )
-    await vi.waitFor(() =>
-      expect(postMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ channelId: 'bound', requestId: 1, ok: true, data: { params: 7 } }),
-        '*',
-      ),
+    await vi.waitFor(
+      () =>
+        expect(postMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ channelId: 'bound', requestId: 1, ok: true, data: { params: 7 } }),
+          '*',
+        ),
+      { interval: 2 },
     )
 
     detach()
@@ -73,15 +76,17 @@ describe('custom HTML bridge', () => {
       }),
     )
 
-    await vi.waitFor(() =>
-      expect(replies).toContainEqual(
-        expect.objectContaining({
-          channelId: 'reactive',
-          requestId: 1,
-          ok: true,
-          data: { streamer: { name: 'Owner' }, bili: { followers: 12, vip: { label: { text: 'VIP' } } } },
-        }),
-      ),
+    await vi.waitFor(
+      () =>
+        expect(replies).toContainEqual(
+          expect.objectContaining({
+            channelId: 'reactive',
+            requestId: 1,
+            ok: true,
+            data: { streamer: { name: 'Owner' }, bili: { followers: 12, vip: { label: { text: 'VIP' } } } },
+          }),
+        ),
+      { interval: 2 },
     )
     expect(postMessage).toHaveBeenCalledTimes(1)
 
@@ -149,15 +154,17 @@ describe('custom HTML bridge', () => {
       }),
     )
 
-    await vi.waitFor(() =>
-      expect(replies).toContainEqual(
-        expect.objectContaining({
-          channelId: 'invalid-result',
-          requestId: 1,
-          ok: false,
-          error: expect.any(String),
-        }),
-      ),
+    await vi.waitFor(
+      () =>
+        expect(replies).toContainEqual(
+          expect.objectContaining({
+            channelId: 'invalid-result',
+            requestId: 1,
+            ok: false,
+            error: expect.any(String),
+          }),
+        ),
+      { interval: 2 },
     )
 
     detach()
@@ -181,7 +188,7 @@ describe('custom HTML bridge', () => {
     request(1, 'other')
     expect(handler).not.toHaveBeenCalled()
     for (let id = 1; id <= 21; id++) request(id)
-    await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(20))
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(20), { interval: 2 })
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 21, ok: false, error: 'Rate limit exceeded' }),
       '*',

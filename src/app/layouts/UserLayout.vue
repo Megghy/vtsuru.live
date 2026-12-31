@@ -661,13 +661,14 @@ function scrollToTop() {
               </KeepAlive>
             </RouterView>
           </div>
-          <PublicPagePromoFooter
-            v-if="!isImmersiveCustomPage"
-            :streamer-id="userInfo?.id"
-            :is-owner="isOwner"
-            :is-logged-in="Boolean(accountInfo?.id)"
-          />
         </div>
+        <PublicPagePromoFooter
+          v-if="!isImmersiveCustomPage"
+          :streamer-id="userInfo?.id"
+          :bili-room-id="userInfo?.biliRoomId"
+          :is-owner="isOwner"
+          :is-logged-in="Boolean(accountInfo?.id)"
+        />
       </div>
     </div>
     <ImmersivePageDock
@@ -907,14 +908,16 @@ function scrollToTop() {
 }
 
 .page-root.bg-host .layout-header,
-.page-root.bg-host .user-sider {
+.page-root.bg-host .user-sider,
+.page-root.bg-host :deep(.public-page-promo-footer) {
   background-color: var(--card);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 .page-root.bg-host.glass .layout-header,
-.page-root.bg-host.glass .user-sider {
+.page-root.bg-host.glass .user-sider,
+.page-root.bg-host.glass :deep(.public-page-promo-footer) {
   background-color: var(--glass-surface-bg, rgba(255, 255, 255, 0.55));
   backdrop-filter: blur(var(--user-page-bg-blur, 12px));
   -webkit-backdrop-filter: blur(var(--user-page-bg-blur, 12px));
@@ -984,6 +987,7 @@ function scrollToTop() {
 .content-layout-container {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
