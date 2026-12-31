@@ -12,6 +12,7 @@ import { getRichContent } from '@/apps/obs/components/blivechat/richContent'
 import * as pronunciation from '@/apps/obs/components/blivechat/utils/pronunciation'
 import * as trie from '@/apps/obs/components/blivechat/utils/trie'
 import { useDanmujiConfig } from '@/apps/obs/composables/useDanmujiConfig'
+import { registerObsWidgetDebug } from '@/domains/obs-widgets/api'
 import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import { type DanmujiConfig } from '@/shared/danmujiConfig'
 import { buildDanmujiCss } from '@/shared/danmujiStyle'
@@ -461,6 +462,16 @@ onMounted(async () => {
     emit('ready')
   })
 
+  if (!props.preview) {
+    unregisterWidgetDebug = registerObsWidgetDebug({
+      module: 'danmuji',
+      rootSelector: '[data-vtsuru-widget="danmuji"]',
+      getMode: () => 'preset',
+      getIsPreview: () => Boolean(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('previewToken')),
+      getCssIssues: () => [],
+    })
+  }
+
   // 加载通用静态表情包 + 房间专属表情包
   try {
     const result = await getApiVtsuruBlivechatEmoticon()
@@ -500,8 +511,12 @@ onMounted(async () => {
   addSystemNotice('加载完成')
 })
 
+let unregisterWidgetDebug: (() => void) | null = null
+
 onUnmounted(() => {
   disposed = true
+  unregisterWidgetDebug?.()
+  unregisterWidgetDebug = null
   if (client) {
     client.offEvent('danmaku', onAddText)
     client.offEvent('gift', onAddGift)
@@ -519,14 +534,20 @@ onUnmounted(() => {
   >
     <AlertDescription>缺少访问凭证，请重新从控制台复制 OBS 源链接</AlertDescription>
   </Alert>
-  <MessageRender
+  <div
     v-else
-    ref="messageRender"
-    :custom-css="effectiveCss"
-    :max-number="effectiveConfig.maxNumber"
-    :appearance="effectiveConfig.style"
-    :show-gift-name="effectiveConfig.showGiftName"
-    :preview="preview"
-    style="height: 100%; width: 100%"
-  />
+    class="size-full"
+    data-vtsuru-widget="danmuji"
+    data-vtsuru-part="root"
+  >
+    <MessageRender
+      ref="messageRender"
+      :custom-css="effectiveCss"
+      :max-number="effectiveConfig.maxNumber"
+      :appearance="effectiveConfig.style"
+      :show-gift-name="effectiveConfig.showGiftName"
+      :preview="preview"
+      style="height: 100%; width: 100%"
+    />
+  </div>
 </template>

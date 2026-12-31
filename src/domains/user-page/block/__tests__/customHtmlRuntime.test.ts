@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeCustomHtmlProps } from '../customHtmlContract'
 import { buildCustomHtmlDocument } from '../customHtmlDocument'
 import { collectCustomHtmlAssetKeys, inspectCustomCss, inspectCustomSource } from '../customHtmlRuntime'
-import { scopeCustomCss } from '../../runtime/customCss'
+import { buildScopedUserCustomCssParts, scopeCustomCss } from '../../runtime/customCss'
 
 const file = { id: 7, path: '/api/files/cover.webp', name: 'cover.webp', hash: 'hash' }
 const theme = {
@@ -126,8 +126,76 @@ describe('customHtmlRuntime', () => {
     expect(scopeCustomCss(':root{--a:1px}body .card{color:red}html.dark .x{color:blue}', '.video-collect-page')).toBe(
       '.video-collect-page{--a:1px}.video-collect-page .card{color:red}.video-collect-page.dark .x{color:blue}',
     )
-    expect(scopeCustomCss('@keyframes fade{from{opacity:0}to{opacity:1}}', '.video-collect-page')).toBe(
-      '@keyframes fade{from{opacity:0}to{opacity:1}}',
+    expect(
+      scopeCustomCss(
+        '[data-theme="dark"] .card{background:black}[data-vtsuru-page="home"] .card{color:red}[data-vtsuru-live="online"][data-vtsuru-part="root"]{--x:1}[data-vtsuru-part="header"]{height:48px}.page-root[data-vtsuru-page="song-list"] .row{padding:8px}',
+        '.builder-scope',
+      ),
+    ).toBe(
+      '.builder-scope[data-theme="dark"] .card{background:black}.builder-scope[data-vtsuru-page="home"] .card{color:red}.builder-scope[data-vtsuru-live="online"][data-vtsuru-part="root"]{--x:1}.builder-scope [data-vtsuru-part="header"]{height:48px}.builder-scope[data-vtsuru-page="song-list"] .row{padding:8px}',
     )
+    expect(scopeCustomCss('[data-vtsuru-page="home"] ~ .modal { display: none }', '.page-root')).toBe('')
+    expect(scopeCustomCss('.page-root + .modal { display: none }', '.page-root')).toBe('')
+    expect(scopeCustomCss('@keyframes fade{from{opacity:0}to{opacity:1}}.box{animation:fade 1s ease}', '.video-collect-page')).toBe(
+      '@keyframes vtsuru-u-fade{from{opacity:0}to{opacity:1}}.video-collect-page .box{animation:vtsuru-u-fade 1s ease}',
+    )
+    expect(
+      buildScopedUserCustomCssParts(
+        [
+          { label: 'global', css: '@keyframes spin{to{transform:rotate(360deg)}}' },
+          { label: 'page', css: '.icon{animation:spin 2s linear infinite}' },
+        ],
+        '.page-root',
+      ).scopedCss,
+    ).toBe('@keyframes vtsuru-u-spin{to{transform:rotate(360deg)}}\n.page-root .icon{animation:vtsuru-u-spin 2s linear infinite}')
+    expect(
+      scopeCustomCss('@property --vtsuru-user-glow{syntax:"<angle>";inherits:false;initial-value:0deg}', '.page-root'),
+    ).toBe('@property --vtsuru-user-glow{syntax:"<angle>";inherits:false;initial-value:0deg}')
+  })
+
+  it('整站 CSS 限定 @property 前缀，沙盒文档允许任意 @property 与按需开启控制台', () => {
+    expect(
+      inspectCustomCss('@property --vtsuru-user-hue{syntax:"<angle>";inherits:false;initial-value:0deg}').issues,
+    ).toEqual([])
+    expect(
+      inspectCustomCss('@property --primary{syntax:"<color>";inherits:false;initial-value:red}').issues.length,
+    ).toBeGreaterThan(0)
+    expect(
+      inspectCustomCss('@property --hue{syntax:"<angle>";inherits:false;initial-value:0deg}', undefined, {
+        target: 'sandbox',
+      }).issues,
+    ).toEqual([])
+    expect(
+      inspectCustomSource(
+        '<template><div class="a">ok</div></template><style>@property --hue{syntax:"<angle>";inherits:false;initial-value:0deg}.a{color:red}</style>',
+        [],
+      ),
+    ).toEqual([])
+    const props = normalizeCustomHtmlProps({
+      source: '<template><audio data-vtsuru-asset="bgm" controls></audio></template>',
+      assets: [{ key: 'bgm', file }],
+    })
+    const publicDoc = buildCustomHtmlDocument(props, { ...theme, card: '#fcfcfc', muted: '#f4f4f5' }, { js: '', css: '' })
+    expect(publicDoc.srcdoc).toContain('--card:#fcfcfc')
+    expect(publicDoc.srcdoc).toContain('--muted:#f4f4f5')
+    expect(publicDoc.srcdoc).not.toContain("media-src 'none'")
+    expect(publicDoc.srcdoc).not.toContain("direction:'console'")
+
+    const previewDoc = buildCustomHtmlDocument(
+      props,
+      { ...theme, card: '#fcfcfc', muted: '#f4f4f5' },
+      { js: '', css: '' },
+      { enableConsole: true },
+    )
+    expect(previewDoc.srcdoc).toContain("direction:'console'")
+  })
+
+  it('scopeCustomCss 拦截逃逸选择器时 buildScopedUserCustomCssParts 记录 issues', () => {
+    const result = buildScopedUserCustomCssParts(
+      [{ label: 'global', css: '.page-root + .outside { color: red; }' }],
+      '.page-root',
+    )
+    expect(result.scopedCss).toBe('')
+    expect(result.issues.some((item) => item.startsWith('global:'))).toBe(true)
   })
 })

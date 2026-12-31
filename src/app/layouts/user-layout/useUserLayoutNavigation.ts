@@ -1,5 +1,5 @@
 import { House as Home } from 'lucide-vue-next'
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -42,12 +42,20 @@ export function useUserLayoutNavigation(
     return name
   })
 
+  function resolvePreviewQuery() {
+    const token = route.query.previewToken
+    return typeof token === 'string' && token.trim() ? { previewToken: token.trim() } : undefined
+  }
+
   function updateMenuOptions() {
     if (!userInfo.value) {
       navGroups.value = []
       return
     }
-    const baseItems: UserNavItem[] = [{ label: '主页', key: 'user-index', icon: Home, to: { name: 'user-index' } }]
+    const previewQuery = resolvePreviewQuery()
+    const baseItems: UserNavItem[] = [
+      { label: '主页', key: 'user-index', icon: Home, to: { name: 'user-index', query: previewQuery } },
+    ]
 
     const enabledFunctions = getEnabledUserFunctions(userInfo.value)
     baseItems.push(
@@ -57,7 +65,7 @@ export function useUserLayoutNavigation(
         label: feature.label,
         key: feature.routeName,
         icon: feature.icon,
-        to: { name: feature.routeName },
+        to: { name: feature.routeName, query: previewQuery },
       })),
     )
 
@@ -75,7 +83,7 @@ export function useUserLayoutNavigation(
         label: it.title,
         key: `user-page:${it.slug}`,
         icon: it.icon,
-        to: { name: 'user-page', params: { id: route.params.id, pageSlug: it.slug } },
+        to: { name: 'user-page', params: { id: route.params.id, pageSlug: it.slug }, query: previewQuery },
       })) as UserNavItem[]
 
     const groups: UserNavGroup[] = []
@@ -84,6 +92,13 @@ export function useUserLayoutNavigation(
 
     navGroups.value = groups
   }
+
+  watch(
+    () => route.query.previewToken,
+    () => {
+      if (userInfo.value) updateMenuOptions()
+    },
+  )
 
   return { navGroups, activeMenuKey, updateMenuOptions }
 }

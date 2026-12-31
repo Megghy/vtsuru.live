@@ -8,13 +8,45 @@ export const THEME_VARIABLES = [
   '--muted-foreground',
   '--background',
   '--popover',
+  '--card',
+  '--card-foreground',
+  '--secondary',
+  '--secondary-foreground',
+  '--muted',
+  '--accent',
+  '--accent-foreground',
   '--border',
+  '--input',
+  '--ring',
   '--primary',
+  '--primary-readable',
   '--radius',
   '--border-width',
   '--border-style',
+  '--ui-border-width',
+  '--ui-border-style',
   '--ui-shadow',
+  '--vtsuru-page-font-family',
+  '--vtsuru-page-spacing',
+  '--vtsuru-page-max-width',
 ]
+
+export const PUBLIC_CSS_SELECTORS = [
+  { label: '[data-vtsuru-part="header"]', detail: '主播页顶部导航栏' },
+  { label: '[data-vtsuru-part="sidebar"]', detail: '经典模式左侧导航栏' },
+  { label: '[data-vtsuru-part="nav"]', detail: '顶栏模式导航列表' },
+  { label: '[data-vtsuru-part="dock"]', detail: '悬浮 Dock / 任务栏导航' },
+  { label: '[data-vtsuru-part="content"]', detail: '主内容区容器' },
+  { label: '[data-vtsuru-page="home"]', detail: '仅在主播主页生效' },
+  { label: '[data-vtsuru-page="song-list"]', detail: '仅在歌单子页生效' },
+  { label: '[data-vtsuru-page="schedule"]', detail: '仅在日程子页生效' },
+  { label: '[data-vtsuru-page="question-box"]', detail: '仅在提问箱子页生效' },
+  { label: '[data-theme="dark"]', detail: '暗色模式生效' },
+  { label: '[data-theme="light"]', detail: '亮色模式生效' },
+  { label: '[data-vtsuru-live="online"]', detail: '仅在开播状态生效' },
+  { label: '[data-block-type="profile"]', detail: '按区块类型选中' },
+  { label: '.vtsuru-block-card', detail: '区块卡片表面' },
+] as const
 const VUE_DIRECTIVES = [
   'v-if',
   'v-else',
@@ -211,6 +243,15 @@ export const VTSURU_SDK_METHODS = [
     doc: '监听站点主题变化。',
   },
   {
+    name: 'onContextChange',
+    group: 'runtime',
+    args: 'callback',
+    await: false,
+    returns: '() => void',
+    snippet: 'onUnmounted(vtsuru.onContextChange((ctx) => { /* ... */ }))',
+    doc: '监听主播上下文或页面状态变化。',
+  },
+  {
     name: 'reportHeight',
     group: 'runtime',
     args: 'height',
@@ -341,6 +382,15 @@ function importSuggestions(monacoApi: typeof monaco, range: monaco.IRange, prefi
       'VueUse 组合式函数',
       true,
     ),
+    item(
+      monacoApi,
+      range,
+      "import { } from 'lucide-vue-next'",
+      "import { $0 } from 'lucide-vue-next'",
+      monacoApi.languages.CompletionItemKind.Module,
+      'Lucide 图标组件',
+      true,
+    ),
   ]
 }
 
@@ -398,8 +448,20 @@ function templateSuggestions(monacoApi: typeof monaco, range: monaco.IRange, pre
   ]
 }
 
-function styleSuggestions(monacoApi: typeof monaco, range: monaco.IRange, assets: AssetEntry[]) {
+function styleSuggestions(monacoApi: typeof monaco, range: monaco.IRange, assets: AssetEntry[], isGlobalCss: boolean) {
   return [
+    ...(isGlobalCss
+      ? PUBLIC_CSS_SELECTORS.map((entry) =>
+          item(
+            monacoApi,
+            range,
+            entry.label,
+            entry.label,
+            monacoApi.languages.CompletionItemKind.Snippet,
+            entry.detail,
+          ),
+        )
+      : []),
     ...THEME_VARIABLES.map((variable) =>
       item(
         monacoApi,
@@ -441,7 +503,7 @@ export function registerCustomHtmlEditorProviders(
         const assets = assetEntries(getContext().assets, getContext().resources)
         const suggestions =
           region === 'style'
-            ? styleSuggestions(monacoApi, range, assets)
+            ? styleSuggestions(monacoApi, range, assets, language === 'css')
             : region === 'script'
               ? scriptSuggestions(monacoApi, range, prefix, assets)
               : templateSuggestions(monacoApi, range, prefix, assets)

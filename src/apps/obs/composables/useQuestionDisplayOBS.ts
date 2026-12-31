@@ -4,7 +4,9 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { ResponseQAInfo, SettingQuestionDisplay } from '@/api/generated/model'
 import { getApiQaGetCurrentAndSettings, getApiQaGetHash } from '@/api/generated/qa/qa'
 import { QueryRequestError } from '@/api/query'
-import { QUESTION_API_URL } from '@/shared/config'
+import type { ObsWidgetRenderMode } from '@/domains/obs-widgets/api'
+import type { CustomHtmlAsset } from '@/domains/user-page/block/customHtmlContract'
+import { QUESTION_API_URL, resolveFileUrl } from '@/shared/config'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
 import { normalizeQuestionDisplaySetting } from '@/shared/questionDisplay'
 import { createDefaultQuestionDisplaySetting } from '@/shared/questionDisplayPresets'
@@ -24,11 +26,16 @@ const REQUEST_TIMEOUT_MS = 8000
 export interface QuestionDisplaySnapshot {
   question?: ResponseQAInfo | null
   setting: SettingQuestionDisplay
+  customCss?: string | null
+  mode?: string | null
+  template?: string | null
+  assets?: unknown
 }
 
 export interface UseQuestionDisplayOBSOptions {
   userId?: MaybeRefOrGetter<number | string | null | undefined>
   token?: MaybeRefOrGetter<string | null | undefined>
+  previewToken?: MaybeRefOrGetter<string | null | undefined>
   active?: MaybeRefOrGetter<boolean>
   visible?: MaybeRefOrGetter<boolean>
   pollIntervalMs?: number
@@ -37,6 +44,10 @@ export interface UseQuestionDisplayOBSOptions {
 export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
   const question = ref<ResponseQAInfo>()
   const setting = ref<SettingQuestionDisplay>(createDefaultQuestionDisplaySetting())
+  const customCss = ref('')
+  const renderMode = ref<ObsWidgetRenderMode>('preset')
+  const customTemplate = ref('')
+  const customAssets = ref<CustomHtmlAsset[]>([])
   const state = ref<QuestionDisplayOBSState>('loading')
   const lastUpdatedAt = ref<number>()
   const version = ref('')
@@ -59,6 +70,7 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     parsePositiveId(options.userId === undefined ? undefined : toValue(options.userId)),
   )
   const tokenValue = computed(() => String(toValue(options.token) ?? '').trim())
+  const previewTokenValue = computed(() => String(toValue(options.previewToken) ?? '').trim())
   const hasIdentity = computed(() => Boolean(userIdValue.value) || Boolean(tokenValue.value))
 
   const shouldRun = computed(() => componentActive.value && isActive.value && isVisible.value && hasIdentity.value)
@@ -67,12 +79,24 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     const params: Record<string, string> = {}
     if (userIdValue.value) params.id = userIdValue.value
     if (tokenValue.value) params.token = tokenValue.value
+    if (previewTokenValue.value) params.previewToken = previewTokenValue.value
     return params
   }
 
   function applySnapshot(snapshot: QuestionDisplaySnapshot, newVersion?: string) {
     question.value = snapshot.question ?? undefined
     setting.value = normalizeQuestionDisplaySetting(snapshot.setting)
+    customCss.value = typeof snapshot.customCss === 'string' ? snapshot.customCss : ''
+    renderMode.value = snapshot.mode === 'custom' ? 'custom' : 'preset'
+    customTemplate.value = typeof snapshot.template === 'string' ? snapshot.template : ''
+    customAssets.value = Array.isArray(snapshot.assets)
+      ? snapshot.assets.map((item) => ({
+          ...item,
+          file: item.file
+            ? { ...item.file, path: typeof item.file.path === 'string' ? resolveFileUrl(item.file.path) : item.file.path }
+            : item.file,
+        }))
+      : []
     lastUpdatedAt.value = Date.now()
     if (newVersion !== undefined) {
       version.value = newVersion
@@ -250,14 +274,22 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
   onUnmounted(pause)
 
   watch(
-    [shouldRun, userIdValue, tokenValue],
+    [shouldRun, userIdValue, tokenValue, previewTokenValue],
     ([running], oldVal) => {
-      const identityChanged = !oldVal || oldVal[1] !== userIdValue.value || oldVal[2] !== tokenValue.value
+      const identityChanged =
+        !oldVal ||
+        oldVal[1] !== userIdValue.value ||
+        oldVal[2] !== tokenValue.value ||
+        oldVal[3] !== previewTokenValue.value
       if (identityChanged) {
         cancelPendingRequests()
         version.value = ''
         question.value = undefined
         setting.value = createDefaultQuestionDisplaySetting()
+        customCss.value = ''
+        renderMode.value = 'preset'
+        customTemplate.value = ''
+        customAssets.value = []
         lastUpdatedAt.value = undefined
         state.value = hasIdentity.value ? 'loading' : 'unauthorized'
       }
@@ -270,5 +302,18 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     { flush: 'sync', immediate: true },
   )
 
-  return { question, setting, state, lastUpdatedAt, version, refresh, pause, resume }
+  return {
+    question,
+    setting,
+    customCss,
+    renderMode,
+    customTemplate,
+    customAssets,
+    state,
+    lastUpdatedAt,
+    version,
+    refresh,
+    pause,
+    resume,
+  }
 }

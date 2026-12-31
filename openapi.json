@@ -15386,14 +15386,14 @@
         ]
       }
     },
-    "/api/obs-scene/{id}/draft": {
+    "/api/obs-scene/{id}/rename": {
       "post": {
         "tags": [
           "ObsScene"
         ],
-        "summary": "保存指定 OBS 场景项目的草稿内容。",
+        "summary": "重命名指定 OBS 场景项目。",
         "description": "认证要求：需要账号登录。",
-        "operationId": "postApiObsSceneIdDraft",
+        "operationId": "postApiObsSceneIdRename",
         "parameters": [
           {
             "name": "id",
@@ -15407,21 +15407,21 @@
           }
         ],
         "requestBody": {
-          "description": "包含草稿 JSON 与可选名称的保存请求。",
+          "description": "新名称。",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
+                "$ref": "#/components/schemas/RequestRenameScene"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
+                "$ref": "#/components/schemas/RequestRenameScene"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
+                "$ref": "#/components/schemas/RequestRenameScene"
               }
             }
           }
@@ -15432,153 +15432,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectSummary"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectSummary"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "ObsScene"
-        ],
-        "summary": "保存指定 OBS 场景项目的草稿内容。",
-        "description": "认证要求：需要账号登录。",
-        "operationId": "putApiObsSceneIdDraft",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "场景项目 ID。",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "包含草稿 JSON 与可选名称的保存请求。",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestSaveDraft"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/obs-scene/{id}/publish": {
-      "post": {
-        "tags": [
-          "ObsScene"
-        ],
-        "summary": "发布指定 OBS 场景项目并向订阅端推送更新。",
-        "description": "认证要求：需要账号登录。",
-        "operationId": "postApiObsSceneIdPublish",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "场景项目 ID。",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "可选的发布参数，为空时发布当前已保存草稿。",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestPublishScene"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestPublishScene"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestPublishScene"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectDetail"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSceneProjectSummary"
                 }
               }
             }
@@ -15940,6 +15804,14 @@
             "name": "hash",
             "in": "query",
             "description": "客户端缓存的哈希值；若与当前版本一致则不返回正文。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "previewToken",
+            "in": "query",
+            "description": "预览分支或指定提交的短效令牌。",
             "schema": {
               "type": "string"
             }
@@ -16604,6 +16476,64 @@
             "Bearer": [ ]
           }
         ]
+      }
+    },
+    "/api/obs-widgets/public": {
+      "get": {
+        "tags": [
+          "ObsWidgets"
+        ],
+        "summary": "读取已发布的组件，或通过预览链接读取分支和提交。",
+        "operationId": "getApiObsWidgetsPublic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "主播用户 ID。",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "description": "组件标识。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "previewToken",
+            "in": "query",
+            "description": "组件预览令牌。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfObsWidgetPublicDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfObsWidgetPublicDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfObsWidgetPublicDto"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/open-live/heartbeat-internal": {
@@ -26245,6 +26175,1049 @@
         ]
       }
     },
+    "/api/open/v1/studio/{repoType}/{repoKey}": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "读取仓库分支和已发布版本。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepoTypeRepoKey",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，默认 draft。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/commits": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "列出全部提交或指定分支的提交记录。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepoTypeRepoKeyCommits",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，省略时返回全部提交。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "返回条数，默认 50，最多 200。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "提交完整配置或文件改动。已有分支须提供当前提交的 If-Match。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `write:studio_draft`，满足任意一项即可。",
+        "operationId": "postApiOpenV1StudioRepoTypeRepoKeyCommits",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if-Match",
+            "in": "header",
+            "description": "分支当前提交标识。新分支可省略或填 *。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioDraftCommitRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioDraftCommitRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioDraftCommitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/diff": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "比较两个分支或提交的文件。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepoTypeRepoKeyDiff",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "基准分支或提交标识。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "目标分支或提交标识。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/preview-token": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "签发分支或提交的短效预览链接。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`、`write:studio_draft`，满足任意一项即可。",
+        "operationId": "postApiOpenV1StudioRepoTypeRepoKeyPreviewToken",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/refs": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "列出仓库分支。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepoTypeRepoKeyRefs",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "从已有版本创建分支。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `write:studio_draft`，满足任意一项即可。",
+        "operationId": "postApiOpenV1StudioRepoTypeRepoKeyRefs",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/refs/{name}": {
+      "delete": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "删除仓库分支。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `write:studio_draft`，满足任意一项即可。",
+        "operationId": "deleteApiOpenV1StudioRepoTypeRepoKeyRefsName",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "待删除的分支名。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/tree": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "读取分支或提交的文件树。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepoTypeRepoKeyTree",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，默认 draft。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commitId",
+            "in": "query",
+            "description": "提交标识。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/{repoType}/{repoKey}/validate": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "校验配置或文件改动，不保存更改。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`、`write:studio_draft`，满足任意一项即可。",
+        "operationId": "postApiOpenV1StudioRepoTypeRepoKeyValidate",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStudioRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStudioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStudioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfStudioValidation"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfStudioValidation"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfStudioValidation"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/assets": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "分页列出当前用户可用的仓库素材。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioAssets",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "description": "素材类型，例如 image 或 audio。",
+            "schema": {
+              "$ref": "#/components/schemas/FileKind"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页数量，最多 100。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfAPIFileModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfAPIFileModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfAPIFileModel"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/assets/upload": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "批量上传仓库素材。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `write:studio_draft`，满足任意一项即可。",
+        "operationId": "postApiOpenV1StudioAssetsUpload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "素材文件，单次最多 20 个。"
+                  }
+                }
+              },
+              "encoding": {
+                "files": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfAPIFileModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfAPIFileModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfAPIFileModel"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/open/v1/studio/repos": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "summary": "列出创作仓库。",
+        "description": "可使用 Bearer 凭据或 X-API-Key 请求头认证。\n\nAPI Key 作用域为 `read:studio`，满足任意一项即可。",
+        "operationId": "getApiOpenV1StudioRepos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API Key 请求频率超出限制"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/open/v1/tts/health": {
       "get": {
         "tags": [
@@ -32515,6 +33488,62 @@
         ]
       }
     },
+    "/api/point/batch-adjust-by-filter": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "预览或执行按筛选条件批量调整积分，最多调整 5000 位观众。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "postApiPointBatchAdjustByFilter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustByFilterModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustByFilterModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustByFilterModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustByFilterResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustByFilterResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustByFilterResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/point/batch-adjust-points": {
       "post": {
         "tags": [
@@ -33854,7 +34883,7 @@
           {
             "name": "keyword",
             "in": "query",
-            "description": "按昵称、UID、OpenId 或 OUId 搜索",
+            "description": "按昵称、UID、OpenId、OUId 或粉丝标签搜索",
             "schema": {
               "type": "string"
             }
@@ -33882,6 +34911,82 @@
             "schema": {
               "type": "boolean",
               "default": true
+            }
+          },
+          {
+            "name": "minPoint",
+            "in": "query",
+            "description": "最低积分（含）",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "maxPoint",
+            "in": "query",
+            "description": "最高积分（含）",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "guardFilter",
+            "in": "query",
+            "description": "在舰状态或等级（all、active、none、captain、admiral、governor）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "activeWithinDays",
+            "in": "query",
+            "description": "最近更新天数",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "checkInWithinDays",
+            "in": "query",
+            "description": "最近签到天数",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hasOrders",
+            "in": "query",
+            "description": "是否有订单",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "fanTag",
+            "in": "query",
+            "description": "粉丝标签",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fanStage",
+            "in": "query",
+            "description": "粉丝关系阶段",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "onlyStarred",
+            "in": "query",
+            "description": "仅星标粉丝",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -34552,6 +35657,81 @@
         ]
       }
     },
+    "/api/point/live-audience": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "按直播场次查询参与互动的观众及其当前积分。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiPointLiveAudience",
+        "parameters": [
+          {
+            "name": "liveId",
+            "in": "query",
+            "description": "直播场次 ID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "事件类型（0 至 7），默认统计弹幕、礼物、大航海和醒目留言",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "昵称、UID 或 OUId 关键词",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "guardFilter",
+            "in": "query",
+            "description": "在舰状态或等级",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseLiveAudienceResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseLiveAudienceResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseLiveAudienceResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/point/preview/resolve-bilibili": {
       "get": {
         "tags": [
@@ -34588,6 +35768,536 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfResponseBiliPreviewResolveModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "分页查询兑换批次和当前主播的发放汇总。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiPointRedeemCodesBatches",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页条数，范围 1 至 200。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "description": "按兑换码模式筛选。",
+            "schema": {
+              "$ref": "#/components/schemas/PointRedeemCodeMode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "按批次状态筛选。",
+            "schema": {
+              "$ref": "#/components/schemas/PointRedeemBatchStatus"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "按活动名称或备注搜索。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchListResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchListResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches/{batchId}/codes": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "分页查询批次兑换码及最近领取人。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiPointRedeemCodesBatchesBatchIdCodes",
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "description": "批次编号。",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页条数，范围 1 至 200。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "按兑换码状态筛选。",
+            "schema": {
+              "$ref": "#/components/schemas/PointRedeemCodeStatus"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "按兑换码搜索，忽略大小写、空白和连字符。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeListResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeListResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches/{batchId}/export": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "导出当前主播指定批次的兑换码。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiPointRedeemCodesBatchesBatchIdExport",
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "description": "批次编号。",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "onlyAvailable",
+            "in": "query",
+            "description": "是否仅导出当前可领取的兑换码。",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeExportResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeExportResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeExportResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches/create": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "生成一批一次性兑换码或一个通用口令。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "postApiPointRedeemCodesBatchesCreate",
+        "requestBody": {
+          "description": "活动信息和生成规则。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRedeemBatchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRedeemBatchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRedeemBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateRedeemBatchResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateRedeemBatchResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateRedeemBatchResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches/delete": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "删除兑换批次、兑换码及领取记录，保留积分流水。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "postApiPointRedeemCodesBatchesDelete",
+        "requestBody": {
+          "description": "待删除的批次。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRedeemBatchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRedeemBatchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRedeemBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/batches/toggle": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "启用或停用兑换批次。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "postApiPointRedeemCodesBatchesToggle",
+        "requestBody": {
+          "description": "目标批次和新状态。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleRedeemBatchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleRedeemBatchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleRedeemBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchSummaryModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchSummaryModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemBatchSummaryModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/codes/revoke": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "批量作废当前主播仍处于可用状态的兑换码。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "postApiPointRedeemCodesCodesRevoke",
+        "requestBody": {
+          "description": "一次提交 1 至 1000 个兑换码编号。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRedeemCodesRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRedeemCodesRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRedeemCodesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRevokeRedeemCodesResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRevokeRedeemCodesResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRevokeRedeemCodesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/point/redeem-codes/records": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "分页查询当前主播的兑换码领取记录。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiPointRedeemCodesRecords",
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "query",
+            "description": "按批次编号筛选。",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页条数，范围 1 至 200。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "按活动名称、兑换码、观众昵称或 B 站 UID 搜索。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemRecordListResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemRecordListResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemRecordListResponse"
                 }
               }
             }
@@ -36006,6 +37716,63 @@
         ]
       }
     },
+    "/api/point/user/redeem-code": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "summary": "观众使用兑换码领取积分。",
+        "description": "认证要求：需要观众 B 站身份认证。",
+        "operationId": "postApiPointUserRedeemCode",
+        "requestBody": {
+          "description": "兑换码及可选的主播主页编号。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemCodeClaimRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemCodeClaimRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemCodeClaimRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeClaimResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeClaimResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRedeemCodeClaimResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/point/user/update-address": {
       "post": {
         "tags": [
@@ -36744,6 +38511,14 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "previewToken",
+            "in": "query",
+            "description": "组件预览令牌。",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -41048,6 +42823,926 @@
         ]
       }
     },
+    "/api/studio/{repoType}/{repoKey}/commits": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "读取全部提交或分支提交记录。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepoTypeRepoKeyCommits",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，省略时返回全部提交。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "返回条数，默认 50，最多 200。",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoCommitSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "提交完整配置或文件改动，可同时发布。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiStudioRepoTypeRepoKeyCommits",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if-Match",
+            "in": "header",
+            "description": "分支当前提交标识。新分支可省略或填 *。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioCommitRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioCommitRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioCommitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/diff": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "比较两个分支或提交的文件。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepoTypeRepoKeyDiff",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "基准分支或提交标识。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "目标分支或提交标识。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoDiffDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/preview-token": {
+      "post": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "签发短效预览链接，默认跟随草稿。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiStudioRepoTypeRepoKeyPreviewToken",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentPreviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/refs": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "列出仓库分支。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepoTypeRepoKeyRefs",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoRefDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "从已有版本创建分支。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiStudioRepoTypeRepoKeyRefs",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudioRefRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoRefDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/refs/{name}": {
+      "delete": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "删除分支，保留提交记录。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "deleteApiStudioRepoTypeRepoKeyRefsName",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "待删除的分支名。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/refs/publish": {
+      "post": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "发布指定提交或分支的当前版本。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiStudioRepoTypeRepoKeyRefsPublish",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if-Match",
+            "in": "header",
+            "description": "可选的当前线上发布提交标识，用于并发保护。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishStudioRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishStudioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishStudioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoCommitResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/refs/reset": {
+      "post": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "重置分支，草稿可省略目标以清除草稿。",
+        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
+        "operationId": "postApiStudioRepoTypeRepoKeyRefsReset",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if-Match",
+            "in": "header",
+            "description": "分支当前提交标识。新分支可省略或填 *。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetStudioRefRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetStudioRefRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetStudioRefRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/state": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "读取当前分支、已发布版本及分支列表。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepoTypeRepoKeyState",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，默认 draft。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoStateDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/{repoType}/{repoKey}/tree": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "读取分支或提交的文件树。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepoTypeRepoKeyTree",
+        "parameters": [
+          {
+            "name": "repoType",
+            "in": "path",
+            "description": "仓库类型，支持 user_page、obs_scene、obs_widgets。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "repoKey",
+            "in": "path",
+            "description": "场景项目 ID，其他类型填 default。",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "description": "分支名称，默认 draft。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commitId",
+            "in": "query",
+            "description": "提交标识。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfContentRepoTreeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/studio/repos": {
+      "get": {
+        "tags": [
+          "ContentStudio"
+        ],
+        "summary": "列出创作仓库。",
+        "description": "认证要求：需要账号登录。",
+        "operationId": "getApiStudioRepos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfContentRepoSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/support-tickets": {
       "post": {
         "tags": [
@@ -42975,92 +45670,18 @@
         }
       }
     },
-    "/api/user-pages/clear-draft": {
-      "post": {
-        "tags": [
-          "UserPages"
-        ],
-        "summary": "清除当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。",
-        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
-        "operationId": "postApiUserPagesClearDraft",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/user-pages/get-my": {
-      "get": {
-        "tags": [
-          "UserPages"
-        ],
-        "summary": "获取当前用户的草稿、已发布及可回滚版本配置与版本号。",
-        "description": "认证要求：需要账号登录。",
-        "operationId": "getApiUserPagesGetMy",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfMyUserPagesStateResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfMyUserPagesStateResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfMyUserPagesStateResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
     "/api/user-pages/get-user": {
       "get": {
         "tags": [
           "UserPages"
         ],
-        "summary": "获取指定用户已发布的展示页配置 JSON（非本人访问会剔除内部块名称）。",
+        "summary": "获取已发布的展示页，访客不可见区块名称。",
         "operationId": "getApiUserPagesGetUser",
         "parameters": [
           {
             "name": "id",
             "in": "query",
-            "description": "目标用户 ID。",
+            "description": "展示页所属用户 ID。",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -43091,155 +45712,54 @@
         }
       }
     },
-    "/api/user-pages/publish": {
-      "post": {
+    "/api/user-pages/preview": {
+      "get": {
         "tags": [
           "UserPages"
         ],
-        "summary": "发布当前用户的展示页配置并记录上一版本快照（需携带匹配的 If-Match 版本号）。",
-        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
-        "operationId": "postApiUserPagesPublish",
-        "requestBody": {
-          "description": "页面配置请求体。",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
+        "summary": "预览指定用户的分支或提交。",
+        "operationId": "getApiUserPagesPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "展示页所属用户 ID。",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "短效预览令牌。",
+            "schema": {
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
+                  "$ref": "#/components/schemas/ResponseResultOfString"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
+                  "$ref": "#/components/schemas/ResponseResultOfString"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
+                  "$ref": "#/components/schemas/ResponseResultOfString"
                 }
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/user-pages/rollback": {
-      "post": {
-        "tags": [
-          "UserPages"
-        ],
-        "summary": "将展示页回滚至上一已发布版本（需携带匹配的 If-Match 版本号）。",
-        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
-        "operationId": "postApiUserPagesRollback",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/user-pages/save-draft": {
-      "post": {
-        "tags": [
-          "UserPages"
-        ],
-        "summary": "保存当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。",
-        "description": "认证要求：需要账号完整登录会话（不支持静态 Token）。",
-        "operationId": "postApiUserPagesSaveDraft",
-        "requestBody": {
-          "description": "页面配置请求体。",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateUserPagesModel"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
+        }
       }
     },
     "/api/user/autocomplete": {
@@ -49608,6 +52128,451 @@
           "Recharge"
         ]
       },
+      "ContentPreviewRequest": {
+        "type": "object",
+        "properties": {
+          "refName": {
+            "type": "string",
+            "description": "预览分支，默认为 draft。",
+            "nullable": true
+          },
+          "commitId": {
+            "type": "string",
+            "description": "指定提交后，预览固定在该版本。",
+            "nullable": true
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "description": "有效秒数，默认 900，限制为 60 至 3600。",
+            "format": "int32",
+            "nullable": true
+          },
+          "widgetModule": {
+            "type": "string",
+            "description": "预览的 OBS 组件。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "预览目标和有效期。"
+      },
+      "ContentPreviewResponse": {
+        "required": [
+          "token",
+          "expiresAt",
+          "previewPath"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "预览令牌。"
+          },
+          "expiresAt": {
+            "type": "integer",
+            "description": "过期时间（Unix 秒）。",
+            "format": "int64"
+          },
+          "previewPath": {
+            "type": "string",
+            "description": "带预览令牌的仓库路径。"
+          },
+          "targetRef": {
+            "type": "string",
+            "description": "跟随的分支名。",
+            "nullable": true
+          },
+          "targetCommit": {
+            "type": "string",
+            "description": "固定预览的提交标识。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "短效预览链接。"
+      },
+      "ContentRepoChangeDto": {
+        "required": [
+          "path",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "文件路径。"
+          },
+          "status": {
+            "type": "string",
+            "description": "变更类型，added、modified 或 deleted。"
+          },
+          "beforeHash": {
+            "type": "string",
+            "description": "变更前的文件哈希。",
+            "nullable": true
+          },
+          "afterHash": {
+            "type": "string",
+            "description": "变更后的文件哈希。",
+            "nullable": true
+          },
+          "beforeContent": {
+            "type": "string",
+            "description": "变更前的文件内容。",
+            "nullable": true
+          },
+          "afterContent": {
+            "type": "string",
+            "description": "变更后的文件内容。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "单个文件的变化。"
+      },
+      "ContentRepoCommitResultDto": {
+        "required": [
+          "refName",
+          "commitId",
+          "json",
+          "files",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "refName": {
+            "type": "string",
+            "description": "分支名。"
+          },
+          "commitId": {
+            "type": "string",
+            "description": "提交标识。"
+          },
+          "parentCommitId": {
+            "type": "string",
+            "description": "父提交标识。",
+            "nullable": true
+          },
+          "publishedCommitId": {
+            "type": "string",
+            "description": "已发布的提交标识。",
+            "nullable": true
+          },
+          "json": {
+            "type": "string",
+            "description": "提交的配置 JSON。"
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContentRepoFileDto"
+            },
+            "description": "按路径索引的文件。"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "提交时间（Unix 毫秒）。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "内容提交结果。"
+      },
+      "ContentRepoCommitSummaryDto": {
+        "required": [
+          "commitId",
+          "authorType",
+          "authorLabel",
+          "message",
+          "createdAt",
+          "fileCount",
+          "totalBytes",
+          "refs"
+        ],
+        "type": "object",
+        "properties": {
+          "commitId": {
+            "type": "string",
+            "description": "提交标识。"
+          },
+          "parentCommitId": {
+            "type": "string",
+            "description": "父提交标识。",
+            "nullable": true
+          },
+          "authorType": {
+            "type": "string",
+            "description": "作者类型。"
+          },
+          "authorLabel": {
+            "type": "string",
+            "description": "作者显示名称。"
+          },
+          "message": {
+            "type": "string",
+            "description": "提交说明。"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "提交时间（Unix 毫秒）。",
+            "format": "int64"
+          },
+          "fileCount": {
+            "type": "integer",
+            "description": "文件数量。",
+            "format": "int32"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "description": "文件总字节数。",
+            "format": "int32"
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "分支列表。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "提交摘要。"
+      },
+      "ContentRepoDiffDto": {
+        "required": [
+          "fromCommitId",
+          "toCommitId",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "fromCommitId": {
+            "type": "string",
+            "description": "起始提交标识。"
+          },
+          "toCommitId": {
+            "type": "string",
+            "description": "目标提交标识。"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRepoChangeDto"
+            },
+            "description": "文件变更列表。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "两个版本的文件差异。"
+      },
+      "ContentRepoFileDto": {
+        "required": [
+          "hash",
+          "kind",
+          "content",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "description": "文件内容的 SHA-256。"
+          },
+          "kind": {
+            "type": "string",
+            "description": "文件类型。"
+          },
+          "content": {
+            "type": "string",
+            "description": "文件内容。"
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "UTF-8 字节数。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "版本文件。"
+      },
+      "ContentRepoRefDto": {
+        "required": [
+          "name",
+          "commitId",
+          "updatedAt",
+          "isProtected",
+          "message",
+          "authorType",
+          "authorLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "分支名。"
+          },
+          "commitId": {
+            "type": "string",
+            "description": "提交标识。"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "分支更新时间（Unix 毫秒）。",
+            "format": "int64"
+          },
+          "isProtected": {
+            "type": "boolean",
+            "description": "是否为受保护分支。"
+          },
+          "message": {
+            "type": "string",
+            "description": "最新提交说明。"
+          },
+          "authorType": {
+            "type": "string",
+            "description": "最新提交作者类型。"
+          },
+          "authorLabel": {
+            "type": "string",
+            "description": "最新提交作者显示名。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "内容分支。"
+      },
+      "ContentRepoStateDto": {
+        "required": [
+          "repoType",
+          "repoKey",
+          "activeRef",
+          "refs",
+          "publicPath"
+        ],
+        "type": "object",
+        "properties": {
+          "repoType": {
+            "type": "string",
+            "description": "仓库类型。"
+          },
+          "repoKey": {
+            "type": "string",
+            "description": "仓库标识。"
+          },
+          "activeRef": {
+            "type": "string",
+            "description": "当前分支名。"
+          },
+          "activeCommitId": {
+            "type": "string",
+            "description": "当前分支的提交标识。",
+            "nullable": true
+          },
+          "activeJson": {
+            "type": "string",
+            "description": "当前分支的配置 JSON。",
+            "nullable": true
+          },
+          "publishedCommitId": {
+            "type": "string",
+            "description": "已发布的提交标识。",
+            "nullable": true
+          },
+          "publishedJson": {
+            "type": "string",
+            "description": "已发布的配置 JSON。",
+            "nullable": true
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRepoRefDto"
+            },
+            "description": "分支列表。"
+          },
+          "publicPath": {
+            "type": "string",
+            "description": "内容公开路径。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "内容仓库状态。"
+      },
+      "ContentRepoSummaryDto": {
+        "required": [
+          "repoType",
+          "repoKey",
+          "displayName",
+          "publicPath"
+        ],
+        "type": "object",
+        "properties": {
+          "repoType": {
+            "type": "string",
+            "description": "仓库类型。"
+          },
+          "repoKey": {
+            "type": "string",
+            "description": "仓库标识。"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "显示名称。"
+          },
+          "activeCommitId": {
+            "type": "string",
+            "description": "草稿提交标识。",
+            "nullable": true
+          },
+          "publishedCommitId": {
+            "type": "string",
+            "description": "已发布的提交标识。",
+            "nullable": true
+          },
+          "publicPath": {
+            "type": "string",
+            "description": "公开访问路径。"
+          },
+          "shareKey": {
+            "type": "string",
+            "description": "场景分享密钥。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "创作仓库摘要。"
+      },
+      "ContentRepoTreeDto": {
+        "required": [
+          "commitId",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "commitId": {
+            "type": "string",
+            "description": "提交标识。"
+          },
+          "parentCommitId": {
+            "type": "string",
+            "description": "父提交标识。",
+            "nullable": true
+          },
+          "refName": {
+            "type": "string",
+            "description": "分支名。",
+            "nullable": true
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContentRepoFileDto"
+            },
+            "description": "按路径索引的文件。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "提交的文件树。"
+      },
       "ConvertMemoryToTodoRequest": {
         "required": [
           "memoryId"
@@ -49872,6 +52837,93 @@
         "additionalProperties": false,
         "description": "创建主播授权邀请的请求参数。"
       },
+      "CreateRedeemBatchRequest": {
+        "required": [
+          "mode",
+          "name",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "活动名称。"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PointRedeemCodeMode"
+          },
+          "points": {
+            "type": "number",
+            "description": "每次领取积分。",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "description": "一次性码数量（1 至 1000）。",
+            "format": "int32",
+            "nullable": true
+          },
+          "prefix": {
+            "type": "string",
+            "description": "一次性码前缀。",
+            "nullable": true
+          },
+          "customCode": {
+            "type": "string",
+            "description": "自定义通用口令。",
+            "nullable": true
+          },
+          "maxUses": {
+            "type": "integer",
+            "description": "单码最多领取次数。",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxUsesPerUser": {
+            "type": "integer",
+            "description": "每人每批次限领次数，空值或零表示不限。",
+            "format": "int32",
+            "nullable": true
+          },
+          "requiredGuardLevel": {
+            "$ref": "#/components/schemas/GuardLevel"
+          },
+          "expireAt": {
+            "type": "integer",
+            "description": "过期时间（Unix 毫秒），空值表示长期有效。",
+            "format": "int64",
+            "nullable": true
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "创建兑换批次请求。"
+      },
+      "CreateRedeemBatchResponse": {
+        "required": [
+          "batch",
+          "codes"
+        ],
+        "type": "object",
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/RedeemBatchSummaryModel"
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "生成的兑换码。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "新增的批次和兑换码。"
+      },
       "CreateRequest": {
         "required": [
           "name",
@@ -49942,6 +52994,30 @@
         },
         "additionalProperties": false,
         "description": "创建或轮换 API 密钥结果，明文密钥仅本次返回。"
+      },
+      "CreateStudioRefRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "新分支名称。"
+          },
+          "sourceRef": {
+            "type": "string",
+            "description": "来源分支，默认 draft。",
+            "nullable": true
+          },
+          "commitId": {
+            "type": "string",
+            "description": "来源提交，优先于来源分支。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "创建仓库分支。"
       },
       "CreateSupportTicketModel": {
         "required": [
@@ -50357,6 +53433,21 @@
         },
         "additionalProperties": false,
         "description": "删除手动或历史记录的上舰事件请求。"
+      },
+      "DeleteRedeemBatchRequest": {
+        "required": [
+          "batchId"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "description": "批次编号。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "删除兑换批次请求。"
       },
       "DeleteSongRequest": {
         "required": [
@@ -55393,36 +58484,6 @@
         "additionalProperties": false,
         "description": "音乐播放流解析结果。"
       },
-      "MyUserPagesStateResponse": {
-        "required": [
-          "revision"
-        ],
-        "type": "object",
-        "properties": {
-          "draftJson": {
-            "type": "string",
-            "description": "草稿 JSON 内容。",
-            "nullable": true
-          },
-          "publishedJson": {
-            "type": "string",
-            "description": "当前已发布 JSON 内容。",
-            "nullable": true
-          },
-          "rollbackJson": {
-            "type": "string",
-            "description": "可用于回滚的上一已发布版本 JSON 内容。",
-            "nullable": true
-          },
-          "revision": {
-            "minLength": 1,
-            "type": "string",
-            "description": "当前版本号，用于并发冲突校验（If-Match）。"
-          }
-        },
-        "additionalProperties": false,
-        "description": "当前用户的页面配置版本状态。"
-      },
       "MysteryBoxGiftStat": {
         "required": [
           "giftName",
@@ -56288,6 +59349,48 @@
         },
         "additionalProperties": false,
         "description": "切换 OAuth 应用启用状态的请求参数。"
+      },
+      "ObsWidgetPublicDto": {
+        "required": [
+          "module",
+          "config",
+          "mode",
+          "assets"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "description": "组件标识。"
+          },
+          "config": {
+            "description": "组件配置。"
+          },
+          "customCss": {
+            "type": "string",
+            "description": "宿主页样式。",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "description": "组件渲染模式。"
+          },
+          "template": {
+            "type": "string",
+            "description": "自定义组件模板。",
+            "nullable": true
+          },
+          "assets": {
+            "description": "组件资源及访问链接。"
+          },
+          "commitId": {
+            "type": "string",
+            "description": "组件所在的提交标识。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "OBS 组件的公开配置及样式。"
       },
       "OfflineJobView": {
         "required": [
@@ -59099,17 +62202,19 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "type": "integer",
-        "description": "积分变动来源。\n\n可选值：0 = Danmaku（来自直播间弹幕或互动事件。）；1 = Manual（管理员或主播手动调整。）；2 = Use（积分兑换或消费扣除。）；3 = CheckIn（签到奖励。）；4 = DailyFirstInteraction（每日首次互动奖励。）",
+        "description": "积分变动来源。\n\n可选值：0 = Danmaku（来自直播间弹幕或互动事件。）；1 = Manual（管理员或主播手动调整。）；2 = Use（积分兑换或消费扣除。）；3 = CheckIn（签到奖励。）；4 = DailyFirstInteraction（每日首次互动奖励。）；5 = RedeemCode（兑换码领取。）",
         "format": "int32",
         "x-enumNames": [
           "Danmaku",
           "Manual",
           "Use",
           "CheckIn",
-          "DailyFirstInteraction"
+          "DailyFirstInteraction",
+          "RedeemCode"
         ]
       },
       "PointGuardDuplicateApplyResult": {
@@ -59195,6 +62300,113 @@
           "Rejected",
           "Cancelled"
         ]
+      },
+      "PointRedeemBatchStatus": {
+        "enum": [
+          0,
+          1
+        ],
+        "type": "integer",
+        "description": "兑换批次状态。\n\n可选值：0 = Active（启用。）；1 = Disabled（停用。）",
+        "format": "int32",
+        "x-enumNames": [
+          "Active",
+          "Disabled"
+        ]
+      },
+      "PointRedeemCodeMode": {
+        "enum": [
+          0,
+          1
+        ],
+        "type": "integer",
+        "description": "兑换码模式。\n\n可选值：0 = SingleUse（一次性码。）；1 = Shared（通用口令码。）",
+        "format": "int32",
+        "x-enumNames": [
+          "SingleUse",
+          "Shared"
+        ]
+      },
+      "PointRedeemCodeStatus": {
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "type": "integer",
+        "description": "兑换码状态。\n\n可选值：0 = Active（可用。）；1 = Exhausted（已领完。）；2 = Revoked（已作废。）",
+        "format": "int32",
+        "x-enumNames": [
+          "Active",
+          "Exhausted",
+          "Revoked"
+        ]
+      },
+      "PointUserFilterCriteria": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "昵称、UID、OpenId、OUId 或粉丝标签关键词",
+            "nullable": true
+          },
+          "onlyAuthed": {
+            "type": "boolean",
+            "description": "是否已认证，留空时不限",
+            "nullable": true
+          },
+          "minPoint": {
+            "type": "number",
+            "description": "最低积分（含）",
+            "format": "double",
+            "nullable": true
+          },
+          "maxPoint": {
+            "type": "number",
+            "description": "最高积分（含）",
+            "format": "double",
+            "nullable": true
+          },
+          "guardFilter": {
+            "type": "string",
+            "description": "在舰状态或等级（all、active、none、captain、admiral、governor）",
+            "nullable": true
+          },
+          "activeWithinDays": {
+            "type": "integer",
+            "description": "限定最近多少天内更新过积分",
+            "format": "int32",
+            "nullable": true
+          },
+          "checkInWithinDays": {
+            "type": "integer",
+            "description": "限定最近多少天内签到过",
+            "format": "int32",
+            "nullable": true
+          },
+          "hasOrders": {
+            "type": "boolean",
+            "description": "是否有订单",
+            "nullable": true
+          },
+          "fanTag": {
+            "type": "string",
+            "description": "完整粉丝标签",
+            "nullable": true
+          },
+          "fanStage": {
+            "type": "string",
+            "description": "粉丝关系阶段",
+            "nullable": true
+          },
+          "onlyStarred": {
+            "type": "boolean",
+            "description": "仅星标粉丝",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "积分账户筛选条件，未指定的条件不参与筛选。"
       },
       "PrepareAccountBiliAuthRequest": {
         "required": [
@@ -59863,6 +63075,28 @@
         },
         "additionalProperties": false,
         "description": "公开的主播粉丝名片开关配置响应。"
+      },
+      "PublishStudioRequest": {
+        "type": "object",
+        "properties": {
+          "sourceRef": {
+            "type": "string",
+            "description": "来源分支，默认 draft。",
+            "nullable": true
+          },
+          "commitId": {
+            "type": "string",
+            "description": "指定发布的提交，优先于来源分支。",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "description": "发布说明，最多 200 字。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "发布仓库版本。"
       },
       "QAMessage": {
         "required": [
@@ -60619,6 +63853,487 @@
         "additionalProperties": false,
         "description": "保存天选时刻中奖记录请求。"
       },
+      "RedeemBatchListResponse": {
+        "required": [
+          "activeBatchCount",
+          "items",
+          "total",
+          "totalCodesCount",
+          "totalPointsIssued",
+          "totalRedeemedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedeemBatchSummaryModel"
+            },
+            "description": "查询结果。"
+          },
+          "total": {
+            "type": "integer",
+            "description": "符合条件的总条数。",
+            "format": "int32"
+          },
+          "activeBatchCount": {
+            "type": "integer",
+            "description": "已启用且未过期的批次数。",
+            "format": "int32"
+          },
+          "totalCodesCount": {
+            "type": "integer",
+            "description": "主播生成的兑换码总数。",
+            "format": "int64"
+          },
+          "totalRedeemedCount": {
+            "type": "integer",
+            "description": "主播兑换码的领取总次数。",
+            "format": "int64"
+          },
+          "totalPointsIssued": {
+            "type": "number",
+            "description": "主播通过兑换码发放的积分总额。",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "兑换批次列表和主播汇总。"
+      },
+      "RedeemBatchSummaryModel": {
+        "required": [
+          "availableCodeCount",
+          "createdAt",
+          "id",
+          "isExpired",
+          "maxUsesPerCode",
+          "mode",
+          "name",
+          "points",
+          "redeemedCount",
+          "requiredGuardLevel",
+          "revokedCodeCount",
+          "status",
+          "totalCapacity",
+          "totalCodes",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "编号。",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "活动名称。"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PointRedeemCodeMode"
+          },
+          "points": {
+            "type": "number",
+            "description": "每次领取积分。",
+            "format": "double"
+          },
+          "totalCodes": {
+            "type": "integer",
+            "description": "生成码数。",
+            "format": "int32"
+          },
+          "maxUsesPerCode": {
+            "type": "integer",
+            "description": "每个码的领取上限。",
+            "format": "int32"
+          },
+          "maxUsesPerUser": {
+            "type": "integer",
+            "description": "每人每批次限领次数，空值或零表示不限。",
+            "format": "int32",
+            "nullable": true
+          },
+          "requiredGuardLevel": {
+            "$ref": "#/components/schemas/GuardLevel"
+          },
+          "expireAt": {
+            "type": "integer",
+            "description": "过期时间（Unix 毫秒），空值表示长期有效。",
+            "format": "int64",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/PointRedeemBatchStatus"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注。",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "创建时间（Unix 毫秒）。",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "更新时间（Unix 毫秒）。",
+            "format": "int64"
+          },
+          "totalCapacity": {
+            "type": "integer",
+            "description": "初始可领取总次数。",
+            "format": "int32"
+          },
+          "redeemedCount": {
+            "type": "integer",
+            "description": "已领取次数。",
+            "format": "int32"
+          },
+          "revokedCodeCount": {
+            "type": "integer",
+            "description": "作废码数。",
+            "format": "int32"
+          },
+          "availableCodeCount": {
+            "type": "integer",
+            "description": "当前可用码数。",
+            "format": "int32"
+          },
+          "isExpired": {
+            "type": "boolean",
+            "description": "是否已过期。"
+          },
+          "sharedCode": {
+            "type": "string",
+            "description": "通用口令。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "兑换批次概览。"
+      },
+      "RedeemCodeClaimRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "兑换码。"
+          },
+          "expectedVTsuruId": {
+            "type": "integer",
+            "description": "当前主页的主播编号。",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众领取请求。"
+      },
+      "RedeemCodeClaimResult": {
+        "required": [
+          "balanceAfter",
+          "batchName",
+          "code",
+          "owner",
+          "pointsGained",
+          "redeemedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "owner": {
+            "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          },
+          "batchName": {
+            "type": "string",
+            "description": "活动名称。"
+          },
+          "code": {
+            "type": "string",
+            "description": "兑换码。"
+          },
+          "pointsGained": {
+            "type": "number",
+            "description": "获得的积分。",
+            "format": "double"
+          },
+          "balanceAfter": {
+            "type": "number",
+            "description": "领取后的积分余额。",
+            "format": "double"
+          },
+          "redeemedAt": {
+            "type": "integer",
+            "description": "领取时间（Unix 毫秒）。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "观众领取结果。"
+      },
+      "RedeemCodeExportItem": {
+        "required": [
+          "code",
+          "maxUses",
+          "status",
+          "usedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "兑换码。"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PointRedeemCodeStatus"
+          },
+          "usedCount": {
+            "type": "integer",
+            "description": "已领取次数。",
+            "format": "int32"
+          },
+          "maxUses": {
+            "type": "integer",
+            "description": "单码最多领取次数。",
+            "format": "int32"
+          },
+          "lastRedeemerName": {
+            "type": "string",
+            "description": "最近领取人昵称。",
+            "nullable": true
+          },
+          "lastRedeemedAt": {
+            "type": "integer",
+            "description": "最近领取时间（Unix 毫秒）。",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "导出的兑换码。"
+      },
+      "RedeemCodeExportResponse": {
+        "required": [
+          "batchName",
+          "items",
+          "mode",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "batchName": {
+            "type": "string",
+            "description": "活动名称。"
+          },
+          "points": {
+            "type": "number",
+            "description": "每次领取积分。",
+            "format": "double"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PointRedeemCodeMode"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedeemCodeExportItem"
+            },
+            "description": "查询结果。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "批次兑换码导出结果。"
+      },
+      "RedeemCodeItemModel": {
+        "required": [
+          "batchId",
+          "code",
+          "createdAt",
+          "id",
+          "maxUses",
+          "status",
+          "usedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "编号。",
+            "format": "int64"
+          },
+          "batchId": {
+            "type": "integer",
+            "description": "批次编号。",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "创建时间（Unix 毫秒）。",
+            "format": "int64"
+          },
+          "lastRedeemerUid": {
+            "type": "integer",
+            "description": "最近领取人 B 站 UID。",
+            "format": "int64",
+            "nullable": true
+          },
+          "code": {
+            "type": "string",
+            "description": "兑换码。"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PointRedeemCodeStatus"
+          },
+          "usedCount": {
+            "type": "integer",
+            "description": "已领取次数。",
+            "format": "int32"
+          },
+          "maxUses": {
+            "type": "integer",
+            "description": "单码最多领取次数。",
+            "format": "int32"
+          },
+          "lastRedeemerName": {
+            "type": "string",
+            "description": "最近领取人昵称。",
+            "nullable": true
+          },
+          "lastRedeemedAt": {
+            "type": "integer",
+            "description": "最近领取时间（Unix 毫秒）。",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "兑换码详情。"
+      },
+      "RedeemCodeListResponse": {
+        "required": [
+          "batch",
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/RedeemBatchSummaryModel"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedeemCodeItemModel"
+            },
+            "description": "查询结果。"
+          },
+          "total": {
+            "type": "integer",
+            "description": "符合条件的总条数。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "批次兑换码列表。"
+      },
+      "RedeemRecordItemModel": {
+        "required": [
+          "batchId",
+          "batchName",
+          "biliAuthId",
+          "code",
+          "codeId",
+          "id",
+          "ouId",
+          "points",
+          "redeemedAt",
+          "viewerName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "编号。",
+            "format": "int64"
+          },
+          "batchId": {
+            "type": "integer",
+            "description": "批次编号。",
+            "format": "int64"
+          },
+          "batchName": {
+            "type": "string",
+            "description": "活动名称。"
+          },
+          "codeId": {
+            "type": "integer",
+            "description": "兑换码编号。",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "description": "兑换码。"
+          },
+          "ouId": {
+            "type": "string",
+            "description": "观众身份标识。",
+            "format": "uuid"
+          },
+          "biliAuthId": {
+            "type": "integer",
+            "description": "观众认证编号。",
+            "format": "int32"
+          },
+          "biliUid": {
+            "type": "integer",
+            "description": "观众 B 站 UID。",
+            "format": "int64",
+            "nullable": true
+          },
+          "viewerName": {
+            "type": "string",
+            "description": "观众昵称。"
+          },
+          "points": {
+            "type": "number",
+            "description": "每次领取积分。",
+            "format": "double"
+          },
+          "redeemedAt": {
+            "type": "integer",
+            "description": "领取时间（Unix 毫秒）。",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "兑换码领取记录。"
+      },
+      "RedeemRecordListResponse": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedeemRecordItemModel"
+            },
+            "description": "查询结果。"
+          },
+          "total": {
+            "type": "integer",
+            "description": "符合条件的总条数。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "领取记录列表。"
+      },
       "RegisterModel": {
         "required": [
           "email",
@@ -60912,6 +64627,43 @@
         "additionalProperties": false,
         "description": "执行重复上舰修复请求模型"
       },
+      "RequestBatchAdjustByFilterModel": {
+        "required": [
+          "filter",
+          "delta",
+          "dryRun"
+        ],
+        "type": "object",
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/PointUserFilterCriteria"
+          },
+          "delta": {
+            "type": "number",
+            "description": "每人积分变动值，负数表示扣减",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string",
+            "description": "调整原因",
+            "nullable": true
+          },
+          "excludeKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "排除的账户标识（auth、uid 或 oid 前缀）",
+            "nullable": true
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "是否仅预览，不写入积分"
+          }
+        },
+        "additionalProperties": false,
+        "description": "按筛选条件批量调整积分的请求，支持排除指定账户及预览。"
+      },
       "RequestBatchAdjustItem": {
         "required": [
           "delta"
@@ -60966,7 +64718,7 @@
             "items": {
               "$ref": "#/components/schemas/RequestBatchAdjustItem"
             },
-            "description": "待调整记录列表（1-500 条）"
+            "description": "待调整记录列表（1-2000 条）"
           },
           "defaultReason": {
             "type": "string",
@@ -62053,24 +65805,6 @@
         "additionalProperties": false,
         "description": "外部客户端上报的弹幕或礼物投票事件。"
       },
-      "RequestPublishScene": {
-        "type": "object",
-        "properties": {
-          "draftJson": {
-            "type": "string",
-            "description": "可选：直接随发布更新草稿并发布；为空则发布当前已保存草稿",
-            "nullable": true
-          },
-          "name": {
-            "maxLength": 100,
-            "type": "string",
-            "description": "可选更新的项目名称，最长 100 个字符。",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "发布 OBS 场景项目的请求参数。"
-      },
       "RequestRankItem": {
         "required": [
           "name",
@@ -62130,6 +65864,20 @@
         },
         "additionalProperties": false,
         "description": "删除投票选项请求参数。"
+      },
+      "RequestRenameScene": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "新场景项目名称（最多 60 字）。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "重命名场景项目请求。"
       },
       "RequestReorderCategoryItem": {
         "required": [
@@ -62193,27 +65941,6 @@
         },
         "additionalProperties": false,
         "description": "解析视频并校验投稿规则的请求参数。"
-      },
-      "RequestSaveDraft": {
-        "required": [
-          "draftJson"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "maxLength": 100,
-            "type": "string",
-            "description": "可选更新的项目名称，最长 100 个字符。",
-            "nullable": true
-          },
-          "draftJson": {
-            "minLength": 1,
-            "type": "string",
-            "description": "待保存的场景草稿 JSON 内容。"
-          }
-        },
-        "additionalProperties": false,
-        "description": "保存 OBS 场景草稿的请求参数。"
       },
       "RequestSaveGoodsCategoryModel": {
         "required": [
@@ -62996,6 +66723,30 @@
         "additionalProperties": false,
         "description": "创建或更新视频征集表的请求参数。"
       },
+      "ResetStudioRefRequest": {
+        "required": [
+          "refName"
+        ],
+        "type": "object",
+        "properties": {
+          "refName": {
+            "type": "string",
+            "description": "待重置的分支。"
+          },
+          "targetRef": {
+            "type": "string",
+            "description": "目标分支。",
+            "nullable": true
+          },
+          "targetCommitId": {
+            "type": "string",
+            "description": "目标提交。草稿未指定目标时清除草稿。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "重置仓库分支。"
+      },
       "ResolveCandidateFactRequest": {
         "required": [
           "factId",
@@ -63587,6 +67338,64 @@
         },
         "additionalProperties": false,
         "description": "基础礼物模型, 发送给用户"
+      },
+      "ResponseBatchAdjustByFilterResult": {
+        "required": [
+          "dryRun",
+          "matchedCount",
+          "eligibleCount",
+          "insufficientCount",
+          "totalDelta",
+          "succeededCount",
+          "failedCount",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "是否为预览结果"
+          },
+          "matchedCount": {
+            "type": "integer",
+            "description": "排除指定账户后的匹配人数",
+            "format": "int32"
+          },
+          "eligibleCount": {
+            "type": "integer",
+            "description": "可调整人数",
+            "format": "int32"
+          },
+          "insufficientCount": {
+            "type": "integer",
+            "description": "余额不足人数",
+            "format": "int32"
+          },
+          "totalDelta": {
+            "type": "number",
+            "description": "积分变动总额",
+            "format": "double"
+          },
+          "succeededCount": {
+            "type": "integer",
+            "description": "实际成功人数",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "实际失败人数",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "失败原因，最多返回 50 条"
+          }
+        },
+        "additionalProperties": false,
+        "description": "按筛选条件调整积分的匹配、余额检查及执行结果。"
       },
       "ResponseBatchAdjustPointsResult": {
         "required": [
@@ -64221,6 +68030,24 @@
           },
           "setting": {
             "$ref": "#/components/schemas/Setting_QuestionDisplay"
+          },
+          "customCss": {
+            "type": "string",
+            "description": "组件样式。",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "description": "组件渲染模式。",
+            "nullable": true
+          },
+          "template": {
+            "type": "string",
+            "description": "自定义组件模板。",
+            "nullable": true
+          },
+          "assets": {
+            "description": "组件引用的资源。"
           }
         },
         "additionalProperties": false,
@@ -65136,6 +68963,135 @@
         },
         "additionalProperties": false,
         "description": "单条时间序列历史记录。"
+      },
+      "ResponseLiveAudienceItem": {
+        "required": [
+          "name",
+          "isAuthed",
+          "currentPoint",
+          "guardLevel",
+          "isActiveGuard",
+          "danmakuCount",
+          "giftCount",
+          "scCount",
+          "guardCount",
+          "totalPrice",
+          "lastEventAt"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "description": "观众规范身份标识",
+            "format": "uuid"
+          },
+          "authId": {
+            "type": "integer",
+            "description": "站内认证记录 ID",
+            "format": "int32",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "description": "观众 B 站 UID",
+            "format": "int64",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "最近一次互动使用的非空昵称"
+          },
+          "isAuthed": {
+            "type": "boolean",
+            "description": "是否已认证"
+          },
+          "currentPoint": {
+            "type": "number",
+            "description": "当前积分余额",
+            "format": "double"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "description": "当前在舰等级，0 表示未在舰",
+            "format": "int32"
+          },
+          "isActiveGuard": {
+            "type": "boolean",
+            "description": "当前是否在舰"
+          },
+          "danmakuCount": {
+            "type": "integer",
+            "description": "弹幕条数",
+            "format": "int32"
+          },
+          "giftCount": {
+            "type": "integer",
+            "description": "礼物事件数",
+            "format": "int32"
+          },
+          "scCount": {
+            "type": "integer",
+            "description": "醒目留言条数",
+            "format": "int32"
+          },
+          "guardCount": {
+            "type": "integer",
+            "description": "大航海事件数",
+            "format": "int32"
+          },
+          "totalPrice": {
+            "type": "number",
+            "description": "互动总金额（元）",
+            "format": "double"
+          },
+          "lastEventAt": {
+            "type": "integer",
+            "description": "最近互动时间（Unix 毫秒）",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "单场直播观众的互动统计、当前积分余额及在舰状态。"
+      },
+      "ResponseLiveAudienceResult": {
+        "required": [
+          "liveId",
+          "liveTitle",
+          "startDate",
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "liveId": {
+            "type": "string",
+            "description": "直播场次 ID",
+            "format": "uuid"
+          },
+          "liveTitle": {
+            "type": "string",
+            "description": "直播标题"
+          },
+          "startDate": {
+            "type": "integer",
+            "description": "开播时间（Unix 毫秒）",
+            "format": "int64"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "符合条件的观众人数",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseLiveAudienceItem"
+            },
+            "description": "观众互动统计列表"
+          }
+        },
+        "additionalProperties": false,
+        "description": "直播场次及符合筛选条件的观众列表，开播时间为 Unix 毫秒。"
       },
       "ResponseLiveDetailModel": {
         "required": [
@@ -68449,7 +72405,11 @@
           "point",
           "orderCount",
           "isAuthed",
-          "updateAt"
+          "updateAt",
+          "guardLevel",
+          "isActiveGuard",
+          "consecutiveCheckInDays",
+          "isStarred"
         ],
         "type": "object",
         "properties": {
@@ -68474,6 +72434,43 @@
             "type": "integer",
             "description": "最近更新时间 Unix 时间戳（毫秒）",
             "format": "int64"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "description": "在舰等级，0 为未在舰，1 为总督，2 为提督，3 为舰长",
+            "format": "int32"
+          },
+          "isActiveGuard": {
+            "type": "boolean",
+            "description": "当前是否在舰"
+          },
+          "lastCheckInAt": {
+            "type": "integer",
+            "description": "最近签到时间（Unix 毫秒）",
+            "format": "int64",
+            "nullable": true
+          },
+          "consecutiveCheckInDays": {
+            "type": "integer",
+            "description": "连续签到天数",
+            "format": "int32"
+          },
+          "isStarred": {
+            "type": "boolean",
+            "description": "是否为星标粉丝"
+          },
+          "relationStage": {
+            "type": "string",
+            "description": "粉丝关系阶段",
+            "nullable": true
+          },
+          "fanTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "粉丝标签",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -69610,6 +73607,174 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
+      "ResponseResultOfContentPreviewResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentPreviewResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfContentRepoCommitResultDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentRepoCommitResultDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfContentRepoDiffDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentRepoDiffDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfContentRepoRefDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentRepoRefDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfContentRepoStateDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentRepoStateDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfContentRepoTreeDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContentRepoTreeDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfCreateRedeemBatchResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreateRedeemBatchResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
       "ResponseResultOfCreateResult": {
         "required": [
           "code",
@@ -70702,6 +74867,93 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BilibiliPageItem"
+            },
+            "description": "响应业务数据。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfListOfContentRepoCommitSummaryDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRepoCommitSummaryDto"
+            },
+            "description": "响应业务数据。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfListOfContentRepoRefDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRepoRefDto"
+            },
+            "description": "响应业务数据。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfListOfContentRepoSummaryDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRepoSummaryDto"
             },
             "description": "响应业务数据。",
             "nullable": true
@@ -72243,30 +76495,6 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
-      "ResponseResultOfMyUserPagesStateResponse": {
-        "required": [
-          "code",
-          "data",
-          "message"
-        ],
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "响应提示消息。"
-          },
-          "code": {
-            "type": "integer",
-            "description": "业务状态码（200 表示成功）。",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/MyUserPagesStateResponse"
-          }
-        },
-        "additionalProperties": false,
-        "description": "泛型统一响应信封。"
-      },
       "ResponseResultOfMysteryBoxPeriodSummaryResponse": {
         "required": [
           "code",
@@ -72478,6 +76706,30 @@
           },
           "data": {
             "description": "响应业务数据。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfObsWidgetPublicDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ObsWidgetPublicDto"
           }
         },
         "additionalProperties": false,
@@ -73059,6 +77311,150 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
+      "ResponseResultOfRedeemBatchListResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemBatchListResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfRedeemBatchSummaryModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemBatchSummaryModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfRedeemCodeClaimResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemCodeClaimResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfRedeemCodeExportResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemCodeExportResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfRedeemCodeListResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemCodeListResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfRedeemRecordListResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RedeemRecordListResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
       "ResponseResultOfReplaceQueueMemberResult": {
         "required": [
           "code",
@@ -73184,6 +77580,30 @@
             },
             "description": "响应业务数据。",
             "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfResponseBatchAdjustByFilterResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseBatchAdjustByFilterResult"
           }
         },
         "additionalProperties": false,
@@ -73813,6 +78233,30 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseGoodsCategoryModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfResponseLiveAudienceResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseLiveAudienceResult"
           }
         },
         "additionalProperties": false,
@@ -75350,6 +79794,30 @@
         "additionalProperties": false,
         "description": "泛型统一响应信封。"
       },
+      "ResponseResultOfRevokeRedeemCodesResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RevokeRedeemCodesResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
       "ResponseResultOfRomajiLyricResponse": {
         "required": [
           "code",
@@ -75369,30 +79837,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/RomajiLyricResponse"
-          }
-        },
-        "additionalProperties": false,
-        "description": "泛型统一响应信封。"
-      },
-      "ResponseResultOfSavedUserPagesResponse": {
-        "required": [
-          "code",
-          "data",
-          "message"
-        ],
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "响应提示消息。"
-          },
-          "code": {
-            "type": "integer",
-            "description": "业务状态码（200 表示成功）。",
-            "format": "int32"
-          },
-          "data": {
-            "$ref": "#/components/schemas/SavedUserPagesResponse"
           }
         },
         "additionalProperties": false,
@@ -75467,6 +79911,30 @@
             "type": "string",
             "description": "响应业务数据。",
             "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "泛型统一响应信封。"
+      },
+      "ResponseResultOfStudioValidation": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "响应提示消息。"
+          },
+          "code": {
+            "type": "integer",
+            "description": "业务状态码（200 表示成功）。",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StudioValidation"
           }
         },
         "additionalProperties": false,
@@ -77959,6 +82427,39 @@
         "additionalProperties": false,
         "description": "撤销观众 OAuth 授权的请求参数。"
       },
+      "RevokeRedeemCodesRequest": {
+        "required": [
+          "codeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "codeIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "待作废的兑换码编号。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "批量作废兑换码请求。"
+      },
+      "RevokeRedeemCodesResponse": {
+        "required": [
+          "revokedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "revokedCount": {
+            "type": "integer",
+            "description": "本次作废数量。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "批量作废兑换码结果。"
+      },
       "RevokeRequest": {
         "required": [
           "id"
@@ -78350,27 +82851,6 @@
         },
         "additionalProperties": false,
         "description": "保存观众全局名片模板请求。"
-      },
-      "SavedUserPagesResponse": {
-        "required": [
-          "draftJson",
-          "revision"
-        ],
-        "type": "object",
-        "properties": {
-          "draftJson": {
-            "minLength": 1,
-            "type": "string",
-            "description": "规范化并保存后的草稿 JSON 内容。"
-          },
-          "revision": {
-            "minLength": 1,
-            "type": "string",
-            "description": "更新后的版本号。"
-          }
-        },
-        "additionalProperties": false,
-        "description": "保存草稿或发布后的页面配置响应。"
       },
       "SentimentBucket": {
         "required": [
@@ -80679,6 +85159,103 @@
         "additionalProperties": false,
         "description": "主播完整统计信息模型。"
       },
+      "StudioCommitRequest": {
+        "required": [
+          "publish"
+        ],
+        "type": "object",
+        "properties": {
+          "refName": {
+            "type": "string",
+            "description": "目标分支，默认 draft。",
+            "nullable": true
+          },
+          "json": {
+            "type": "string",
+            "description": "完整配置，与 files 二选一。",
+            "nullable": true
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "文件路径到新内容的映射，null 表示删除。",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "description": "提交说明，最多 200 字。",
+            "nullable": true
+          },
+          "publish": {
+            "type": "boolean",
+            "description": "是否同时发布。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "提交仓库改动。"
+      },
+      "StudioDraftCommitRequest": {
+        "type": "object",
+        "properties": {
+          "refName": {
+            "type": "string",
+            "description": "目标分支，默认 draft。",
+            "nullable": true
+          },
+          "json": {
+            "type": "string",
+            "description": "完整配置，与 files 二选一。",
+            "nullable": true
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "文件路径到新内容的映射，null 表示删除。",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "description": "提交说明，最多 200 字。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "提交未发布的仓库改动。"
+      },
+      "StudioValidation": {
+        "required": [
+          "valid",
+          "errors",
+          "normalizedBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "配置是否有效。"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "校验错误列表。"
+          },
+          "normalizedBytes": {
+            "type": "integer",
+            "description": "规范化后的 UTF-8 字节数，无效时为零。",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "仓库校验结果。"
+      },
       "SubmitFanSelfCardRequest": {
         "required": [
           "streamerId",
@@ -81753,6 +86330,25 @@
         "additionalProperties": false,
         "description": "调整排队置顶状态请求模型。"
       },
+      "ToggleRedeemBatchRequest": {
+        "required": [
+          "batchId",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "description": "批次编号。",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PointRedeemBatchStatus"
+          }
+        },
+        "additionalProperties": false,
+        "description": "设置兑换批次状态请求。"
+      },
       "ToggleRequest": {
         "required": [
           "id",
@@ -82617,20 +87213,6 @@
         "additionalProperties": false,
         "description": "更新展示模板设置的请求体。"
       },
-      "UpdateUserPagesModel": {
-        "required": [
-          "json"
-        ],
-        "type": "object",
-        "properties": {
-          "json": {
-            "type": "string",
-            "description": "版本 2 的页面配置 JSON 字符串。"
-          }
-        },
-        "additionalProperties": false,
-        "description": "提交用户页面配置的请求体。"
-      },
       "UpdateWebhookEndpointRequest": {
         "required": [
           "id",
@@ -83158,6 +87740,42 @@
         },
         "additionalProperties": false,
         "description": "主播账号聚合功能设置。"
+      },
+      "ValidateStudioRequest": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "string",
+            "description": "完整配置，与 files 二选一。",
+            "nullable": true
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "文件路径到新内容的映射，null 表示删除。",
+            "nullable": true
+          },
+          "baseRef": {
+            "type": "string",
+            "description": "文件改动基于的分支。",
+            "nullable": true
+          },
+          "baseCommitId": {
+            "type": "string",
+            "description": "文件改动基于的提交。",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "description": "校验模式，默认 draft，可选 publish。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "待校验的仓库内容。"
       },
       "VideoCollectInfo": {
         "required": [
@@ -84990,11 +89608,15 @@
     },
     {
       "name": "ObsScene",
-      "description": "OBS 场景编排项目、草稿保存、发布切换与素材上传接口。"
+      "description": "OBS 场景项目、公开快照、场景切换与素材上传接口。"
     },
     {
       "name": "ObsStore",
       "description": "OBS 组件状态同步、PNGTuber 立绘素材及联动/连麦房间管理接口。"
+    },
+    {
+      "name": "ObsWidgets",
+      "description": "OBS 组件展示。"
     },
     {
       "name": "OpenLive",
@@ -85041,6 +89663,10 @@
       "description": "用户的自定义存储目标。能改的只有名称、凭据与启用状态：\r\n地址一旦改动，历史文件就再也定位不到，因此改地址一律等价于新建目标。"
     },
     {
+      "name": "ContentStudio",
+      "description": "创作与样式管理。"
+    },
+    {
       "name": "SupportTicket",
       "description": "用户支持工单创建、查询、回复与状态管理接口。"
     },
@@ -85062,7 +89688,7 @@
     },
     {
       "name": "UserPages",
-      "description": "用户自定义展示页草稿、发布与回滚管理接口。"
+      "description": "用户展示页与预览。"
     },
     {
       "name": "User",

@@ -14,4 +14,21 @@ import type { SettingQuestionDisplay } from './settingQuestionDisplay'
 export interface ResponseCurrentQuestionAndSettingModel {
   question?: ResponseQAInfo
   setting: SettingQuestionDisplay
+  /**
+   * 组件样式。
+   * @nullable
+   */
+  customCss?: string | null
+  /**
+   * 组件渲染模式。
+   * @nullable
+   */
+  mode?: string | null
+  /**
+   * 自定义组件模板。
+   * @nullable
+   */
+  template?: string | null
+  /** 组件引用的资源。 */
+  assets?: unknown
 }

@@ -8,6 +8,7 @@ import { useAccount } from '@/api/account'
 import { FunctionTypes, GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { fetchOwnerGrants } from '@/api/point-grants'
 import { fetchOwnerOrders } from '@/api/point-orders'
+import { fetchRedeemBatches } from '@/api/point-redeem-codes'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
@@ -31,12 +32,13 @@ import PointGoodsCategoryManageSheet from './PointGoodsCategoryManageSheet.vue'
 import PointGoodsEditDialog from './PointGoodsEditDialog.vue'
 import PointGrantManage from './PointGrantManage.vue'
 import PointGuardDuplicateManage from './PointGuardDuplicateManage.vue'
+import PointRedeemCodeManage from './PointRedeemCodeManage.vue'
 import PointTestPanel from './PointTestPanel.vue'
 import PointUserManage from './PointUserManage.vue'
 
 type UsersSubTab = 'list' | 'histories' | 'checkin'
 
-type MainTab = 'goods' | 'grants' | 'orders' | 'users' | 'analytics' | 'settings' | 'test' | 'guard-duplicates'
+type MainTab = 'goods' | 'grants' | 'redeem-codes' | 'orders' | 'users' | 'analytics' | 'settings' | 'test' | 'guard-duplicates'
 type GoodsViewMode = 'grid' | 'table'
 
 const message = useMessage()
@@ -52,6 +54,7 @@ const rawHash = computed(() => (realHash.value?.startsWith('#') ? realHash.value
 const MAIN_TABS = new Set<MainTab>([
   'goods',
   'grants',
+  'redeem-codes',
   'orders',
   'users',
   'analytics',
@@ -85,10 +88,12 @@ const pendingOrderBadgeCount = computed(() => orderStatsBadge.value.pending + or
 
 // 定向发放角标与快捷跳转预选商品
 const grantStatsBadge = ref({ unclaimed: 0, failed: 0 })
+const redeemCodeBadge = ref({ activeBatches: 0 })
 const pendingGrantRuleGoodsId = ref<number | null>(null)
 const ordersRefreshTick = ref(0)
 const usersRefreshTick = ref(0)
 const grantsRefreshTick = ref(0)
+const redeemCodesRefreshTick = ref(0)
 
 function handleOrdersChangedFromUsers() {
   ordersRefreshTick.value += 1
@@ -143,6 +148,15 @@ async function refreshGrantStatsBadge() {
   }
 }
 
+async function refreshRedeemCodeBadge() {
+  try {
+    const res = await fetchRedeemBatches({ page: 1, pageSize: 1 })
+    redeemCodeBadge.value = { activeBatches: res.activeBatchCount }
+  } catch (err) {
+    console.warn('[PointManage] 获取兑换码统计失败', err)
+  }
+}
+
 let offAssistantProposal: (() => void) | null = null
 onMounted(() => {
   void refreshGoods()
@@ -150,11 +164,14 @@ onMounted(() => {
     void refreshOrderStatsBadge()
   }
   void refreshGrantStatsBadge()
+  void refreshRedeemCodeBadge()
   offAssistantProposal = onAssistantProposalExecuted('point', () => {
     void refreshGoods()
     void refreshGrantStatsBadge()
+    void refreshRedeemCodeBadge()
     usersRefreshTick.value += 1
     grantsRefreshTick.value += 1
+    redeemCodesRefreshTick.value += 1
     ordersRefreshTick.value += 1
     if (activeTab.value !== 'orders') {
       void refreshOrderStatsBadge()
@@ -231,6 +248,20 @@ onUnmounted(() => {
           </Badge>
         </TabsTrigger>
         <TabsTrigger
+          value="redeem-codes"
+          class="gap-1.5"
+        >
+          <span>兑换码</span>
+          <Badge
+            v-if="redeemCodeBadge.activeBatches > 0"
+            variant="secondary"
+            size="xs"
+            class="font-mono"
+          >
+            {{ redeemCodeBadge.activeBatches }}
+          </Badge>
+        </TabsTrigger>
+        <TabsTrigger
           value="orders"
           class="gap-1.5"
         >
@@ -266,6 +297,19 @@ onUnmounted(() => {
           @goods-stock-changed="refreshGoods"
           @create-goods="inventory.onModalOpen"
           @consumed-pending-rule-goods="pendingGrantRuleGoodsId = null"
+        />
+      </TabsContent>
+
+      <!-- 兑换码 -->
+      <TabsContent
+        value="redeem-codes"
+        class="pt-4"
+      >
+        <PointRedeemCodeManage
+          v-if="activeTab === 'redeem-codes'"
+          :goods-page-url="goodsPageUrl"
+          :refresh-tick="redeemCodesRefreshTick"
+          @stats-change="redeemCodeBadge = $event"
         />
       </TabsContent>
 

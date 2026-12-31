@@ -6,7 +6,7 @@ import { resolveFileUrl } from '@/shared/config'
 import { CUSTOM_HTML_ASSET_KEY_PATTERN } from './customHtmlContract'
 import type { CustomHtmlAsset } from './customHtmlContract'
 
-const ALLOWED_AT_RULES = new Set(['container', 'keyframes', 'media', 'supports'])
+const ALLOWED_AT_RULES = new Set(['container', 'keyframes', 'media', 'property', 'supports'])
 const FORBIDDEN_CSS_FUNCTIONS = new Set([
   'url',
   'image-set',
@@ -36,13 +36,23 @@ export interface CustomHtmlTheme {
   fgMuted: string
   bg: string
   bgElevated: string
+  card?: string
+  cardForeground?: string
+  secondary?: string
+  secondaryForeground?: string
+  muted?: string
+  accent?: string
+  accentForeground?: string
   border: string
+  input?: string
+  ring?: string
   primary: string
   primaryReadable: string
   radius: string
   borderWidth?: string
   borderStyle?: string
   shadow?: string
+  fontFamily?: string
   colorScheme: string
 }
 
@@ -91,6 +101,19 @@ export function resolveCustomHtmlAssetMap(assets: CustomHtmlAsset[]) {
   )
 }
 
+function escapeCssUrlString(value: string) {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replace(/[\r\n\f]/g, '')
+}
+
+export function buildCssAssetVars(assets?: CustomHtmlAsset[]): Record<string, string> {
+  if (!assets?.length) return {}
+  const vars: Record<string, string> = {}
+  for (const [key, file] of resolveCustomHtmlAssetMap(assets)) {
+    vars[`--vtsuru-asset-${key}`] = `url("${escapeCssUrlString(file.path)}")`
+  }
+  return vars
+}
+
 export function extractSfcStyleBlocks(source: string) {
   return [...source.matchAll(STYLE_BLOCK_RE)].map((match) => match[1])
 }
@@ -103,8 +126,14 @@ export function collectCustomHtmlAssetKeys(source: string) {
   return keys
 }
 
-export function inspectCustomCss(css: string, assets?: CustomHtmlAsset[]) {
+export interface InspectCustomCssOptions {
+  /** 'host'（默认）限定 @property 仅注册 --vtsuru-user-*，避免污染宿主全局变量；'sandbox' 运行在独立 iframe 文档中。 */
+  target?: 'host' | 'sandbox'
+}
+
+export function inspectCustomCss(css: string, assets?: CustomHtmlAsset[], options?: InspectCustomCssOptions) {
   const issues: CustomCodeIssue[] = []
+  const target = options?.target ?? 'host'
   if (!css.trim()) return { css: '', issues }
   let ast: CssNode
   try {
@@ -127,6 +156,13 @@ export function inspectCustomCss(css: string, assets?: CustomHtmlAsset[]) {
       const { line, column } = locationOf(node)
       if (name === 'import' || !ALLOWED_AT_RULES.has(name)) {
         issues.push(issue('css', name === 'import' ? '不允许使用 @import' : `不允许使用 @${name}`, line, column))
+      } else if (name === 'property' && target === 'host') {
+        const prelude = node.prelude ? decodeCssEscapes(generate(node.prelude)).trim() : ''
+        if (!/^--vtsuru-user-[a-z0-9-]+$/i.test(prelude)) {
+          issues.push(
+            issue('css', '整站 CSS 中的 @property 必须以 --vtsuru-user- 开头，避免覆盖平台全局变量', line, column),
+          )
+        }
       }
     }
     if (node.type === 'Rule') {
@@ -178,6 +214,8 @@ export function inspectCustomSource(source: string, assets: CustomHtmlAsset[]) {
   for (const key of collectCustomHtmlAssetKeys(source)) {
     if (!files.has(key)) issues.push(issue('assets', `找不到资源键：${key}`))
   }
-  for (const css of extractSfcStyleBlocks(source)) issues.push(...inspectCustomCss(css).issues)
+  for (const css of extractSfcStyleBlocks(source)) {
+    issues.push(...inspectCustomCss(css, undefined, { target: 'sandbox' }).issues)
+  }
   return issues
 }

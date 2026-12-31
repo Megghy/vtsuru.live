@@ -12,6 +12,7 @@ import {
   Search as Search24Regular,
   ShoppingCart as Cart24Regular,
   SlidersHorizontal,
+  Ticket,
   Trophy as Trophy24Regular,
   User as Person24Regular,
 } from 'lucide-vue-next'
@@ -48,6 +49,7 @@ import PointGoodsCategoryNav from '@/domains/points/PointGoodsCategoryNav.vue'
 import PointGoodsExchangeDialog from '@/domains/points/PointGoodsExchangeDialog.vue'
 import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
 import PointOrderSuccessDialog from '@/domains/points/PointOrderSuccessDialog.vue'
+import PointRedeemCodeDialog from '@/domains/points/PointRedeemCodeDialog.vue'
 import { usePointCart } from '@/domains/points/usePointCart'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
@@ -87,6 +89,8 @@ const showBuyModal = ref(false)
 const showCart = ref(false)
 const successOrders = ref<ResponsePointOrder2UserModel[]>([])
 const showSuccess = ref(false)
+const showRedeemDialog = ref(false)
+const pendingRedeemCode = ref('')
 const showCheckInRankingModal = ref(false)
 const isLoadingRanking = ref(false)
 const checkInRankingList = ref<ResponseUserCheckInModel[]>([])
@@ -591,6 +595,30 @@ async function onExchangeSuccess(orders: ResponsePointOrder2UserModel[]) {
   goods.value = await useAuth.GetGoods(props.userInfo.id)
 }
 
+async function onRedeemCodeSuccess() {
+  await refreshCurrentPoint()
+  goods.value = await useAuth.GetGoods(props.userInfo.id)
+}
+
+function tryOpenDeepLinkRedeem() {
+  const raw = route.query.redeem
+  const code = typeof raw === 'string' ? raw.trim() : ''
+  if (!code || !useAuth.isAuthed) return
+  pendingRedeemCode.value = code
+  showRedeemDialog.value = true
+  const nextQuery = { ...route.query }
+  delete nextQuery.redeem
+  void router.replace({ query: nextQuery })
+}
+
+watch(
+  [() => route.query.redeem, () => useAuth.isAuthed],
+  () => {
+    tryOpenDeepLinkRedeem()
+  },
+  { immediate: true },
+)
+
 function gotoAuthPage() {
   void router.push({ name: 'bili-user-points' })
 }
@@ -793,6 +821,14 @@ onMounted(async () => {
                 class="size-3.5 text-amber-500"
               />
               签到榜
+            </Button>
+            <Button
+              variant="outline"
+              class="gap-1"
+              @click="((pendingRedeemCode = ''), (showRedeemDialog = true))"
+            >
+              <Ticket class="size-3.5" />
+              兑换码
             </Button>
             <Button
               variant="outline"
@@ -1462,5 +1498,13 @@ onMounted(async () => {
         </MotionContentSwap>
       </DialogContent>
     </Dialog>
+
+    <PointRedeemCodeDialog
+      v-model:open="showRedeemDialog"
+      :expected-owner-id="props.userInfo.id"
+      :expected-owner-name="props.userInfo.name"
+      :initial-code="pendingRedeemCode"
+      @redeemed="onRedeemCodeSuccess"
+    />
   </div>
 </template>

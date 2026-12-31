@@ -4,8 +4,10 @@ import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRe
 import { QuestionDisplayShadow } from '@/api/generated/model'
 import { useAccount } from '@/api/account'
 import { useQuestionDisplayOBS } from '@/apps/obs/composables/useQuestionDisplayOBS'
+import { registerObsWidgetDebug } from '@/domains/obs-widgets/api'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
-import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
+import QuestionDisplayCard from '@/domains/obs-widgets/components/QuestionDisplayCard.vue'
+import QuestionDisplayCustomSandbox from '@/domains/obs-widgets/components/QuestionDisplayCustomSandbox.vue'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 import type { QaVoicePlaybackPayload, QaVoiceRole } from '@/shared/questionVoice'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
@@ -29,15 +31,19 @@ const props = withDefaults(
 const account = useAccount()
 const idFromQuery = useRouteQueryParam('id')
 const token = useRouteQueryParam('token')
+const previewToken = useRouteQueryParam('previewToken')
 const styleParam = useRouteQueryParam('style')
 const userId = computed(() => parsePositiveId(props.id ?? idFromQuery.value))
 const tokenStr = computed(() => firstQueryValue(token.value).trim())
-const { question, setting, state, version, refresh } = useQuestionDisplayOBS({
-  userId,
-  token: tokenStr,
-  active: toRef(props, 'active'),
-  visible: toRef(props, 'visible'),
-})
+const previewTokenStr = computed(() => firstQueryValue(previewToken.value).trim())
+const { question, setting, customCss, renderMode, customTemplate, customAssets, state, version, refresh } =
+  useQuestionDisplayOBS({
+    userId,
+    token: tokenStr,
+    previewToken: previewTokenStr,
+    active: toRef(props, 'active'),
+    visible: toRef(props, 'visible'),
+  })
 const cardState = computed(() => (state.value === 'unauthorized' ? 'error' : state.value))
 const effectiveSetting = computed(() => {
   const styleVal = firstQueryValue(styleParam.value).trim().toLowerCase()
@@ -60,7 +66,7 @@ const effectiveSetting = computed(() => {
   }
 })
 
-const cardRef = ref<{ setScrollProgress: (progress: number) => void }>()
+const cardRef = ref<{ setScrollProgress: (progress: number) => void; customCssIssues?: string[] }>()
 const voiceAudioRef = ref<HTMLAudioElement>()
 const mounted = ref(false)
 const activeImageIndex = ref<number | null>(null)
@@ -196,8 +202,17 @@ watch(getRealtimeBus().getReconnectedCount(), () => {
   }
 })
 
+let unregisterDebug: (() => void) | null = null
+
 onMounted(() => {
   mounted.value = true
+  unregisterDebug = registerObsWidgetDebug({
+    module: 'question-display',
+    rootSelector: '[data-vtsuru-widget="question-display"]',
+    getMode: () => renderMode.value,
+    getIsPreview: () => Boolean(previewTokenStr.value),
+    getCssIssues: () => cardRef.value?.customCssIssues ?? [],
+  })
 })
 onActivated(() => {
   mounted.value = true
@@ -209,6 +224,8 @@ onDeactivated(() => {
 onUnmounted(() => {
   mounted.value = false
   stopObsVoice()
+  unregisterDebug?.()
+  unregisterDebug = null
 })
 </script>
 
@@ -228,7 +245,20 @@ onUnmounted(() => {
     @ended="stopObsVoice"
     @error="stopObsVoice"
   />
+  <QuestionDisplayCustomSandbox
+    v-if="renderMode === 'custom' && customTemplate.trim()"
+    :source="customTemplate"
+    :assets="customAssets"
+    :question="question"
+    :setting="effectiveSetting"
+    :status="cardState"
+    :active-image-index="activeImageIndex"
+    :playing-voice-role="playingVoiceRole"
+    :playing-voice-progress="playingVoiceProgress"
+    :preview="Boolean(previewTokenStr)"
+  />
   <QuestionDisplayCard
+    v-else
     ref="cardRef"
     :question="question"
     :setting="effectiveSetting"
@@ -236,5 +266,7 @@ onUnmounted(() => {
     :active-image-index="activeImageIndex"
     :playing-voice-role="playingVoiceRole"
     :playing-voice-progress="playingVoiceProgress"
+    :custom-css="customCss"
+    :assets="customAssets"
   />
 </template>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { Copy } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 
+import { validateBlockCustomClass } from '@/domains/user-page/block/customHtmlContract'
 import { resolveBlockSlot, resolvePageLayout } from '@/domains/user-page/block/pageLayout'
 import { isBlockPropertyAvailable } from '@/domains/user-page/block/propertyCapabilities'
 import type { BlockLayoutSlot, BlockNode, BlockType, BlockVisibility } from '@/domains/user-page/block/schema'
@@ -215,6 +217,24 @@ function chromeModel(key: 'framed' | 'backgrounded') {
 
 const blockFramedModel = chromeModel('framed')
 const blockBackgroundedModel = chromeModel('backgrounded')
+const customClassModel = computed({
+  get: () => props.block.customClass ?? '',
+  set: (value: string) => {
+    const trimmed = value.trim()
+    if (trimmed) props.block.customClass = trimmed
+    else delete props.block.customClass
+  },
+})
+const customClassError = computed(() => (props.block.customClass ? validateBlockCustomClass(props.block.customClass) : null))
+
+async function copyBlockSelector() {
+  try {
+    await navigator.clipboard.writeText(`[data-block-id="${props.block.id}"]`)
+    editor.message.success('已复制区块选择器')
+  } catch {
+    editor.message.error('复制失败')
+  }
+}
 const liveStateModel = visibilityModel('liveState')
 const deviceModel = visibilityModel('device')
 
@@ -411,6 +431,31 @@ function visibilityModel<Key extends 'liveState' | 'device'>(key: Key) {
                 maxlength="50"
                 placeholder="例如：直播信息 · 紧凑"
               />
+            </FormField>
+
+            <FormField
+              v-if="editor.advanced.value"
+              label="自定义 CSS 类名"
+              class="w-full"
+              :error="customClassError || undefined"
+              data-validation-field="customClass"
+            >
+              <div class="flex items-center gap-1.5">
+                <Input
+                  v-model="customClassModel"
+                  maxlength="100"
+                  placeholder="hero-card highlight"
+                  class="flex-1 min-w-0 font-mono"
+                />
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  aria-label="复制区块 CSS 选择器"
+                  @click="copyBlockSelector"
+                >
+                  <Copy class="size-3.5" />
+                </Button>
+              </div>
             </FormField>
 
             <SettingRow

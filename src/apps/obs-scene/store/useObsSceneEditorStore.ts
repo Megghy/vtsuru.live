@@ -8,12 +8,23 @@ import {
   deleteObsSceneProject,
   getObsSceneProject,
   listObsSceneProjects,
-  publishObsSceneProject,
+  renameObsSceneProject,
   rotateObsSceneShareKey,
-  saveObsSceneDraft,
   switchObsActiveScene,
 } from '@/api/obs-scene'
 import { getObsSyncState, updateObsSyncState } from '@/api/obs-store'
+import {
+  commitStudioRepo,
+  ContentRepoVersionConflict,
+  createStudioBranch,
+  deleteStudioBranch,
+  fetchStudioRepoState,
+  issueStudioPreviewToken,
+  publishStudioRef,
+  resetStudioRef,
+  upsertStudioRef,
+  type ContentRepoRefDto,
+} from '@/domains/content-studio/api'
 import { getUserErrorMessage } from '@/shared/utils'
 
 import type {
@@ -55,6 +66,11 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
   const projects = ref<ObsSceneProjectSummary[]>([])
   const currentProject = ref<ObsSceneProjectDetail | null>(null)
   const doc = ref<ObsSceneDocument>(createDefaultSceneDocument())
+  const activeRef = ref('draft')
+  const activeCommitId = ref<string | null>(null)
+  const publishedCommitId = ref<string | null>(null)
+  const refs = ref<ContentRepoRefDto[]>([])
+  const versionConflict = ref(false)
 
   const loadingList = ref(false)
   const loadingProject = ref(false)
@@ -118,8 +134,9 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
 
   const hasUnpublishedChanges = computed(() => {
     if (!currentProject.value) return false
-    if (!currentProject.value.publishedJson) return true
-    return JSON.stringify(doc.value) !== currentProject.value.publishedJson
+    if (!publishedCommitId.value) return true
+    if (isDirty.value) return true
+    return activeCommitId.value !== publishedCommitId.value
   })
 
   function resetHistory() {
@@ -156,7 +173,21 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
     markDirty()
   }
 
+  let docRevision = 0
+  let loadSeq = 0
+  let writeQueue: Promise<void> = Promise.resolve()
+
+  function enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
+    const next = writeQueue.then(task, task)
+    writeQueue = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    return next
+  }
+
   function markDirty() {
+    docRevision++
     isDirty.value = true
     scheduleDraftSave()
     if (autoLivePublish.value) {
@@ -216,42 +247,77 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
     }
   }
 
-  async function openProject(id: number) {
+  function applyRepoSnapshot(
+    state: Awaited<ReturnType<typeof fetchStudioRepoState>>,
+    fallbackDraftJson?: string | null,
+  ) {
+    activeRef.value = state.activeRef || 'draft'
+    activeCommitId.value = state.activeCommitId
+    publishedCommitId.value = state.publishedCommitId
+    refs.value = state.refs
+    versionConflict.value = false
+    const raw = state.activeJson ?? state.publishedJson ?? fallbackDraftJson
+    let parsed: unknown
+    try {
+      parsed = raw ? JSON.parse(raw) : createDefaultSceneDocument()
+    } catch {
+      parsed = createDefaultSceneDocument()
+    }
+    doc.value = normalizeSceneDocument(parsed)
+    selectedLayerIds.value = []
+    editingGroupId.value = null
+    editingScope.value = 'scene'
+    docRevision++
+    isDirty.value = false
+    resetHistory()
+  }
+
+  async function loadProjectRepoState(projectId: number, refName = 'draft') {
+    const seq = ++loadSeq
+    const state = await fetchStudioRepoState('obs_scene', String(projectId), refName)
+    if (seq !== loadSeq || currentProject.value?.id !== projectId) return
+    applyRepoSnapshot(state, currentProject.value?.draftJson)
+  }
+
+  function clearPendingTimers() {
+    if (draftTimer) {
+      clearTimeout(draftTimer)
+      draftTimer = null
+    }
+    if (publishTimer) {
+      clearTimeout(publishTimer)
+      publishTimer = null
+    }
+  }
+
+  async function openProject(id: number, refName = 'draft') {
+    const seq = ++loadSeq
     loadingProject.value = true
     try {
-      if (draftTimer) clearTimeout(draftTimer)
-      if (publishTimer) clearTimeout(publishTimer)
-      const detail = await getObsSceneProject(id)
+      clearPendingTimers()
+      const [detail, state] = await Promise.all([
+        getObsSceneProject(id),
+        fetchStudioRepoState('obs_scene', String(id), refName),
+      ])
+      if (seq !== loadSeq) return
       currentProject.value = detail
       syncProjectSummary(detail)
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(detail.draftJson)
-      } catch {
-        parsed = createDefaultSceneDocument()
-      }
-      doc.value = normalizeSceneDocument(parsed)
-      selectedLayerIds.value = []
-      editingGroupId.value = null
-      editingScope.value = 'scene'
-      isDirty.value = false
-      resetHistory()
+      applyRepoSnapshot(state, detail.draftJson)
     } finally {
-      loadingProject.value = false
+      if (seq === loadSeq) loadingProject.value = false
     }
   }
 
   async function createNewProject(name?: string, initialDoc?: ObsSceneDocument) {
+    const seq = ++loadSeq
+    clearPendingTimers()
     const draftJson = initialDoc ? JSON.stringify(initialDoc) : undefined
     const detail = await createObsSceneProject({ name, draftJson })
+    const state = await fetchStudioRepoState('obs_scene', String(detail.id), 'draft')
+    if (seq !== loadSeq) return detail
     currentProject.value = detail
     syncProjectSummary(detail)
-    doc.value = normalizeSceneDocument(JSON.parse(detail.draftJson))
-    selectedLayerIds.value = []
-    editingGroupId.value = null
-    editingScope.value = 'scene'
-    isDirty.value = false
-    resetHistory()
+    applyRepoSnapshot(state, detail.draftJson)
     return detail
   }
 
@@ -259,8 +325,13 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
     if (!currentProject.value) return
     const trimmed = name.trim()
     if (!trimmed) return
-    currentProject.value.name = trimmed
-    await saveDraftNow(true)
+    const projectId = currentProject.value.id
+    const updated = await renameObsSceneProject(projectId, trimmed)
+    syncProjectSummary(updated)
+    if (currentProject.value?.id === projectId) {
+      currentProject.value.name = updated.name
+      currentProject.value.updateTime = updated.updateTime
+    }
   }
 
   async function removeProject(id: number) {
@@ -276,51 +347,232 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
   }
 
   async function saveDraftNow(silent = false) {
-    if (!currentProject.value) return
+    if (!currentProject.value || versionConflict.value) return
     if (draftTimer) {
       clearTimeout(draftTimer)
       draftTimer = null
     }
-    savingDraft.value = true
-    try {
-      const updated = await saveObsSceneDraft(currentProject.value.id, {
-        name: currentProject.value.name,
-        draftJson: JSON.stringify(doc.value),
-      })
-      currentProject.value = updated
-      syncProjectSummary(updated)
-      isDirty.value = false
-      if (!silent) toast.success('草稿已保存')
-    } catch (err) {
-      if (!silent) toast.error(getUserErrorMessage(err, '保存草稿失败'))
-      throw err
-    } finally {
-      savingDraft.value = false
-    }
+    const projectId = currentProject.value.id
+    const targetRef = activeRef.value
+    return enqueueWrite(async () => {
+      if (currentProject.value?.id !== projectId || activeRef.value !== targetRef || versionConflict.value) return
+      const sentRevision = docRevision
+      const payloadJson = JSON.stringify(doc.value)
+      savingDraft.value = true
+      try {
+        const message = silent ? '自动保存场景' : '保存场景草稿'
+        const saved = await commitStudioRepo('obs_scene', String(projectId), {
+          refName: targetRef,
+          expectedCommitId: activeCommitId.value,
+          json: payloadJson,
+          message,
+          publish: false,
+        })
+        if (currentProject.value?.id !== projectId || activeRef.value !== targetRef) return
+        activeRef.value = saved.refName
+        activeCommitId.value = saved.commitId
+        if (saved.publishedCommitId !== null) publishedCommitId.value = saved.publishedCommitId
+        refs.value = upsertStudioRef(refs.value, {
+          name: saved.refName,
+          commitId: saved.commitId,
+          updatedAt: saved.createdAt,
+          message,
+        })
+        currentProject.value.draftJson = saved.json
+        if (docRevision === sentRevision) isDirty.value = false
+        if (!silent) toast.success('草稿已保存')
+      } catch (err) {
+        if (currentProject.value?.id === projectId && err instanceof ContentRepoVersionConflict) {
+          versionConflict.value = true
+        }
+        if (!silent || err instanceof ContentRepoVersionConflict) {
+          toast.error(getUserErrorMessage(err, '保存草稿失败'))
+        }
+        throw err
+      } finally {
+        savingDraft.value = false
+      }
+    })
   }
 
   async function publishNow(silent = false) {
-    if (!currentProject.value) return
+    if (!currentProject.value || versionConflict.value) return
+    if (draftTimer) {
+      clearTimeout(draftTimer)
+      draftTimer = null
+    }
     if (publishTimer) {
       clearTimeout(publishTimer)
       publishTimer = null
     }
-    publishing.value = true
+    const projectId = currentProject.value.id
+    const targetRef = activeRef.value
+    return enqueueWrite(async () => {
+      if (currentProject.value?.id !== projectId || activeRef.value !== targetRef || versionConflict.value) return
+      const sentRevision = docRevision
+      const payloadJson = JSON.stringify(doc.value)
+      publishing.value = true
+      try {
+        const message = `从 ${targetRef} 发布场景`
+        const saved = await commitStudioRepo('obs_scene', String(projectId), {
+          refName: targetRef,
+          expectedCommitId: activeCommitId.value,
+          json: payloadJson,
+          message,
+          publish: true,
+        })
+        if (currentProject.value?.id !== projectId) return
+        if (activeRef.value === targetRef) {
+          activeRef.value = saved.refName
+          activeCommitId.value = saved.commitId
+        }
+        publishedCommitId.value = saved.publishedCommitId ?? saved.commitId
+        refs.value = upsertStudioRef(refs.value, {
+          name: saved.refName,
+          commitId: saved.commitId,
+          updatedAt: saved.createdAt,
+          message,
+        })
+        refs.value = upsertStudioRef(refs.value, {
+          name: 'published',
+          commitId: publishedCommitId.value,
+          updatedAt: saved.createdAt,
+          message,
+        })
+        const detail = await getObsSceneProject(projectId)
+        if (currentProject.value?.id !== projectId) return
+        currentProject.value = detail
+        syncProjectSummary(detail)
+        if (docRevision === sentRevision) isDirty.value = false
+        if (!silent) toast.success('已发布到 OBS')
+      } catch (err) {
+        if (currentProject.value?.id === projectId && err instanceof ContentRepoVersionConflict) {
+          versionConflict.value = true
+        }
+        if (!silent || err instanceof ContentRepoVersionConflict) {
+          toast.error(getUserErrorMessage(err, '发布失败'))
+        }
+        throw err
+      } finally {
+        publishing.value = false
+      }
+    })
+  }
+
+  async function switchBranch(refName: string) {
+    if (!currentProject.value) return
+    clearPendingTimers()
+    loadingProject.value = true
     try {
-      const updated = await publishObsSceneProject(currentProject.value.id, {
-        name: currentProject.value.name,
-        draftJson: JSON.stringify(doc.value),
-      })
-      currentProject.value = updated
-      syncProjectSummary(updated)
-      isDirty.value = false
-      if (!silent) toast.success(`已发布到 OBS (v${updated.publishedVersion})`)
+      await loadProjectRepoState(currentProject.value.id, refName)
+      toast.success(`已切换至分支 ${refName}`)
     } catch (err) {
-      if (!silent) toast.error(getUserErrorMessage(err, '发布失败'))
-      throw err
+      toast.error(getUserErrorMessage(err, '切换分支失败'))
     } finally {
-      publishing.value = false
+      loadingProject.value = false
     }
+  }
+
+  async function createBranch(name: string, options?: { commitId?: string }) {
+    if (!currentProject.value) return
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const projectId = currentProject.value.id
+    try {
+      const created = await createStudioBranch('obs_scene', String(projectId), {
+        name: trimmed,
+        sourceRef: options?.commitId ? undefined : activeRef.value,
+        commitId: options?.commitId,
+      })
+      if (currentProject.value?.id !== projectId) return
+      refs.value = upsertStudioRef(refs.value, created)
+      await loadProjectRepoState(projectId, trimmed)
+      toast.success(`已创建分支 ${trimmed}`)
+    } catch (err) {
+      toast.error(getUserErrorMessage(err, '创建分支失败'))
+    }
+  }
+
+  async function deleteBranch(name: string) {
+    if (!currentProject.value) return
+    const projectId = currentProject.value.id
+    try {
+      await deleteStudioBranch('obs_scene', String(projectId), name)
+      if (currentProject.value?.id !== projectId) return
+      refs.value = refs.value.filter((item) => item.name !== name)
+      if (activeRef.value === name) {
+        await loadProjectRepoState(projectId, 'draft')
+      }
+      toast.success(`已删除分支 ${name}`)
+    } catch (err) {
+      toast.error(getUserErrorMessage(err, '删除分支失败'))
+    }
+  }
+
+  async function restoreCommit(commitId: string) {
+    if (!currentProject.value) return
+    const projectId = currentProject.value.id
+    const targetRef = activeRef.value
+    try {
+      await resetStudioRef('obs_scene', String(projectId), {
+        refName: targetRef,
+        expectedCommitId: activeCommitId.value,
+        targetCommitId: commitId,
+      })
+      if (currentProject.value?.id !== projectId) return
+      await loadProjectRepoState(projectId, targetRef)
+      toast.success('已恢复到所选版本')
+    } catch (err) {
+      if (currentProject.value?.id === projectId && err instanceof ContentRepoVersionConflict) {
+        versionConflict.value = true
+      }
+      toast.error(getUserErrorMessage(err, '恢复版本失败'))
+    }
+  }
+
+  async function publishCommit(commitId: string) {
+    if (!currentProject.value) return
+    const projectId = currentProject.value.id
+    try {
+      const published = await publishStudioRef('obs_scene', String(projectId), {
+        commitId,
+        expectedPublishedCommitId: publishedCommitId.value,
+        message: '发布历史版本',
+      })
+      if (currentProject.value?.id !== projectId) return
+      publishedCommitId.value = published.publishedCommitId ?? published.commitId
+      refs.value = upsertStudioRef(refs.value, {
+        name: 'published',
+        commitId: publishedCommitId.value,
+        updatedAt: published.createdAt,
+        message: '发布历史版本',
+      })
+      const detail = await getObsSceneProject(projectId)
+      if (currentProject.value?.id !== projectId) return
+      currentProject.value = detail
+      syncProjectSummary(detail)
+      toast.success('已发布到 OBS')
+    } catch (err) {
+      if (currentProject.value?.id === projectId && err instanceof ContentRepoVersionConflict) {
+        versionConflict.value = true
+      }
+      toast.error(getUserErrorMessage(err, '发布版本失败'))
+    }
+  }
+
+  async function openBranchPreview(target?: { refName?: string; commitId?: string }) {
+    if (!currentProject.value) return
+    const targetRef = target?.commitId ? undefined : (target?.refName ?? activeRef.value)
+    if (!target?.commitId && targetRef === activeRef.value && isDirty.value) {
+      await saveDraftNow(true)
+    }
+    const { previewPath } = await issueStudioPreviewToken('obs_scene', String(currentProject.value.id), {
+      refName: targetRef,
+      commitId: target?.commitId,
+      ttlSeconds: 900,
+    })
+    const url = new URL(previewPath, window.location.origin)
+    window.open(url.toString(), '_blank', 'noopener,noreferrer')
   }
 
   async function rotateShareKeyNow() {
@@ -779,6 +1031,11 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
     projects,
     currentProject,
     doc,
+    activeRef,
+    activeCommitId,
+    publishedCommitId,
+    refs,
+    versionConflict,
     loadingList,
     loadingProject,
     savingDraft,
@@ -809,6 +1066,12 @@ export const useObsSceneEditorStore = defineStore('obsSceneEditor', () => {
     removeProject,
     saveDraftNow,
     publishNow,
+    switchBranch,
+    createBranch,
+    deleteBranch,
+    restoreCommit,
+    publishCommit,
+    openBranchPreview,
     rotateShareKeyNow,
     pushHistory,
     undo,

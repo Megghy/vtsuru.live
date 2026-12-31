@@ -1,7 +1,9 @@
-import { computed, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
+import { computed, type InjectionKey, type MaybeRefOrGetter, onScopeDispose, provide, type Ref, ref, toValue, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { getApiUserConfigGet, getApiUserConfigGetUser, postApiUserConfigSet } from '@/api/generated/config/config'
+import { fetchPublicObsWidget, registerObsWidgetDebug } from '@/domains/obs-widgets/api'
+import { useObsWidgetStudioRepo } from '@/domains/obs-widgets/useObsWidgetStudioRepo'
+import type { CustomHtmlAsset } from '@/domains/user-page/block/customHtmlContract'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
 
@@ -12,7 +14,6 @@ import {
   createDefaultObsLyricConfig,
   DEFAULT_OBS_PROFILE_ID,
   getObsPresetMeta,
-  getObsWidgetConfigName,
   mergeObsListConfig,
   mergeObsLotteryConfig,
   mergeObsLyricConfig,
@@ -70,6 +71,16 @@ export function mergeModuleConfig(
   }
 }
 
+export interface ObsWidgetSurfaceStyleContext {
+  moduleId: MaybeRefOrGetter<ObsWidgetModuleId>
+  customCss: Ref<string>
+  assets: Ref<CustomHtmlAsset[]>
+}
+
+export const OBS_WIDGET_SURFACE_STYLE_KEY: InjectionKey<ObsWidgetSurfaceStyleContext> = Symbol(
+  'vtsuru.obsWidgetSurfaceStyle',
+)
+
 export interface UseObsWidgetRuntimeConfigOptions<TContent = ObsListContentConfig> {
   moduleId: ObsWidgetModuleId
   userId: MaybeRefOrGetter<string | number | null | undefined>
@@ -79,7 +90,7 @@ export interface UseObsWidgetRuntimeConfigOptions<TContent = ObsListContentConfi
 }
 
 export function parseObsProfileStore<TContent = ObsListContentConfig>(
-  rawJson: string | undefined | null,
+  rawJson: unknown,
   moduleId: ObsWidgetModuleId,
   defaultPresetId: ObsAppearancePresetId = 'glass-dark',
 ): ObsWidgetProfileStore<TContent> {
@@ -98,7 +109,9 @@ export function parseObsProfileStore<TContent = ObsListContentConfig>(
   if (!rawJson) return fallbackStore
 
   try {
-    const parsed = JSON.parse(rawJson) as Partial<ObsWidgetProfileStore<Partial<TContent>>>
+    const parsed = (
+      typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson
+    ) as Partial<ObsWidgetProfileStore<Partial<TContent>>>
     if (!parsed || typeof parsed !== 'object' || !parsed.profiles || typeof parsed.profiles !== 'object') {
       return fallbackStore
     }
@@ -138,6 +151,8 @@ export function useObsWidgetRuntimeConfig<TContent = ObsListContentConfig>(
   const cloudStore = ref<ObsWidgetProfileStore<TContent>>(
     parseObsProfileStore<TContent>(null, options.moduleId, defaultPreset),
   )
+  const cloudCustomCss = ref('')
+  const cloudAssets = ref<CustomHtmlAsset[]>([])
   const hasLoadedCloud = ref(false)
   let fetchSeq = 0
 
@@ -145,22 +160,30 @@ export function useObsWidgetRuntimeConfig<TContent = ObsListContentConfig>(
     const parsed = parsePositiveId(toValue(options.userId))
     return parsed ? Number(parsed) : 0
   })
+  const previewToken = computed(() => firstQueryValue(route.query.previewToken).trim())
 
   async function fetchCloudConfig() {
     if (toValue(options.previewConfig)) return
     const uid = targetUid.value
-    if (uid <= 0) return
-
     const seq = ++fetchSeq
+    if (uid <= 0) {
+      cloudStore.value = parseObsProfileStore<TContent>(null, options.moduleId, defaultPreset)
+      cloudCustomCss.value = ''
+      cloudAssets.value = []
+      hasLoadedCloud.value = true
+      return
+    }
+
     try {
-      const res = await getApiUserConfigGetUser({
-        id: uid,
-        name: getObsWidgetConfigName(options.moduleId),
-      })
+      const snapshot = await fetchPublicObsWidget<unknown>(
+        uid,
+        options.moduleId,
+        previewToken.value || undefined,
+      )
       if (seq !== fetchSeq) return
-      if (res.code === 200 && res.data) {
-        cloudStore.value = parseObsProfileStore<TContent>(res.data, options.moduleId, defaultPreset)
-      }
+      cloudStore.value = parseObsProfileStore<TContent>(snapshot?.config ?? null, options.moduleId, defaultPreset)
+      cloudCustomCss.value = snapshot?.customCss ?? ''
+      cloudAssets.value = snapshot?.assets ?? []
       hasLoadedCloud.value = true
     } catch {
       if (seq === fetchSeq) {
@@ -170,9 +193,9 @@ export function useObsWidgetRuntimeConfig<TContent = ObsListContentConfig>(
   }
 
   watch(
-    [targetUid, () => Boolean(toValue(options.previewConfig))],
-    ([uid, isPreview]) => {
-      if (!isPreview && uid > 0) {
+    [targetUid, previewToken, () => Boolean(toValue(options.previewConfig))],
+    ([, , isPreview]) => {
+      if (!isPreview) {
         void fetchCloudConfig()
       }
     },
@@ -180,7 +203,7 @@ export function useObsWidgetRuntimeConfig<TContent = ObsListContentConfig>(
   )
 
   const topic = computed(() => {
-    if (toValue(options.previewConfig)) return ''
+    if (toValue(options.previewConfig) || previewToken.value) return ''
     return targetUid.value > 0 ? `obs:display:widget-config:${targetUid.value}` : ''
   })
 
@@ -282,8 +305,27 @@ export function useObsWidgetRuntimeConfig<TContent = ObsListContentConfig>(
     return { appearance, content }
   })
 
+  provide(OBS_WIDGET_SURFACE_STYLE_KEY, {
+    moduleId: options.moduleId,
+    customCss: cloudCustomCss,
+    assets: cloudAssets,
+  })
+
+  if (!toValue(options.previewConfig) && typeof window !== 'undefined') {
+    const unregisterDebug = registerObsWidgetDebug({
+      module: options.moduleId,
+      rootSelector: `[data-vtsuru-widget="${options.moduleId}"]`,
+      getMode: () => 'preset',
+      getIsPreview: () => Boolean(previewToken.value),
+      getCssIssues: () => [],
+    })
+    onScopeDispose(unregisterDebug)
+  }
+
   return {
     config: resolvedConfig,
+    customCss: cloudCustomCss,
+    assets: cloudAssets,
     hasLoadedCloud,
     refreshConfig: fetchCloudConfig,
   }
@@ -293,6 +335,8 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
   moduleId: MaybeRefOrGetter<ObsWidgetModuleId>,
   defaultPresetId: ObsAppearancePresetId = 'glass-dark',
 ) {
+  const currentModule = computed(() => toValue(moduleId))
+  const studioRepo = useObsWidgetStudioRepo<ObsWidgetProfileStore<TContent>>(() => currentModule.value)
   const store = ref<ObsWidgetProfileStore<TContent>>(
     parseObsProfileStore<TContent>(null, toValue(moduleId), defaultPresetId),
   )
@@ -300,14 +344,16 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
   const draftConfig = ref<ObsWidgetConfig<TContent>>(
     createModuleDefaultConfig(toValue(moduleId), defaultPresetId) as ObsWidgetConfig<TContent>,
   )
+  const customCss = ref('')
   const savedSnapshotJson = ref('')
+  const savedCustomCss = ref('')
   const isLoading = ref(false)
   const isSaving = ref(false)
 
-  const currentModule = computed(() => toValue(moduleId))
-
   const profileList = computed(() => Object.values(store.value.profiles))
-  const isDirty = computed(() => JSON.stringify(draftConfig.value) !== savedSnapshotJson.value)
+  const isDirty = computed(
+    () => JSON.stringify(draftConfig.value) !== savedSnapshotJson.value || customCss.value !== savedCustomCss.value,
+  )
 
   function selectProfile(profileId: string) {
     const target = store.value.profiles[profileId]
@@ -318,41 +364,45 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
     savedSnapshotJson.value = JSON.stringify(cloned)
   }
 
-  async function load() {
-    isLoading.value = true
+  function applyLoadedEntry(entry: { config?: unknown; customCss?: string } | null | undefined) {
     const mod = currentModule.value
+    store.value = parseObsProfileStore<TContent>(entry?.config ?? null, mod, defaultPresetId)
+    customCss.value = typeof entry?.customCss === 'string' ? entry.customCss : ''
+    savedCustomCss.value = customCss.value
+    const targetId = store.value.profiles[store.value.activeProfileId]
+      ? store.value.activeProfileId
+      : Object.keys(store.value.profiles)[0]
+    selectProfile(targetId)
+  }
+
+  async function load(refName?: string) {
+    isLoading.value = true
     try {
-      const res = await getApiUserConfigGet({ name: getObsWidgetConfigName(mod) })
-      if (res.code === 200 && res.data) {
-        store.value = parseObsProfileStore<TContent>(res.data, mod, defaultPresetId)
-      } else {
-        store.value = parseObsProfileStore<TContent>(null, mod, defaultPresetId)
-      }
+      const entry = await studioRepo.load(refName)
+      applyLoadedEntry(entry)
     } catch {
-      store.value = parseObsProfileStore<TContent>(null, mod, defaultPresetId)
+      applyLoadedEntry(null)
     } finally {
-      const targetId = store.value.profiles[store.value.activeProfileId]
-        ? store.value.activeProfileId
-        : Object.keys(store.value.profiles)[0]
-      selectProfile(targetId)
       isLoading.value = false
     }
   }
 
-  async function persistStore(nextStore: ObsWidgetProfileStore<TContent>) {
+  async function persistStore(nextStore: ObsWidgetProfileStore<TContent>, publish = true) {
     isSaving.value = true
+    const sentDraftJson = JSON.stringify(draftConfig.value)
+    const sentCustomCss = customCss.value
     try {
-      const json = JSON.stringify(nextStore)
-      const res = await postApiUserConfigSet({
-        name: getObsWidgetConfigName(currentModule.value),
-        json,
-        public: true,
-      })
-      if (res.code !== 200) {
-        throw new Error(res.message || '保存 OBS 方案失败')
-      }
+      const ok = await studioRepo.saveModule(
+        {
+          config: nextStore,
+          customCss: sentCustomCss.trim() || undefined,
+        },
+        { publish },
+      )
+      if (!ok) throw new Error('保存 OBS 方案失败')
       store.value = nextStore
-      savedSnapshotJson.value = JSON.stringify(draftConfig.value)
+      savedSnapshotJson.value = sentDraftJson
+      savedCustomCss.value = sentCustomCss
     } finally {
       isSaving.value = false
     }
@@ -453,6 +503,7 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
 
   function resetDraft() {
     selectProfile(selectedProfileId.value)
+    customCss.value = savedCustomCss.value
   }
 
   watch(currentModule, () => {
@@ -464,6 +515,9 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
     profileList,
     selectedProfileId,
     draftConfig,
+    customCss,
+    studioRepo,
+    applyLoadedEntry,
     isDirty,
     isLoading,
     isSaving,

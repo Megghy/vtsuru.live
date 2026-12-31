@@ -14,6 +14,8 @@ import type {
   BatchCheckInRequest,
   BatchLiveRequestStatusModel,
   BatchQueueStatusModel,
+  ContentPreviewRequest,
+  CreateStudioRefRequest,
   CreateWebhookEndpointRequest,
   DeleteFanMemoryRequest,
   DeleteFanTodoRequest,
@@ -54,6 +56,11 @@ import type {
   GetApiOpenV1StatsGuardsParams,
   GetApiOpenV1StatsOverviewParams,
   GetApiOpenV1StatsRankingsParams,
+  GetApiOpenV1StudioAssetsParams,
+  GetApiOpenV1StudioRepoTypeRepoKeyCommitsParams,
+  GetApiOpenV1StudioRepoTypeRepoKeyDiffParams,
+  GetApiOpenV1StudioRepoTypeRepoKeyParams,
+  GetApiOpenV1StudioRepoTypeRepoKeyTreeParams,
   GetApiOpenV1TtsVoicesParams,
   GetApiOpenV1VotesHistoryParams,
   GetApiOpenV1WebhooksDeliveriesParams,
@@ -67,6 +74,7 @@ import type {
   OpenApiQaPublicRequest,
   OpenApiQaReadRequest,
   OpenApiVideoCollectStatusRequest,
+  PaginationResponseOfListOfAPIFileModel,
   PaginationResponseOfListOfResponsePointUserModel,
   PaginationResponseOfListOfResponseQueueModel,
   PaginationResponseOfListOfResponseSongRequestModel,
@@ -86,6 +94,7 @@ import type {
   PostApiOpenV1SchedulesDeleteParams,
   PostApiOpenV1SongRequestsDeactivateParams,
   PostApiOpenV1SongsParams,
+  PostApiOpenV1StudioAssetsUploadBody,
   PostApiOpenV1VideoCollectFinishParams,
   PostApiOpenV1VideoCollectRemoveVideoParams,
   QuickNoteRequest,
@@ -116,6 +125,12 @@ import type {
   ResponseResult,
   ResponseResultOfBoolean,
   ResponseResultOfCheckInResponse,
+  ResponseResultOfContentPreviewResponse,
+  ResponseResultOfContentRepoCommitResultDto,
+  ResponseResultOfContentRepoDiffDto,
+  ResponseResultOfContentRepoRefDto,
+  ResponseResultOfContentRepoStateDto,
+  ResponseResultOfContentRepoTreeDto,
   ResponseResultOfDanmakuEventPageDto,
   ResponseResultOfFanDetailResponse,
   ResponseResultOfFanListResponse,
@@ -134,6 +149,10 @@ import type {
   ResponseResultOfInt32Array,
   ResponseResultOfInt64Array,
   ResponseResultOfKeywordResponse,
+  ResponseResultOfListOfAPIFileModel,
+  ResponseResultOfListOfContentRepoCommitSummaryDto,
+  ResponseResultOfListOfContentRepoRefDto,
+  ResponseResultOfListOfContentRepoSummaryDto,
   ResponseResultOfListOfFanDanmakuItem,
   ResponseResultOfListOfFanProfileAiJobStatus,
   ResponseResultOfListOfFanReminderItem,
@@ -200,6 +219,7 @@ import type {
   ResponseResultOfResponseVideoCollectModel,
   ResponseResultOfResponseVoteSession,
   ResponseResultOfString,
+  ResponseResultOfStudioValidation,
   ResponseResultOfSummary,
   ResponseResultOfTempResponseRecievedQuestions,
   ResponseResultOfUpdateLiveLotteryUsersModel,
@@ -214,6 +234,7 @@ import type {
   ResponseResultOfWsSessionListResponse,
   SaveFanProfileRequest,
   ServiceOwnerUpdateRequest,
+  StudioDraftCommitRequest,
   ToggleFanStarRequest,
   ToggleFanTodoRequest,
   ToggleLiveRequestPinModel,
@@ -226,6 +247,7 @@ import type {
   UpdateQueueItemModel,
   UpdateWebhookEndpointRequest,
   UpsertFanTodoRequest,
+  ValidateStudioRequest,
   VoteConfig,
   WitingListModel,
 } from '../model'
@@ -4433,6 +4455,455 @@ export const getApiOpenV1StatsRankings = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfRankingStats> => {
   return vtsuruMutator<ResponseResultOfRankingStats>(getGetApiOpenV1StatsRankingsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOpenV1StudioRepoTypeRepoKeyUrl = (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/studio/${repoType}/${repoKey}?${stringifiedParams}`
+    : `/api/open/v1/studio/${repoType}/${repoKey}`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 读取仓库分支和已发布版本。
+ */
+export const getApiOpenV1StudioRepoTypeRepoKey = async (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentRepoStateDto> => {
+  return vtsuruMutator<ResponseResultOfContentRepoStateDto>(
+    getGetApiOpenV1StudioRepoTypeRepoKeyUrl(repoType, repoKey, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOpenV1StudioRepoTypeRepoKeyCommitsUrl = (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyCommitsParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/studio/${repoType}/${repoKey}/commits?${stringifiedParams}`
+    : `/api/open/v1/studio/${repoType}/${repoKey}/commits`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 列出全部提交或指定分支的提交记录。
+ */
+export const getApiOpenV1StudioRepoTypeRepoKeyCommits = async (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyCommitsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfContentRepoCommitSummaryDto> => {
+  return vtsuruMutator<ResponseResultOfListOfContentRepoCommitSummaryDto>(
+    getGetApiOpenV1StudioRepoTypeRepoKeyCommitsUrl(repoType, repoKey, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOpenV1StudioRepoTypeRepoKeyCommitsUrl = (repoType: string, repoKey: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/commits`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:studio_draft`，满足任意一项即可。
+ * @summary 提交完整配置或文件改动。已有分支须提供当前提交的 If-Match。
+ */
+export const postApiOpenV1StudioRepoTypeRepoKeyCommits = async (
+  repoType: string,
+  repoKey: string,
+  studioDraftCommitRequest?: StudioDraftCommitRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentRepoCommitResultDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfContentRepoCommitResultDto>(
+    getPostApiOpenV1StudioRepoTypeRepoKeyCommitsUrl(repoType, repoKey),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(studioDraftCommitRequest),
+    },
+  )
+}
+
+export const getGetApiOpenV1StudioRepoTypeRepoKeyDiffUrl = (
+  repoType: string,
+  repoKey: string,
+  params: GetApiOpenV1StudioRepoTypeRepoKeyDiffParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/studio/${repoType}/${repoKey}/diff?${stringifiedParams}`
+    : `/api/open/v1/studio/${repoType}/${repoKey}/diff`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 比较两个分支或提交的文件。
+ */
+export const getApiOpenV1StudioRepoTypeRepoKeyDiff = async (
+  repoType: string,
+  repoKey: string,
+  params: GetApiOpenV1StudioRepoTypeRepoKeyDiffParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentRepoDiffDto> => {
+  return vtsuruMutator<ResponseResultOfContentRepoDiffDto>(
+    getGetApiOpenV1StudioRepoTypeRepoKeyDiffUrl(repoType, repoKey, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOpenV1StudioRepoTypeRepoKeyPreviewTokenUrl = (repoType: string, repoKey: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/preview-token`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`、`write:studio_draft`，满足任意一项即可。
+ * @summary 签发分支或提交的短效预览链接。
+ */
+export const postApiOpenV1StudioRepoTypeRepoKeyPreviewToken = async (
+  repoType: string,
+  repoKey: string,
+  contentPreviewRequest?: ContentPreviewRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentPreviewResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfContentPreviewResponse>(
+    getPostApiOpenV1StudioRepoTypeRepoKeyPreviewTokenUrl(repoType, repoKey),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(contentPreviewRequest),
+    },
+  )
+}
+
+export const getGetApiOpenV1StudioRepoTypeRepoKeyRefsUrl = (repoType: string, repoKey: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/refs`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 列出仓库分支。
+ */
+export const getApiOpenV1StudioRepoTypeRepoKeyRefs = async (
+  repoType: string,
+  repoKey: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfContentRepoRefDto> => {
+  return vtsuruMutator<ResponseResultOfListOfContentRepoRefDto>(
+    getGetApiOpenV1StudioRepoTypeRepoKeyRefsUrl(repoType, repoKey),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOpenV1StudioRepoTypeRepoKeyRefsUrl = (repoType: string, repoKey: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/refs`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:studio_draft`，满足任意一项即可。
+ * @summary 从已有版本创建分支。
+ */
+export const postApiOpenV1StudioRepoTypeRepoKeyRefs = async (
+  repoType: string,
+  repoKey: string,
+  createStudioRefRequest?: CreateStudioRefRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentRepoRefDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfContentRepoRefDto>(
+    getPostApiOpenV1StudioRepoTypeRepoKeyRefsUrl(repoType, repoKey),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(createStudioRefRequest),
+    },
+  )
+}
+
+export const getDeleteApiOpenV1StudioRepoTypeRepoKeyRefsNameUrl = (repoType: string, repoKey: string, name: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/refs/${name}`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:studio_draft`，满足任意一项即可。
+ * @summary 删除仓库分支。
+ */
+export const deleteApiOpenV1StudioRepoTypeRepoKeyRefsName = async (
+  repoType: string,
+  repoKey: string,
+  name: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getDeleteApiOpenV1StudioRepoTypeRepoKeyRefsNameUrl(repoType, repoKey, name), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getGetApiOpenV1StudioRepoTypeRepoKeyTreeUrl = (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyTreeParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/open/v1/studio/${repoType}/${repoKey}/tree?${stringifiedParams}`
+    : `/api/open/v1/studio/${repoType}/${repoKey}/tree`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 读取分支或提交的文件树。
+ */
+export const getApiOpenV1StudioRepoTypeRepoKeyTree = async (
+  repoType: string,
+  repoKey: string,
+  params?: GetApiOpenV1StudioRepoTypeRepoKeyTreeParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfContentRepoTreeDto> => {
+  return vtsuruMutator<ResponseResultOfContentRepoTreeDto>(
+    getGetApiOpenV1StudioRepoTypeRepoKeyTreeUrl(repoType, repoKey, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOpenV1StudioRepoTypeRepoKeyValidateUrl = (repoType: string, repoKey: string) => {
+  return `/api/open/v1/studio/${repoType}/${repoKey}/validate`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`、`write:studio_draft`，满足任意一项即可。
+ * @summary 校验配置或文件改动，不保存更改。
+ */
+export const postApiOpenV1StudioRepoTypeRepoKeyValidate = async (
+  repoType: string,
+  repoKey: string,
+  validateStudioRequest?: ValidateStudioRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfStudioValidation> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfStudioValidation>(
+    getPostApiOpenV1StudioRepoTypeRepoKeyValidateUrl(repoType, repoKey),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(validateStudioRequest),
+    },
+  )
+}
+
+export const getGetApiOpenV1StudioAssetsUrl = (params?: GetApiOpenV1StudioAssetsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/studio/assets?${stringifiedParams}` : `/api/open/v1/studio/assets`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 分页列出当前用户可用的仓库素材。
+ */
+export const getApiOpenV1StudioAssets = async (
+  params?: GetApiOpenV1StudioAssetsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<PaginationResponseOfListOfAPIFileModel> => {
+  return vtsuruMutator<PaginationResponseOfListOfAPIFileModel>(getGetApiOpenV1StudioAssetsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOpenV1StudioAssetsUploadUrl = () => {
+  return `/api/open/v1/studio/assets/upload`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `write:studio_draft`，满足任意一项即可。
+ * @summary 批量上传仓库素材。
+ */
+export const postApiOpenV1StudioAssetsUpload = async (
+  postApiOpenV1StudioAssetsUploadBody?: PostApiOpenV1StudioAssetsUploadBody,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfAPIFileModel> => {
+  const formData = new FormData()
+  if (postApiOpenV1StudioAssetsUploadBody?.files !== undefined) {
+    postApiOpenV1StudioAssetsUploadBody?.files.forEach((value) => formData.append(`files`, value))
+  }
+
+  return vtsuruMutator<ResponseResultOfListOfAPIFileModel>(getPostApiOpenV1StudioAssetsUploadUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  })
+}
+
+export const getGetApiOpenV1StudioReposUrl = () => {
+  return `/api/open/v1/studio/repos`
+}
+
+/**
+ * 可使用 Bearer 凭据或 X-API-Key 请求头认证。
+ *
+ * API Key 作用域为 `read:studio`，满足任意一项即可。
+ * @summary 列出创作仓库。
+ */
+export const getApiOpenV1StudioRepos = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfContentRepoSummaryDto> => {
+  return vtsuruMutator<ResponseResultOfListOfContentRepoSummaryDto>(getGetApiOpenV1StudioReposUrl(), {
     ...options,
     method: 'GET',
   })

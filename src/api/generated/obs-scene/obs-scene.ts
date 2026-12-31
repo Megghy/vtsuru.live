@@ -11,8 +11,7 @@ import type {
   PostApiObsSceneAssetsUploadBody,
   PostApiObsSceneAssetsUploadVfxBody,
   RequestCreateSceneProject,
-  RequestPublishScene,
-  RequestSaveDraft,
+  RequestRenameScene,
   RequestSwitchScene,
   ResponseResult,
   ResponseResultOfListOfResponseSceneProjectSummary,
@@ -60,19 +59,19 @@ export const getApiObsSceneId = async (
   })
 }
 
-export const getPostApiObsSceneIdDraftUrl = (id: number) => {
-  return `/api/obs-scene/${id}/draft`
+export const getPostApiObsSceneIdRenameUrl = (id: number) => {
+  return `/api/obs-scene/${id}/rename`
 }
 
 /**
  * 认证要求：需要账号登录。
- * @summary 保存指定 OBS 场景项目的草稿内容。
+ * @summary 重命名指定 OBS 场景项目。
  */
-export const postApiObsSceneIdDraft = async (
+export const postApiObsSceneIdRename = async (
   id: number,
-  requestSaveDraft?: RequestSaveDraft,
+  requestRenameScene?: RequestRenameScene,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfResponseSceneProjectDetail> => {
+): Promise<ResponseResultOfResponseSceneProjectSummary> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -87,81 +86,11 @@ export const postApiObsSceneIdDraft = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResultOfResponseSceneProjectDetail>(getPostApiObsSceneIdDraftUrl(id), {
+  return vtsuruMutator<ResponseResultOfResponseSceneProjectSummary>(getPostApiObsSceneIdRenameUrl(id), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(requestSaveDraft),
-  })
-}
-
-export const getPutApiObsSceneIdDraftUrl = (id: number) => {
-  return `/api/obs-scene/${id}/draft`
-}
-
-/**
- * 认证要求：需要账号登录。
- * @summary 保存指定 OBS 场景项目的草稿内容。
- */
-export const putApiObsSceneIdDraft = async (
-  id: number,
-  requestSaveDraft?: RequestSaveDraft,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfResponseSceneProjectDetail> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfResponseSceneProjectDetail>(getPutApiObsSceneIdDraftUrl(id), {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(requestSaveDraft),
-  })
-}
-
-export const getPostApiObsSceneIdPublishUrl = (id: number) => {
-  return `/api/obs-scene/${id}/publish`
-}
-
-/**
- * 认证要求：需要账号登录。
- * @summary 发布指定 OBS 场景项目并向订阅端推送更新。
- */
-export const postApiObsSceneIdPublish = async (
-  id: number,
-  requestPublishScene?: RequestPublishScene,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfResponseSceneProjectDetail> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfResponseSceneProjectDetail>(getPostApiObsSceneIdPublishUrl(id), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(requestPublishScene),
+    body: JSON.stringify(requestRenameScene),
   })
 }
 

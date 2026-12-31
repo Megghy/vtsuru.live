@@ -4,6 +4,7 @@ import {
   Gift as Gift24Regular,
   MessageCircle as Chat24Regular,
   Star as Star24Regular,
+  Ticket,
   User as Person24Regular,
 } from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -65,6 +66,8 @@ function sourceMeta(row: ResponsePointHisrotyModel): {
       return { label: '签到', badgeVariant: 'default', icon: CalendarCheckmark24Regular }
     case PointFrom.DailyFirstInteraction:
       return { label: '首次互动', badgeVariant: 'secondary', icon: Star24Regular }
+    case PointFrom.RedeemCode:
+      return { label: '兑换码', badgeVariant: 'default', icon: Ticket }
   }
 }
 
@@ -100,6 +103,8 @@ function detailText(row: ResponsePointHisrotyModel) {
       return '每日签到奖励'
     case PointFrom.DailyFirstInteraction:
       return row.extra?.interactionType === 'gift' ? giftDetail(row) : row.extra?.danmaku?.msg || '每日首次互动奖励'
+    case PointFrom.RedeemCode:
+      return row.extra?.reason || '兑换码领取'
   }
 }
 

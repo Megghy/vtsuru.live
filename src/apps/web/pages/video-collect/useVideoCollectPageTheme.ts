@@ -77,7 +77,7 @@ export function useVideoCollectPageTheme(table: Ref<ResponseVideoCollectModel | 
   useGoogleFont(
     computed(() => (typeof appearanceTheme.value.fontFamily === 'string' ? appearanceTheme.value.fontFamily : undefined)),
   )
-  usePublicUserCustomCss(ownerSettings)
+  usePublicUserCustomCss(ownerSettings, '.video-collect-page')
 
   return {
     effectiveIsDark,

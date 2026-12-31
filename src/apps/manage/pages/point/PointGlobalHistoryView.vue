@@ -139,6 +139,8 @@ function getSourceMeta(from: PointFrom) {
       return { label: '每日签到', variant: 'success' as const }
     case PointFrom.DailyFirstInteraction:
       return { label: '首次互动', variant: 'secondary' as const }
+    case PointFrom.RedeemCode:
+      return { label: '兑换码', variant: 'default' as const }
   }
 }
 
@@ -258,6 +260,7 @@ onMounted(() => {
             <SelectItem :value="String(PointFrom.DailyFirstInteraction)">首次互动</SelectItem>
             <SelectItem :value="String(PointFrom.Use)">积分消耗</SelectItem>
             <SelectItem :value="String(PointFrom.Manual)">手动发放 / 退分</SelectItem>
+            <SelectItem :value="String(PointFrom.RedeemCode)">兑换码</SelectItem>
           </SelectContent>
         </Select>
 

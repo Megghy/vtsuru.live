@@ -20,4 +20,27 @@ export interface ResponsePointUserModel {
   info?: ResponseBiliAuthBasicModel
   /** 最近更新时间 Unix 时间戳（毫秒） */
   updateAt: number
+  /** 在舰等级，0 为未在舰，1 为总督，2 为提督，3 为舰长 */
+  guardLevel: number
+  /** 当前是否在舰 */
+  isActiveGuard: boolean
+  /**
+   * 最近签到时间（Unix 毫秒）
+   * @nullable
+   */
+  lastCheckInAt?: number | null
+  /** 连续签到天数 */
+  consecutiveCheckInDays: number
+  /** 是否为星标粉丝 */
+  isStarred: boolean
+  /**
+   * 粉丝关系阶段
+   * @nullable
+   */
+  relationStage?: string | null
+  /**
+   * 粉丝标签
+   * @nullable
+   */
+  fanTags?: string[] | null
 }

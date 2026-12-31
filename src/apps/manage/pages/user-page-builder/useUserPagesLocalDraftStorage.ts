@@ -12,6 +12,7 @@ export interface UserPagesLocalDraftSnapshot {
   settings: UserPagesSettings
   baseSnapshot: string | null
   baseRevision?: string | null
+  refName?: string
   savedAt?: number
 }
 
@@ -47,6 +48,9 @@ export function parseUserPagesLocalDraft(raw: string): UserPagesLocalDraftSnapsh
         : snapshot.baseRevision === null
           ? { baseRevision: null }
           : {}),
+      ...(typeof snapshot.refName === 'string' && snapshot.refName.length
+        ? { refName: snapshot.refName }
+        : {}),
       ...(typeof snapshot.savedAt === 'number' && Number.isFinite(snapshot.savedAt)
         ? { savedAt: snapshot.savedAt }
         : {}),

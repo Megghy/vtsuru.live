@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Code2,
   Copy,
   FileText,
   Headphones,
@@ -21,7 +22,7 @@ import {
   Volume2,
   X,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { SaveSetting, useAccount } from '@/api/account'
@@ -29,8 +30,20 @@ import type { ResponseQAInfoToTarget, SettingQuestionDisplay } from '@/api/gener
 import QuestionBoxReplyModal from '@/apps/manage/components/question-box/QuestionBoxReplyModal.vue'
 import QuestionDisplayQueue from '@/apps/web/components/question-display/QuestionDisplayQueue.vue'
 import QuestionDisplayStylePanel from '@/apps/web/components/question-display/QuestionDisplayStylePanel.vue'
+import StudioBranchMenu from '@/domains/content-studio/components/StudioBranchMenu.vue'
+import StudioHistoryDiffModal from '@/domains/content-studio/components/StudioHistoryDiffModal.vue'
+import { DEFAULT_QUESTION_DISPLAY_TEMPLATE, type ObsWidgetRenderMode } from '@/domains/obs-widgets/api'
+import { useObsWidgetStudioRepo } from '@/domains/obs-widgets/useObsWidgetStudioRepo'
+import type { CustomHtmlAsset } from '@/domains/user-page/block/customHtmlContract'
 import ExtractedLinksBar from '@/shared/components/ExtractedLinksBar.vue'
-import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
+import QuestionDisplayCard from '@/domains/obs-widgets/components/QuestionDisplayCard.vue'
+import QuestionDisplayCustomSandbox from '@/domains/obs-widgets/components/QuestionDisplayCustomSandbox.vue'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+
+const CustomHtmlCodeEditor = defineAsyncComponent(
+  () => import('@/apps/manage/pages/user-page-builder/components/custom-html/CustomHtmlCodeEditor.vue'),
+)
 import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { extractMessageLinks } from '@/shared/utils/messageLinks'
 import type { QaVoicePlaybackPayload, QaVoiceRole } from '@/shared/questionVoice'
@@ -58,7 +71,7 @@ import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, isDarkMode, toast } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const router = useRouter()
@@ -85,6 +98,15 @@ const { width: viewportWidth, height: viewportHeight } = useElementSize(stageVie
 
 const settingDraft = ref<SettingQuestionDisplay>(createDefaultQuestionDisplaySetting())
 const previewSetting = computed(() => normalizeQuestionDisplaySetting(settingDraft.value))
+const qaStudioRepo = useObsWidgetStudioRepo<SettingQuestionDisplay>(() => 'question-display')
+const customCss = ref('')
+const renderMode = ref<ObsWidgetRenderMode>('preset')
+const customTemplate = ref('')
+const customAssets = ref<CustomHtmlAsset[]>([])
+const customCodeModalOpen = ref(false)
+const customCodeTab = ref<'css' | 'vue'>('css')
+const historyModalOpen = ref(false)
+const lastSyncedCustomSnapshot = ref(JSON.stringify({ customCss: '', mode: 'preset', template: '' }))
 const saving = ref(false)
 const settingsReady = computed(() => Boolean(accountInfo.value?.settings))
 const savedCardSize = usePersistedStorage('Settings.QuestionDisplay.CardSize', { width: 720, height: 480 })
@@ -362,9 +384,16 @@ let pendingManualToast = false
 
 const draftSettingJson = computed(() => JSON.stringify(previewSetting.value))
 
+const draftCustomSnapshot = computed(() =>
+  JSON.stringify({ customCss: customCss.value, mode: renderMode.value, template: customTemplate.value }),
+)
+
 const hasUnsavedChanges = computed(() => {
   if (!initializedFromAccount.value || !settingDraft.value) return false
-  return draftSettingJson.value !== lastSyncedSettingJson.value
+  return (
+    draftSettingJson.value !== lastSyncedSettingJson.value ||
+    draftCustomSnapshot.value !== lastSyncedCustomSnapshot.value
+  )
 })
 
 const canManualSync = computed(() => hasUnsavedChanges.value || needsLegacySync.value || saveError.value)
@@ -482,7 +511,12 @@ async function saveSettings(options: { silent?: boolean } = {}) {
 
   const payload = normalizeQuestionDisplaySetting(settingDraft.value)
   const payloadJson = JSON.stringify(payload)
-  if (payloadJson === lastSyncedSettingJson.value && !needsLegacySync.value) {
+  const customSnap = draftCustomSnapshot.value
+  if (
+    payloadJson === lastSyncedSettingJson.value &&
+    customSnap === lastSyncedCustomSnapshot.value &&
+    !needsLegacySync.value
+  ) {
     saveError.value = false
     if (!options.silent) {
       toast.success('展示设置已保存并同步')
@@ -493,9 +527,23 @@ async function saveSettings(options: { silent?: boolean } = {}) {
   saving.value = true
   saveError.value = false
   try {
-    const ok = await SaveSetting('QuestionDisplay', payload)
-    if (!ok) throw new Error('保存展示设置失败')
+    const repoOk = await qaStudioRepo.saveModule(
+      {
+        config: payload,
+        mode: renderMode.value,
+        customCss: customCss.value.trim() || undefined,
+        template: customTemplate.value.trim() || undefined,
+        assets: customAssets.value,
+      },
+      { publish: true, silent: options.silent, message: '更新提问箱展示外观' },
+    )
+    if (!repoOk) {
+      saveError.value = true
+      return
+    }
+    await SaveSetting('QuestionDisplay', payload).catch(() => {})
     lastSyncedSettingJson.value = payloadJson
+    lastSyncedCustomSnapshot.value = customSnap
     needsLegacySync.value = false
     initializedFromAccount.value = true
     if (!options.silent) {
@@ -513,6 +561,66 @@ async function saveSettings(options: { silent?: boolean } = {}) {
       void saveSettings({ silent: !shouldToast })
     }
   }
+}
+
+function applyQaRepoEntry(entry: {
+  config?: SettingQuestionDisplay
+  customCss?: string
+  mode?: ObsWidgetRenderMode
+  template?: string
+  assets?: CustomHtmlAsset[]
+} | null | undefined) {
+  suppressNextAutoSave = true
+  try {
+    const normalized = normalizeQuestionDisplaySetting(
+      entry?.config ?? accountInfo.value?.settings?.questionDisplay,
+    )
+    settingDraft.value = normalized
+    lastSyncedSettingJson.value = JSON.stringify(normalized)
+    customCss.value = typeof entry?.customCss === 'string' ? entry.customCss : ''
+    renderMode.value = entry?.mode === 'custom' ? 'custom' : 'preset'
+    customTemplate.value = typeof entry?.template === 'string' ? entry.template : ''
+    customAssets.value = Array.isArray(entry?.assets) ? entry.assets : []
+    lastSyncedCustomSnapshot.value = JSON.stringify({
+      customCss: customCss.value,
+      mode: renderMode.value,
+      template: customTemplate.value,
+    })
+  } finally {
+    suppressNextAutoSave = false
+  }
+}
+
+async function handleSwitchQaBranch(refName: string) {
+  const entry = await qaStudioRepo.switchBranch(refName)
+  if (entry) applyQaRepoEntry(entry)
+}
+
+async function handleCreateQaBranch(name: string, commitId?: string) {
+  const entry = await qaStudioRepo.createBranch(name, commitId ? { commitId } : undefined)
+  if (entry) applyQaRepoEntry(entry)
+}
+
+async function handleDeleteQaBranch(name: string) {
+  const entry = await qaStudioRepo.deleteBranch(name)
+  if (entry) applyQaRepoEntry(entry)
+}
+
+async function handleRestoreQaCommit(commitId: string) {
+  const entry = await qaStudioRepo.restoreCommit(commitId)
+  if (entry) applyQaRepoEntry(entry)
+}
+
+function openCustomCodeModal() {
+  if (!customTemplate.value.trim()) {
+    customTemplate.value = DEFAULT_QUESTION_DISPLAY_TEMPLATE
+  }
+  customCodeModalOpen.value = true
+}
+
+async function saveCustomCodeAndClose() {
+  await saveSettings({ silent: false })
+  if (!saveError.value) customCodeModalOpen.value = false
 }
 
 async function showQuestion(item: ResponseQAInfoToTarget) {
@@ -652,6 +760,7 @@ watch(
     if (!id) return
     void questionBox.GetTags()
     void questionBox.GetRecieveQAInfo()
+    void qaStudioRepo.load().then((entry) => applyQaRepoEntry(entry)).catch(() => {})
   },
   { immediate: true },
 )
@@ -813,6 +922,30 @@ onBeforeUnmount(() => {
               </Button>
             </div>
 
+            <StudioBranchMenu
+              :active-ref="qaStudioRepo.activeRef.value"
+              :active-commit-id="qaStudioRepo.activeCommitId.value"
+              :published-commit-id="qaStudioRepo.publishedCommitId.value"
+              :refs="qaStudioRepo.refs.value"
+              :is-dirty="hasUnsavedChanges"
+              :disabled="saving"
+              @switch="handleSwitchQaBranch"
+              @create="(name) => handleCreateQaBranch(name)"
+              @delete="handleDeleteQaBranch"
+              @preview="(refName) => qaStudioRepo.openPreview({ refName })"
+              @open-history="historyModalOpen = true"
+            />
+
+            <Button
+              variant="outline"
+              size="xs"
+              class="gap-1.5"
+              @click="openCustomCodeModal"
+            >
+              <Code2 class="size-3.5" />
+              {{ renderMode === 'custom' ? '自定义模板' : customCss.trim() ? '自定义样式' : '样式与模板' }}
+            </Button>
+
             <Button
               variant="outline"
               class="gap-1.5"
@@ -865,7 +998,19 @@ onBeforeUnmount(() => {
               class="preview-frame origin-center transition-transform duration-75"
               :style="previewStyle"
             >
+              <QuestionDisplayCustomSandbox
+                v-if="renderMode === 'custom' && customTemplate.trim()"
+                :source="customTemplate"
+                :assets="customAssets"
+                :question="questionBox.displayQuestion"
+                :setting="previewSetting"
+                :status="questionBox.displayQuestion ? 'ready' : 'empty'"
+                :active-image-index="activeImageIndex"
+                :playing-voice-role="obsPlayingVoiceRole"
+                :preview="true"
+              />
               <QuestionDisplayCard
+                v-else
                 :question="questionBox.displayQuestion"
                 :setting="previewSetting"
                 :status="questionBox.displayQuestion ? 'ready' : 'empty'"
@@ -874,6 +1019,8 @@ onBeforeUnmount(() => {
                 :active-image-index="activeImageIndex"
                 :interactive-voice="true"
                 :playing-voice-role="obsPlayingVoiceRole"
+                :custom-css="customCss"
+                :assets="customAssets"
                 @scroll="syncScroll"
                 @image-preview-change="setActiveImagePreview"
                 @voice-toggle="toggleObsVoicePlayback"
@@ -1316,5 +1463,86 @@ onBeforeUnmount(() => {
     </Sheet>
 
     <QuestionBoxReplyModal v-model:show="replyModalVisible" />
+
+    <Dialog v-model:open="customCodeModalOpen">
+      <DialogContent class="max-w-[min(980px,94vw)] h-[min(760px,88dvh)] p-0 flex flex-col gap-0 overflow-hidden">
+        <DialogHeader class="px-4 py-3 border-b flex flex-row items-center justify-between gap-3 shrink-0 pr-12">
+          <div class="flex items-center gap-3 min-w-0">
+            <DialogTitle class="text-base">自定义样式与模板</DialogTitle>
+            <ToggleGroup
+              type="single"
+              size="xs"
+              :model-value="renderMode"
+              aria-label="渲染模式"
+              @update:model-value="(val) => { if (val === 'preset' || val === 'custom') renderMode = val }"
+            >
+              <ToggleGroupItem value="preset">预设卡片</ToggleGroupItem>
+              <ToggleGroupItem value="custom">自定义模板</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+          <ToggleGroup
+            type="single"
+            size="xs"
+            :model-value="customCodeTab"
+            aria-label="代码编辑页签"
+            @update:model-value="(val) => { if (val === 'css' || val === 'vue') customCodeTab = val }"
+          >
+            <ToggleGroupItem value="css">自定义样式 (CSS)</ToggleGroupItem>
+            <ToggleGroupItem value="vue">自定义模板 (Vue)</ToggleGroupItem>
+          </ToggleGroup>
+        </DialogHeader>
+        <div class="flex-1 min-h-0 overflow-hidden">
+          <CustomHtmlCodeEditor
+            v-if="customCodeTab === 'css'"
+            v-model:source="customCss"
+            :theme="isDarkMode ? 'vs-dark' : 'vs'"
+            :assets="customAssets"
+            :resources="[]"
+            :issues="[]"
+            language="css"
+            class="size-full"
+          />
+          <CustomHtmlCodeEditor
+            v-else
+            v-model:source="customTemplate"
+            :theme="isDarkMode ? 'vs-dark' : 'vs'"
+            :assets="customAssets"
+            :resources="[]"
+            :issues="[]"
+            language="vue"
+            class="size-full"
+          />
+        </div>
+        <DialogFooter class="px-4 py-3 border-t shrink-0">
+          <Button
+            variant="outline"
+            @click="customCodeModalOpen = false"
+          >
+            关闭
+          </Button>
+          <Button
+            :disabled="saving"
+            @click="saveCustomCodeAndClose"
+          >
+            <Save class="size-3.5 mr-1.5" />
+            {{ saving ? '保存中...' : '保存并同步' }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <StudioHistoryDiffModal
+      v-model:show="historyModalOpen"
+      repo-type="obs_widgets"
+      repo-key="default"
+      :active-ref="qaStudioRepo.activeRef.value"
+      :published-commit-id="qaStudioRepo.publishedCommitId.value"
+      :is-dirty="hasUnsavedChanges"
+      title="OBS 组件版本历史"
+      @restore="handleRestoreQaCommit"
+      @publish="(commitId) => qaStudioRepo.publishCommit(commitId)"
+      @checkout="({ name, commitId }) => handleCreateQaBranch(name, commitId)"
+      @preview="(commitId) => qaStudioRepo.openPreview({ commitId })"
+    />
   </TooltipProvider>
 </template>

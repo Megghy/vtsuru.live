@@ -26,7 +26,7 @@ describe('user page local draft recovery', () => {
       ...published,
       pages: { works: { mode: 'legacy', title: '本地修改' } },
     }
-    const selected = selectInitialSettings({ draft: null, published, rollback: null }, localDraft(local))
+    const selected = selectInitialSettings({ draft: null, published }, localDraft(local))
 
     expect(selected.settings).toBe(local)
     expect(selected.savedSettings).toBe(published)
@@ -35,7 +35,7 @@ describe('user page local draft recovery', () => {
 
   it('本地内容与服务端一致时保持已保存状态', () => {
     const selected = selectInitialSettings(
-      { draft: null, published, rollback: null },
+      { draft: null, published },
       localDraft(structuredClone(published)),
     )
 
@@ -49,7 +49,7 @@ describe('user page local draft recovery', () => {
       ...published,
       theme: { fontFamily: 'Huninn' },
     }
-    const selected = selectInitialSettings({ draft, published, rollback: null }, null)
+    const selected = selectInitialSettings({ draft, published }, null)
 
     expect(selected.settings).toBe(draft)
     expect(selected.source).toBe('draft')
@@ -65,7 +65,7 @@ describe('user page local draft recovery', () => {
       ...published,
       pages: { works: { mode: 'legacy', title: '旧本地修改' } },
     }
-    const selected = selectInitialSettings({ draft: currentDraft, published, rollback: null }, localDraft(staleLocal))
+    const selected = selectInitialSettings({ draft: currentDraft, published }, localDraft(staleLocal))
 
     expect(selected.settings).toBe(currentDraft)
     expect(selected.dirty).toBe(false)
@@ -79,7 +79,7 @@ describe('user page local draft recovery', () => {
       pages: { works: { mode: 'legacy', title: '旧版本地修改' } },
     }
     const selected = selectInitialSettings(
-      { draft: null, published, rollback: null },
+      { draft: null, published },
       { settings: staleLocal, baseSnapshot: null },
     )
 
@@ -93,7 +93,7 @@ describe('user page local draft recovery', () => {
       pages: { works: { mode: 'legacy', title: '首次本地修改' } },
     }
     const selected = selectInitialSettings(
-      { draft: null, published: null, rollback: null },
+      { draft: null, published: null },
       { settings: local, baseSnapshot: '' },
     )
 
@@ -183,7 +183,7 @@ describe('user page local draft recovery', () => {
 
     // 即使是没有 baseRevision 的旧本地快照，签名刷新后也应视为无冲突并直接采用最新云端配置
     const selected = selectInitialSettings(
-      { revision: 'rev-same', draft: refreshedServer, published: refreshedServer, rollback: null },
+      { revision: 'rev-same', draft: refreshedServer, published: refreshedServer },
       localDraft(oldSnapshot, oldSnapshot),
     )
 
@@ -216,7 +216,7 @@ describe('user page local draft recovery', () => {
     }
 
     const selected = selectInitialSettings(
-      { revision: 'rev-1', draft: refreshedServer, published: refreshedServer, rollback: null },
+      { revision: 'rev-1', draft: refreshedServer, published: refreshedServer },
       { settings: editedLocal, baseSnapshot: JSON.stringify(oldServer), baseRevision: 'rev-1' },
     )
 
@@ -253,7 +253,7 @@ describe('user page local draft recovery', () => {
 
     expect(areSettingsEquivalent(serverWithFileA, serverWithFileB)).toBe(false)
     const selected = selectInitialSettings(
-      { revision: 'rev-2', draft: serverWithFileB, published: null, rollback: null },
+      { revision: 'rev-2', draft: serverWithFileB, published: null },
       { settings: localWithFileC, baseSnapshot: JSON.stringify(serverWithFileA), baseRevision: 'rev-1' },
     )
 
@@ -314,7 +314,7 @@ describe('user page local draft recovery', () => {
 
     // 例如另一窗口仅执行了发布动作导致 revision 变化，但草稿基线内容一致
     const recovered = selectInitialSettings(
-      { revision: 'rev-2', draft: published, published, rollback: null },
+      { revision: 'rev-2', draft: published, published },
       { settings: editedLocal, baseSnapshot: JSON.stringify(published), baseRevision: 'rev-1' },
     )
     expect(recovered.conflict).toBeNull()
@@ -323,10 +323,29 @@ describe('user page local draft recovery', () => {
 
     // 云端为空且 revision 已变化时不静默覆盖，保留冲突提示
     const emptyServerConflict = selectInitialSettings(
-      { revision: 'rev-new', draft: null, published: null, rollback: null },
+      { revision: 'rev-new', draft: null, published: null },
       { settings: editedLocal, baseSnapshot: '', baseRevision: 'rev-old' },
     )
     expect(emptyServerConflict.conflict?.settings).toBe(editedLocal)
     expect(emptyServerConflict.dirty).toBe(false)
+  })
+
+  it('不同分支的本地草稿不会跨分支误恢复', () => {
+    const editedLocal: UserPagesSettings = {
+      ...published,
+      home: { mode: 'legacy', title: 'agent 分支的本地修改' },
+    }
+    const selected = selectInitialSettings(
+      { revision: 'commit-1', draft: published, published, refName: 'draft' },
+      {
+        settings: editedLocal,
+        baseSnapshot: JSON.stringify(published),
+        baseRevision: 'commit-1',
+        refName: 'agent/cyberpunk',
+      },
+    )
+    expect(selected.settings).toBe(published)
+    expect(selected.dirty).toBe(false)
+    expect(selected.conflict).toBeNull()
   })
 })

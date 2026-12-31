@@ -3,13 +3,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
-import { DownloadConfig, GetConfigHash } from '@/api/account'
 import { EventDataTypes } from '@/api/generated/model'
 import * as messageTypes from '@/apps/obs/components/blivechat/constants'
 import MessageRender from '@/apps/obs/components/blivechat/MessageRender.vue'
 import Ticker from '@/apps/obs/components/blivechat/Ticker.vue'
 import { useDanmujiConfig } from '@/apps/obs/composables/useDanmujiConfig'
 import DanmujiOBS from '@/apps/obs/pages/DanmujiOBS.vue'
+import { fetchPublicObsWidget } from '@/domains/obs-widgets/api'
 import { normalizeDanmujiConfig } from '@/shared/danmujiConfig'
 import { buildDanmujiCss } from '@/shared/danmujiStyle'
 import { GuidUtils } from '@/shared/utils'
@@ -22,10 +22,13 @@ vi.mock('@/api/query', () => ({
 
 const { bannedOuids } = vi.hoisted(() => ({ bannedOuids: new Set<string>() }))
 
+vi.mock('@/domains/obs-widgets/api', () => ({
+  fetchPublicObsWidget: vi.fn().mockResolvedValue(null),
+  registerObsWidgetDebug: vi.fn(() => () => {}),
+}))
+
 vi.mock('@/api/account', () => ({
-  DownloadConfig: vi.fn().mockResolvedValue({ status: 'success', data: null }),
-  GetConfigHash: vi.fn().mockResolvedValue(null),
-  useAccount: () => ref({ biliBlackList: {} }),
+  useAccount: () => ref({ id: 1, biliBlackList: {} }),
   isInBiliBlackList: (ouid?: string | null) => !!ouid && bannedOuids.has(ouid),
 }))
 
@@ -380,13 +383,17 @@ describe('云端外观与消息生命周期', () => {
     wrapper.unmount()
   })
 
-  it('首次读取配置、五秒同步变更，哈希未变不重复下载，卸载停止轮询', async () => {
+  it('首次读取配置、五秒同步变更，提交哈希变化时更新样式，卸载停止轮询', async () => {
     vi.useFakeTimers()
-    vi.mocked(GetConfigHash).mockResolvedValue('first')
-    vi.mocked(DownloadConfig).mockResolvedValue({
-      status: 'success',
-      msg: undefined,
-      data: { style: { fontSize: 25 } },
+    vi.mocked(fetchPublicObsWidget).mockReset()
+    vi.mocked(fetchPublicObsWidget).mockResolvedValue({
+      module: 'danmuji',
+      mode: 'preset',
+      config: { style: { fontSize: 25 } },
+      customCss: '',
+      template: '',
+      assets: [],
+      commitId: 'first',
     })
     const Host = defineComponent({
       setup: () => ({ config: useDanmujiConfig({ preview: false }) }),
@@ -396,29 +403,39 @@ describe('云端外观与消息生命周期', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(wrapper.text()).toBe('25')
     await vi.advanceTimersByTimeAsync(5000)
-    expect(DownloadConfig).toHaveBeenCalledTimes(1)
-    vi.mocked(GetConfigHash).mockResolvedValue('second')
-    vi.mocked(DownloadConfig).mockResolvedValue({
-      status: 'success',
-      msg: undefined,
-      data: { style: { fontSize: 32 } },
+    expect(fetchPublicObsWidget).toHaveBeenCalledTimes(2)
+    vi.mocked(fetchPublicObsWidget).mockResolvedValue({
+      module: 'danmuji',
+      mode: 'preset',
+      config: { style: { fontSize: 32 } },
+      customCss: '',
+      template: '',
+      assets: [],
+      commitId: 'second',
     })
     await vi.advanceTimersByTimeAsync(5000)
     expect(wrapper.text()).toBe('32')
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(10000)
-    expect(GetConfigHash).toHaveBeenCalledTimes(3)
+    expect(fetchPublicObsWidget).toHaveBeenCalledTimes(3)
   })
 })
 
-it('初次下载失败向 Vue 错误边界报错，下一周期同一哈希仍重新下载', async () => {
+it('初次下载失败向 Vue 错误边界报错，下一周期仍重新拉取恢复', async () => {
   vi.useFakeTimers()
   vi.clearAllMocks()
   const errorHandler = vi.fn()
-  vi.mocked(GetConfigHash).mockResolvedValue('unchanged')
-  vi.mocked(DownloadConfig)
-    .mockResolvedValueOnce({ status: 'error', msg: '暂时无法下载', data: undefined })
-    .mockResolvedValue({ status: 'success', msg: undefined, data: { style: { fontSize: 36 } } })
+  vi.mocked(fetchPublicObsWidget)
+    .mockRejectedValueOnce(new Error('暂时无法下载'))
+    .mockResolvedValue({
+      module: 'danmuji',
+      mode: 'preset',
+      config: { style: { fontSize: 36 } },
+      customCss: '',
+      template: '',
+      assets: [],
+      commitId: 'unchanged',
+    })
   const Host = defineComponent({
     setup: () => ({ config: useDanmujiConfig({ preview: false }) }),
     template: '<div>{{ config.style.fontSize }}</div>',
@@ -428,7 +445,7 @@ it('初次下载失败向 Vue 错误边界报错，下一周期同一哈希仍�
     await vi.advanceTimersByTimeAsync(0)
     expect(errorHandler).toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(5000)
-    expect(DownloadConfig).toHaveBeenCalledTimes(2)
+    expect(fetchPublicObsWidget).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toBe('36')
   } finally {
     wrapper.unmount()

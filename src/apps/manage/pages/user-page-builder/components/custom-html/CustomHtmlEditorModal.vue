@@ -591,6 +591,7 @@ function confirmManualPaste() {
           :page-mode="props.page ? 'custom' : 'block'"
           :page-slug="editor.currentKey.value === 'home' ? null : editor.currentKey.value"
           :custom-css="show ? previewThemeContext.customCss.value : ''"
+          :custom-css-assets="previewThemeContext.customCssAssets.value"
           @refresh="refreshPreview"
         />
       </div>
@@ -634,7 +635,7 @@ function confirmManualPaste() {
     <SheetContent class="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
       <SheetHeader class="shrink-0 border-b px-6 py-4 text-left">
         <SheetTitle>vtsuru API</SheetTitle>
-        <SheetDescription>点击方法插入到光标处。允许 vue / dayjs / @vueuse/core。</SheetDescription>
+        <SheetDescription>点击方法插入到光标处。允许 vue / dayjs / @vueuse/core / lucide-vue-next。</SheetDescription>
       </SheetHeader>
       <div class="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-thin px-6 py-4">
         <CustomHtmlApiReference @insert="insertApiSnippet" />

@@ -73,22 +73,6 @@ export async function getObsSceneProject(id: number): Promise<ObsSceneProjectDet
   return unwrapOk(resp, '加载 OBS 场景项目失败')
 }
 
-export async function saveObsSceneDraft(
-  id: number,
-  payload: { name?: string; draftJson: string },
-): Promise<ObsSceneProjectDetail> {
-  const resp = await QueryPostAPI<ObsSceneProjectDetail>(sceneApi(`${id}/draft`), payload)
-  return unwrapOk(resp, '保存场景草稿失败')
-}
-
-export async function publishObsSceneProject(
-  id: number,
-  payload?: { name?: string; draftJson?: string },
-): Promise<ObsSceneProjectDetail> {
-  const resp = await QueryPostAPI<ObsSceneProjectDetail>(sceneApi(`${id}/publish`), payload ?? {})
-  return unwrapOk(resp, '发布 OBS 场景失败')
-}
-
 export async function switchObsActiveScene(
   id: number,
   payload: { sceneId?: string; obsSceneName?: string },
@@ -102,15 +86,27 @@ export async function rotateObsSceneShareKey(id: number): Promise<ObsSceneProjec
   return unwrapOk(resp, '重置场景链接失败')
 }
 
+export async function renameObsSceneProject(id: number, name: string): Promise<ObsSceneProjectSummary> {
+  const resp = await QueryPostAPI<ObsSceneProjectSummary>(sceneApi(`${id}/rename`), { name })
+  return unwrapOk(resp, '重命名场景项目失败')
+}
+
 export async function deleteObsSceneProject(id: number): Promise<void> {
   const resp = await QueryDeleteAPI<null>(sceneApi(`${id}`))
   unwrapOk(resp, '删除场景项目失败')
 }
 
-export async function getPublicObsScene(shareKey: string, hash?: string): Promise<ObsPublicSceneSnapshot> {
+export async function getPublicObsScene(
+  shareKey: string,
+  hash?: string,
+  previewToken?: string,
+): Promise<ObsPublicSceneSnapshot> {
+  const params: Record<string, string> = {}
+  if (hash) params.hash = hash
+  if (previewToken) params.previewToken = previewToken
   const resp = await QueryGetAPI<ObsPublicSceneSnapshot>(
     sceneApi(`public/${encodeURIComponent(shareKey)}`),
-    hash ? { hash } : undefined,
+    Object.keys(params).length ? params : undefined,
   )
   return unwrapOk(resp, '加载公开 OBS 场景失败')
 }

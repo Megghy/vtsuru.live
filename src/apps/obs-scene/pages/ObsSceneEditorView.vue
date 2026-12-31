@@ -29,6 +29,8 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { getObsComponentById } from '@/apps/obs-store/registry'
+import StudioBranchMenu from '@/domains/content-studio/components/StudioBranchMenu.vue'
+import StudioHistoryDiffModal from '@/domains/content-studio/components/StudioHistoryDiffModal.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import {
@@ -77,6 +79,7 @@ const newProjectName = ref('')
 const jsonDialogOpen = ref(false)
 const jsonDraft = ref('')
 const copiedUrl = ref(false)
+const historyDialogOpen = ref(false)
 
 // 内嵌组件配置抽屉
 const configDrawerOpen = ref(false)
@@ -529,8 +532,23 @@ onMounted(async () => {
 
         <Button variant="outline" size="xs" :disabled="store.savingDraft" @click="store.saveDraftNow()">
           <Save class="w-3.5 h-3.5" />
-          <span>{{ store.savingDraft ? '保存中' : store.isDirty ? '存草稿*' : '已存草稿' }}</span>
+          <span>{{ store.savingDraft ? '保存中' : store.isDirty ? '保存草稿' : '已存草稿' }}</span>
         </Button>
+
+        <StudioBranchMenu
+          v-if="store.currentProject"
+          :active-ref="store.activeRef"
+          :active-commit-id="store.activeCommitId"
+          :published-commit-id="store.publishedCommitId"
+          :refs="store.refs"
+          :is-dirty="store.isDirty"
+          :disabled="store.loadingProject || store.savingDraft"
+          @switch="(refName) => store.switchBranch(refName)"
+          @create="(name) => store.createBranch(name)"
+          @delete="(name) => store.deleteBranch(name)"
+          @preview="(refName) => store.openBranchPreview({ refName })"
+          @open-history="historyDialogOpen = true"
+        />
 
         <Button :disabled="store.publishing" size="xs" @click="store.publishNow()">
           <Rocket class="w-3.5 h-3.5" />
@@ -539,7 +557,7 @@ onMounted(async () => {
         <SceneHelpTip
           side="bottom"
           compact
-          text="「存草稿」仅保存在编辑器内；点击「发布生效」后，OBS 中的浏览器源才会同步最新画面。"
+          text="「保存草稿」仅保存在编辑器内；点击「发布生效」后，OBS 中的浏览器源才会同步最新画面。"
         />
 
         <Button
@@ -694,6 +712,21 @@ onMounted(async () => {
     <DanmujiConfigModal
       v-model:open="danmujiConfigModalOpen"
       :layer="danmujiConfigLayer"
+    />
+
+    <StudioHistoryDiffModal
+      v-if="store.currentProject"
+      v-model:show="historyDialogOpen"
+      repo-type="obs_scene"
+      :repo-key="String(store.currentProject.id)"
+      :active-ref="store.activeRef"
+      :published-commit-id="store.publishedCommitId"
+      :is-dirty="store.isDirty"
+      title="场景版本历史"
+      @restore="(commitId) => store.restoreCommit(commitId)"
+      @publish="(commitId) => store.publishCommit(commitId)"
+      @checkout="({ name, commitId }) => store.createBranch(name, { commitId })"
+      @preview="(commitId) => store.openBranchPreview({ commitId })"
     />
 
     <!-- 站内 OBS 组件库详细配置弹窗（宽双栏工作台，透传复用或独立 channelId） -->

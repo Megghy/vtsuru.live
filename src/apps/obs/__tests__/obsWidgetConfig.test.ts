@@ -167,9 +167,13 @@ describe('OBS 外观配置与列表渲染器', () => {
     })
 
     const shell = wrapper.find('.obs-surface-shell')
-    expect(shell.attributes('style')).toContain('--obs-item-border-width: 6px')
-    expect(shell.attributes('style')).toContain('--obs-item-border-color: #f43f5e')
-    expect(shell.attributes('style')).toContain('--obs-current-border-color: #fb7185')
+    const scopeId = shell.attributes('data-vtsuru-widget-scope')
+    expect(scopeId).toBeTruthy()
+    const layeredStyle = document.head.querySelector(`style[data-vtsuru-widget-theme-defaults*="${scopeId}"]`)?.textContent ?? ''
+    expect(layeredStyle).toContain('@layer vtsuru-template')
+    expect(layeredStyle).toContain('--obs-item-border-width:6px')
+    expect(layeredStyle).toContain('--obs-item-border-color:#f43f5e')
+    expect(layeredStyle).toContain('--obs-current-border-color:#fb7185')
     wrapper.unmount()
   })
 

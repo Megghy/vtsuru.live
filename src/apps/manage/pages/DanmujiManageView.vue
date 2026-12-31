@@ -3,7 +3,7 @@ import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { Copy, RotateCcw } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onActivated, onDeactivated, ref, shallowRef } from 'vue'
 
-import { DownloadConfig, UploadConfig, useAccount } from '@/api/account'
+import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 import DanmujiRulesEditor from '@/apps/manage/components/danmuji/DanmujiRulesEditor.vue'
@@ -11,11 +11,14 @@ import DanmujiStyleEditor from '@/apps/manage/components/danmuji/DanmujiStyleEdi
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import DanmujiOBS from '@/apps/obs/pages/DanmujiOBS.vue'
+import StudioBranchMenu from '@/domains/content-studio/components/StudioBranchMenu.vue'
+import StudioHistoryDiffModal from '@/domains/content-studio/components/StudioHistoryDiffModal.vue'
+import { useObsWidgetStudioRepo } from '@/domains/obs-widgets/useObsWidgetStudioRepo'
 
 const MonacoEditorComponent = defineAsyncComponent(() => import('@/apps/manage/components/MonacoEditorComponent.vue'))
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { CURRENT_HOST } from '@/shared/config'
-import { normalizeDanmujiConfig } from '@/shared/danmujiConfig'
+import { normalizeDanmujiConfig, type DanmujiConfig } from '@/shared/danmujiConfig'
 import { extractRemoteCssUrl } from '@/shared/danmujiStyle'
 import ObsPreviewBackdropControl from '@/shared/obs/ObsPreviewBackdropControl.vue'
 import ObsPreviewBackdropLayer from '@/shared/obs/ObsPreviewBackdropLayer.vue'
@@ -50,6 +53,8 @@ import { copyToClipboard } from '@/shared/utils'
 
 const message = useMessage()
 const accountInfo = useAccount()
+const danmujiRepo = useObsWidgetStudioRepo<unknown>(() => 'danmuji')
+const historyModalOpen = ref(false)
 const legacyCss = usePersistedStorage('danmuji-css', '')
 const config = usePersistedStorage('Danmuji.Config', normalizeDanmujiConfig(), {
   serializer: { read: (value) => normalizeDanmujiConfig(JSON.parse(value)), write: JSON.stringify },
@@ -219,19 +224,43 @@ async function copy(value: string, label: string) {
   await copyToClipboard(value, `${label}已复制`)
 }
 
-async function loadConfig() {
+function applyRepoEntry(entry: { config?: unknown; customCss?: string } | null | undefined) {
+  const normalized = normalizeDanmujiConfig(entry?.config)
+  normalized.style.customCss = entry?.customCss ?? normalized.style.customCss ?? ''
+  config.value = normalized
+  serverSnapshot.value = JSON.stringify(config.value)
+}
+
+async function loadConfig(refName?: string) {
   isLoading.value = true
   try {
-    const result = await DownloadConfig<unknown>('danmuji-config')
-    if (result.status === 'success' && result.data) {
-      config.value = normalizeDanmujiConfig(result.data)
-      serverSnapshot.value = JSON.stringify(config.value)
-    } else if (result.status !== 'notfound') {
-      message.error(getUserErrorMessage(result.msg, '读取云端配置失败'))
-    }
+    const entry = await danmujiRepo.load(refName)
+    if (entry) applyRepoEntry(entry)
+  } catch (error) {
+    message.error(getUserErrorMessage(error, '读取云端配置失败'))
   } finally {
     isLoading.value = false
   }
+}
+
+async function handleSwitchBranch(refName: string) {
+  const entry = await danmujiRepo.switchBranch(refName)
+  if (entry) applyRepoEntry(entry)
+}
+
+async function handleCreateBranch(name: string, commitId?: string) {
+  const entry = await danmujiRepo.createBranch(name, commitId ? { commitId } : undefined)
+  if (entry) applyRepoEntry(entry)
+}
+
+async function handleDeleteBranch(name: string) {
+  const entry = await danmujiRepo.deleteBranch(name)
+  if (entry) applyRepoEntry(entry)
+}
+
+async function handleRestoreCommit(commitId: string) {
+  const entry = await danmujiRepo.restoreCommit(commitId)
+  if (entry) applyRepoEntry(entry)
 }
 
 function resetDraft() {
@@ -257,11 +286,22 @@ async function saveConfig() {
   }
   isSaving.value = true
   try {
-    if (await UploadConfig('danmuji-config', JSON.parse(snapshot))) {
+    const parsed = JSON.parse(snapshot) as DanmujiConfig
+    const customCss = parsed.style.customCss?.trim() || ''
+    const configWithoutCss: DanmujiConfig = {
+      ...parsed,
+      style: { ...parsed.style, customCss: '' },
+    }
+    const ok = await danmujiRepo.saveModule(
+      {
+        config: configWithoutCss,
+        customCss: customCss || undefined,
+      },
+      { publish: true, message: '更新弹幕机样式与规则' },
+    )
+    if (ok) {
       serverSnapshot.value = snapshot
       message.success('样式与规则已保存，OBS 将自动更新')
-    } else {
-      message.error('保存失败')
     }
   } catch (error) {
     message.error(formatUserError('保存失败', error))
@@ -287,7 +327,20 @@ onActivated(() => {
       subtitle="预览与 OBS 使用同一套渲染"
     >
       <template #action>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <StudioBranchMenu
+            :active-ref="danmujiRepo.activeRef.value"
+            :active-commit-id="danmujiRepo.activeCommitId.value"
+            :published-commit-id="danmujiRepo.publishedCommitId.value"
+            :refs="danmujiRepo.refs.value"
+            :is-dirty="isDirty"
+            :disabled="isLoading || isSaving"
+            @switch="handleSwitchBranch"
+            @create="(name) => handleCreateBranch(name)"
+            @delete="handleDeleteBranch"
+            @preview="(refName) => danmujiRepo.openPreview({ refName })"
+            @open-history="historyModalOpen = true"
+          />
           <ObsQuickPushButton
             :url="obsUrl"
             default-source-name="VTsuru - 弹幕机"
@@ -306,6 +359,19 @@ onActivated(() => {
         </div>
       </template>
     </ManagePageHeader>
+    <StudioHistoryDiffModal
+      v-model:show="historyModalOpen"
+      repo-type="obs_widgets"
+      repo-key="default"
+      :active-ref="danmujiRepo.activeRef.value"
+      :published-commit-id="danmujiRepo.publishedCommitId.value"
+      :is-dirty="isDirty"
+      title="OBS 组件版本历史"
+      @restore="handleRestoreCommit"
+      @publish="(commitId) => danmujiRepo.publishCommit(commitId)"
+      @checkout="({ name, commitId }) => handleCreateBranch(name, commitId)"
+      @preview="(commitId) => danmujiRepo.openPreview({ commitId })"
+    />
     <StickyDraftSaveBar
       v-if="accountInfo?.id && !isLoading"
       :is-dirty="isDirty"

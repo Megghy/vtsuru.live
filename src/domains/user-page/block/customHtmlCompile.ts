@@ -1,4 +1,4 @@
-import { compileScript, compileStyle, compileTemplate, parse } from 'vue/compiler-sfc'
+import { babelParse, compileScript, compileStyle, compileTemplate, MagicString, parse, walk } from 'vue/compiler-sfc'
 import { transform } from 'sucrase'
 
 import { CUSTOM_HTML_ALLOWED_IMPORTS } from './customHtmlContract'
@@ -29,6 +29,7 @@ export function compileCustomVueSfc(source: string): CompiledCustomVue {
   if (descriptor.customBlocks.length) issues.push(issue('不支持自定义块'))
 
   const id = `data-v-${fnv1a(source)}`
+  let rawScript = ''
   let script = ''
   try {
     if (descriptor.script || descriptor.scriptSetup) {
@@ -39,6 +40,7 @@ export function compileCustomVueSfc(source: string): CompiledCustomVue {
         genDefaultAs: '__sfc__',
         fs: { fileExists: () => false, readFile: () => undefined },
       })
+      rawScript = compiled.content
       script = compiled.content
       const lang = compiled.lang || descriptor.scriptSetup?.lang || descriptor.script?.lang
       if (lang === 'ts') script = transform(script, { transforms: ['typescript'] }).code
@@ -50,13 +52,15 @@ export function compileCustomVueSfc(source: string): CompiledCustomVue {
         scoped: descriptor.styles.some((style) => style.scoped),
       })
       for (const error of compiled.errors) issues.push(mapError(error))
+      rawScript = compiled.code
       script = `${compiled.code}\nconst __sfc__ = { render }`
     }
   } catch (error) {
     issues.push(mapError(error))
   }
 
-  const rewritten = rewriteAllowedImports(script)
+  const preCheck = findDisallowedImportAst(rawScript, true)
+  const rewritten = preCheck ? { code: script, error: preCheck } : rewriteAllowedImports(script)
   if (rewritten.error) issues.push(issue(rewritten.error))
 
   const cssParts: string[] = []
@@ -77,52 +81,150 @@ function ensureScript(source: string) {
   return /<script\b/i.test(source) ? source : `${source}\n<script setup lang="ts">\n</script>`
 }
 
+function findRootTemplateBlock(source: string): { openEnd: number; closeStart: number } | null {
+  const openMatch = /<template\b[^>]*>/i.exec(source)
+  if (!openMatch) return null
+  const openEnd = openMatch.index + openMatch[0].length
+  const tokenRe = /<\/?template\b[^>]*>/gi
+  tokenRe.lastIndex = openEnd
+  let depth = 1
+  let match: RegExpExecArray | null
+  while ((match = tokenRe.exec(source))) {
+    const tag = match[0]
+    if (tag.startsWith('</')) {
+      depth -= 1
+      if (depth === 0) return { openEnd, closeStart: match.index }
+    } else if (!tag.endsWith('/>')) {
+      depth += 1
+    }
+  }
+  return null
+}
+
 function rewriteAssetAttrs(source: string) {
-  return source.replace(/<template\b([^>]*)>([\s\S]*?)<\/template>/i, (_full, attrs: string, inner: string) => {
-    const next = inner.replace(/<(img|source|video|audio|image)\b([^>]*?)(\s*\/?)>/gi, (tag, name, rest, close) => {
-      if (!/\bdata-vtsuru-asset\s*=/.test(rest) || /\s(?::src|v-bind:src)\b/.test(rest)) return tag
-      const key = rest.match(/data-vtsuru-asset\s*=\s*(["'])(.*?)\1/)?.[2]
-      if (!key) return tag
-      return `<${name}${rest} :src="vtsuru.getAssetUrl('${key}')"${close}>`
-    })
-    return `<template${attrs}>${next}</template>`
+  const range = findRootTemplateBlock(source)
+  if (!range) return source
+  const inner = source.slice(range.openEnd, range.closeStart)
+  const next = inner.replace(/<(img|source|video|audio|image)\b([^>]*?)(\s*\/?)>/gi, (tag, name, rest, close) => {
+    if (!/\bdata-vtsuru-asset\s*=/.test(rest) || /\s(?::src|v-bind:src)\b/.test(rest)) return tag
+    const key = rest.match(/data-vtsuru-asset\s*=\s*(["'])(.*?)\1/)?.[2]
+    if (!key) return tag
+    return `<${name}${rest} :src="vtsuru.getAssetUrl('${key}')"${close}>`
+  })
+  return `${source.slice(0, range.openEnd)}${next}${source.slice(range.closeStart)}`
+}
+
+function parseScriptAst(code: string, isTs: boolean) {
+  return babelParse(code, {
+    sourceType: 'module',
+    plugins: isTs ? ['typescript'] : [],
   })
 }
 
-function rewriteAllowedImports(code: string): { code: string; error?: string } {
-  const other = [...code.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)]
-    .map((match) => match[1])
-    .find((spec) => !(spec in CUSTOM_HTML_ALLOWED_IMPORTS))
-  if (other) return { code, error: `不支持导入 '${other}'，仅允许 from ${ALLOWED_IMPORT_HINT}` }
+function isDynamicImportNode(node: { type?: string; callee?: { type?: string } }) {
+  return node.type === 'ImportExpression' || (node.type === 'CallExpression' && node.callee?.type === 'Import')
+}
 
-  const prelude: string[] = []
-  let js = code.replace(/import\s+type\s+[\s\S]*?from\s*['"][^'"]+['"]\s*;?/g, '')
-  for (const [spec, globalName] of Object.entries(CUSTOM_HTML_ALLOWED_IMPORTS)) {
-    const escaped = spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const pattern = new RegExp(
-      String.raw`(?:import\s+(?:([A-Za-z_$][\w$]*)\s*,\s*)?\{([^}]+)\}\s*from\s*['"]${escaped}['"]\s*;?|import\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s*from\s*['"]${escaped}['"]\s*;?|import\s+([A-Za-z_$][\w$]*)\s*from\s*['"]${escaped}['"]\s*;?|import\s*['"]${escaped}['"]\s*;?)`,
-      'g',
-    )
-    js = js.replace(pattern, (_full, defaultWithNamed, specifiers, namespace, defaultOnly) => {
-      const globalExpr = `globalThis.${globalName}`
-      if (namespace) prelude.push(`const ${namespace} = ${globalExpr};`)
-      if (defaultWithNamed || defaultOnly)
-        prelude.push(`const ${defaultWithNamed || defaultOnly} = ${globalExpr}.default ?? ${globalExpr};`)
-      if (specifiers) {
-        const named: string[] = []
-        for (const part of specifiers.split(',')) {
-          const token = part.trim()
-          if (!token) continue
-          const [exported, local] = token.split(/\s+as\s+/).map((item: string) => item.trim())
-          named.push(local && local !== exported ? `${exported}: ${local}` : exported)
-        }
-        if (named.length) prelude.push(`const { ${named.join(', ')} } = ${globalExpr};`)
-      }
-      return ''
-    })
+function findDisallowedImportAst(code: string, isTs: boolean): string | undefined {
+  if (!code.trim()) return undefined
+  let ast: ReturnType<typeof parseScriptAst>
+  try {
+    ast = parseScriptAst(code, isTs)
+  } catch {
+    return undefined
   }
-  js = js.replace(/export\s+default\s+[\w$]+\s*;?/, '').replace(/^export\s+/gm, '')
-  return { code: `${prelude.join('\n')}${prelude.length ? '\n' : ''}${js}` }
+  let error: string | undefined
+  for (const stmt of ast.program.body) {
+    if (stmt.type === 'ImportDeclaration') {
+      if (stmt.importKind === 'type') continue
+      const spec = stmt.source.value
+      if (!Object.hasOwn(CUSTOM_HTML_ALLOWED_IMPORTS, spec)) {
+        return `不支持导入 '${spec}'，仅允许 from ${ALLOWED_IMPORT_HINT}`
+      }
+    }
+  }
+  walk(ast.program, {
+    enter(node: { type?: string; callee?: { type?: string } }) {
+      if (error) return
+      if (isDynamicImportNode(node)) {
+        error = `不支持动态 import()，仅允许静态导入 ${ALLOWED_IMPORT_HINT}`
+      }
+    },
+  })
+  return error
+}
+
+function rewriteAllowedImports(code: string): { code: string; error?: string } {
+  if (!code.trim()) return { code: '' }
+  let ast: ReturnType<typeof parseScriptAst>
+  try {
+    ast = parseScriptAst(code, false)
+  } catch (error) {
+    return { code, error: error instanceof Error ? error.message : String(error) }
+  }
+
+  let dynamicError: string | undefined
+  walk(ast.program, {
+    enter(node: { type?: string; callee?: { type?: string } }) {
+      if (dynamicError) return
+      if (isDynamicImportNode(node)) {
+        dynamicError = `不支持动态 import()，仅允许静态导入 ${ALLOWED_IMPORT_HINT}`
+      }
+    },
+  })
+  if (dynamicError) return { code, error: dynamicError }
+
+  const ms = new MagicString(code)
+  const prelude: string[] = []
+
+  for (const stmt of ast.program.body) {
+    if (stmt.type === 'ImportDeclaration') {
+      if (stmt.start == null || stmt.end == null) continue
+      if (stmt.importKind === 'type') {
+        ms.remove(stmt.start, stmt.end)
+        continue
+      }
+      const spec = stmt.source.value
+      if (!Object.hasOwn(CUSTOM_HTML_ALLOWED_IMPORTS, spec)) {
+        return { code, error: `不支持导入 '${spec}'，仅允许 from ${ALLOWED_IMPORT_HINT}` }
+      }
+      const globalName = CUSTOM_HTML_ALLOWED_IMPORTS[spec as keyof typeof CUSTOM_HTML_ALLOWED_IMPORTS]
+      const globalExpr = `globalThis.${globalName}`
+      const named: string[] = []
+      for (const specifier of stmt.specifiers) {
+        if (specifier.type === 'ImportNamespaceSpecifier') {
+          prelude.push(`const ${specifier.local.name} = ${globalExpr};`)
+        } else if (specifier.type === 'ImportDefaultSpecifier') {
+          prelude.push(`const ${specifier.local.name} = ${globalExpr}.default ?? ${globalExpr};`)
+        } else if (specifier.type === 'ImportSpecifier') {
+          if (specifier.importKind === 'type') continue
+          const imported =
+            specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value
+          const local = specifier.local.name
+          named.push(local !== imported ? `${imported}: ${local}` : imported)
+        }
+      }
+      if (named.length) prelude.push(`const { ${named.join(', ')} } = ${globalExpr};`)
+      ms.remove(stmt.start, stmt.end)
+    } else if (stmt.type === 'ExportDefaultDeclaration') {
+      if (stmt.start == null || stmt.end == null) continue
+      if (stmt.declaration.type === 'Identifier' && stmt.declaration.name === '__sfc__') {
+        ms.remove(stmt.start, stmt.end)
+      } else if (stmt.declaration.start != null) {
+        ms.overwrite(stmt.start, stmt.declaration.start, 'const __sfc__ = ')
+      }
+    } else if (stmt.type === 'ExportNamedDeclaration') {
+      if (stmt.start == null || stmt.end == null) continue
+      if (stmt.declaration && stmt.declaration.start != null) {
+        ms.remove(stmt.start, stmt.declaration.start)
+      } else {
+        ms.remove(stmt.start, stmt.end)
+      }
+    }
+  }
+
+  const body = ms.toString()
+  return { code: `${prelude.join('\n')}${prelude.length ? '\n' : ''}${body}` }
 }
 
 function wrapMount(code: string) {

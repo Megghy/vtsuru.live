@@ -3,22 +3,67 @@ import { getApiForumGetForum } from '@/api/generated/forum/forum'
 import { getApiLiveRequestGetActiveAndSettings } from '@/api/generated/live-request/live-request'
 import { getApiPointGetGoods } from '@/api/generated/point/point'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
-import {
-  getApiUserPagesGetMy,
-  getApiUserPagesGetUser,
-  postApiUserPagesClearDraft,
-  postApiUserPagesPublish,
-  postApiUserPagesRollback,
-  postApiUserPagesSaveDraft,
-} from '@/api/generated/user-pages/user-pages'
+import { getApiUserPagesGetUser } from '@/api/generated/user-pages/user-pages'
 import { getApiUserInfo } from '@/api/generated/user/user'
 import { getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
+import type { ResponseResult } from '@/api/generated/model'
+import { vtsuruMutator } from '@/api/orval-mutator'
 import type { QueryRequestOptions } from '@/api/query'
 import { unwrapOk } from '@/api/query'
+import {
+  commitStudioRepo,
+  ContentRepoVersionConflict,
+  createStudioBranch,
+  deleteStudioBranch,
+  fetchStudioCommits,
+  fetchStudioDiff,
+  fetchStudioRepoState,
+  issueStudioPreviewToken,
+  publishStudioRef,
+  resetStudioRef,
+  type ContentPreviewTokenResponse,
+  type ContentRepoCommitSummaryDto,
+  type ContentRepoDiffChangeDto,
+  type ContentRepoDiffDto,
+  type ContentRepoFileDto,
+  type ContentRepoRefDto,
+  type ContentRepoStateDto,
+} from '@/domains/content-studio/api'
 import { getVtsuruApiUrl, resolveFileUrl } from '@/shared/config'
 
 import { migrateUserPagesSettings } from './normalize'
 import type { BiliProfile, UserPagesSettings } from './types'
+
+const USER_PAGE_REPO = 'user_page' as const
+const DEFAULT_REPO_KEY = 'default' as const
+
+export type UserPagePreviewTokenResponse = ContentPreviewTokenResponse
+export type UserPageRefDto = ContentRepoRefDto
+export type UserPageCommitSummary = ContentRepoCommitSummaryDto
+export type UserPageFileDto = ContentRepoFileDto
+export type UserPageDiffChange = ContentRepoDiffChangeDto
+export type UserPageDiff = ContentRepoDiffDto
+export const PageVersionConflict = ContentRepoVersionConflict
+
+export interface UserPageRepoState {
+  activeRef: string
+  activeCommitId: string | null
+  activeSettings: UserPagesSettings | null
+  publishedCommitId: string | null
+  publishedSettings: UserPagesSettings | null
+  refs: UserPageRefDto[]
+  publicPath: string
+}
+
+export interface UserPageCommitResult {
+  refName: string
+  commitId: string
+  parentCommitId: string | null
+  publishedCommitId: string | null
+  settings: UserPagesSettings
+  files: Record<string, UserPageFileDto>
+  createdAt: number
+}
 
 function parseUserPagesSettings(raw: string): UserPagesSettings {
   let parsed: unknown
@@ -29,6 +74,18 @@ function parseUserPagesSettings(raw: string): UserPagesSettings {
   }
 
   return migrateUserPagesSettings(parsed)
+}
+
+function mapRepoState(raw: ContentRepoStateDto): UserPageRepoState {
+  return {
+    activeRef: raw.activeRef || 'draft',
+    activeCommitId: raw.activeCommitId ?? null,
+    activeSettings: raw.activeJson ? parseUserPagesSettings(raw.activeJson) : null,
+    publishedCommitId: raw.publishedCommitId ?? null,
+    publishedSettings: raw.publishedJson ? parseUserPagesSettings(raw.publishedJson) : null,
+    refs: Array.isArray(raw.refs) ? raw.refs : [],
+    publicPath: raw.publicPath || '',
+  }
 }
 
 export async function fetchPublicUserInfo(routeId: string, options?: QueryRequestOptions) {
@@ -87,54 +144,98 @@ export async function fetchUserPagesSettingsByUserId(
   return parseUserPagesSettings(unwrapOk(resp, '无法获取用户页面配置'))
 }
 
-export async function fetchMyUserPagesState(): Promise<{
-  revision: string
-  draft: UserPagesSettings | null
-  published: UserPagesSettings | null
-  rollback: UserPagesSettings | null
-}> {
-  const data = unwrapOk(await getApiUserPagesGetMy(), '无法获取用户页面配置')
+export async function fetchUserPagesPreviewByToken(
+  userId: number,
+  token: string,
+  options?: QueryRequestOptions,
+): Promise<UserPagesSettings | null> {
+  const params = new URLSearchParams({ id: String(userId), token })
+  const resp = await vtsuruMutator<ResponseResult & { data?: string }>(`/api/user-pages/preview?${params}`, {
+    ...options,
+    method: 'GET',
+  })
+  if (resp.code === 404) return null
+  return parseUserPagesSettings(unwrapOk(resp, '无法获取展示页预览'))
+}
+
+export function issueMyUserPagesPreviewToken(options?: {
+  refName?: string
+  commitId?: string
+  ttlSeconds?: number
+}): Promise<UserPagePreviewTokenResponse> {
+  return issueStudioPreviewToken(USER_PAGE_REPO, DEFAULT_REPO_KEY, options)
+}
+
+export async function fetchMyUserPagesRepo(refName?: string): Promise<UserPageRepoState> {
+  return mapRepoState(await fetchStudioRepoState(USER_PAGE_REPO, DEFAULT_REPO_KEY, refName))
+}
+
+function mapCommitResult(saved: Awaited<ReturnType<typeof commitStudioRepo>>): UserPageCommitResult {
   return {
-    revision: data.revision,
-    draft: data.draftJson ? parseUserPagesSettings(data.draftJson) : null,
-    published: data.publishedJson ? parseUserPagesSettings(data.publishedJson) : null,
-    rollback: data.rollbackJson ? parseUserPagesSettings(data.rollbackJson) : null,
+    refName: saved.refName,
+    commitId: saved.commitId,
+    parentCommitId: saved.parentCommitId ?? null,
+    publishedCommitId: saved.publishedCommitId ?? null,
+    settings: parseUserPagesSettings(saved.json),
+    files: saved.files ?? {},
+    createdAt: saved.createdAt,
   }
 }
 
-function matchVersion(revision: string) {
-  return { headers: { 'If-Match': '"' + revision + '"' } }
+export async function commitMyUserPages(options: {
+  refName: string
+  expectedCommitId?: string | null
+  settings: UserPagesSettings
+  message?: string
+  publish?: boolean
+}): Promise<UserPageCommitResult> {
+  const saved = await commitStudioRepo(USER_PAGE_REPO, DEFAULT_REPO_KEY, {
+    refName: options.refName,
+    expectedCommitId: options.expectedCommitId,
+    json: JSON.stringify(options.settings),
+    message: options.message,
+    publish: options.publish ?? false,
+  })
+  return mapCommitResult(saved)
 }
 
-export class PageVersionConflict extends Error {}
-
-function checkVersion(response: { code: number; message: string }) {
-  if (response.code === 409) throw new PageVersionConflict(response.message)
+export function createMyUserPagesBranch(options: {
+  name: string
+  sourceRef?: string
+  commitId?: string
+}): Promise<UserPageRefDto> {
+  return createStudioBranch(USER_PAGE_REPO, DEFAULT_REPO_KEY, options)
 }
 
-async function saveVersion(request: typeof postApiUserPagesSaveDraft, settings: UserPagesSettings, revision: string) {
-  const response = await request({ json: JSON.stringify(settings) }, matchVersion(revision))
-  checkVersion(response)
-  const saved = unwrapOk(response, '保存页面失败')
-  return { draft: parseUserPagesSettings(saved.draftJson), revision: saved.revision }
+export function deleteMyUserPagesBranch(name: string): Promise<void> {
+  return deleteStudioBranch(USER_PAGE_REPO, DEFAULT_REPO_KEY, name)
 }
 
-export function saveMyUserPagesDraft(settings: UserPagesSettings, revision: string) {
-  return saveVersion(postApiUserPagesSaveDraft, settings, revision)
+export async function publishMyUserPagesRef(options: {
+  sourceRef?: string
+  commitId?: string
+  message?: string
+  expectedPublishedCommitId?: string | null
+}): Promise<UserPageCommitResult> {
+  return mapCommitResult(await publishStudioRef(USER_PAGE_REPO, DEFAULT_REPO_KEY, options))
 }
 
-export function publishMyUserPagesSettings(settings: UserPagesSettings, revision: string) {
-  return saveVersion(postApiUserPagesPublish, settings, revision)
+export async function resetMyUserPagesRef(options: {
+  refName: string
+  expectedCommitId?: string | null
+  targetRef?: string
+  targetCommitId?: string
+}): Promise<UserPageRepoState> {
+  return mapRepoState(await resetStudioRef(USER_PAGE_REPO, DEFAULT_REPO_KEY, options))
 }
 
-export async function clearMyUserPagesDraft(revision: string) {
-  const response = await postApiUserPagesClearDraft(matchVersion(revision))
-  checkVersion(response)
-  unwrapOk(response, '清空草稿失败')
+export function fetchMyUserPagesCommits(options?: {
+  refName?: string
+  limit?: number
+}): Promise<UserPageCommitSummary[]> {
+  return fetchStudioCommits(USER_PAGE_REPO, DEFAULT_REPO_KEY, options)
 }
 
-export async function rollbackMyUserPagesPublished(revision: string) {
-  const response = await postApiUserPagesRollback(matchVersion(revision))
-  checkVersion(response)
-  unwrapOk(response, '回滚失败')
+export function fetchMyUserPagesDiff(from: string, to: string): Promise<UserPageDiff> {
+  return fetchStudioDiff(USER_PAGE_REPO, DEFAULT_REPO_KEY, from, to)
 }

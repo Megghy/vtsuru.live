@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
-import { ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Search, Wallet } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Search, Ticket, Wallet } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { postApiCheckinCheckIn } from '@/api/generated/check-in/check-in'
 import type { ResponseAllPointsModel } from '@/api/generated/model'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import PointRedeemCodeDialog from '@/domains/points/PointRedeemCodeDialog.vue'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
@@ -21,8 +22,11 @@ import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
+const route = useRoute()
 const router = useRouter()
 const isLoading = ref(false)
+const showRedeemDialog = ref(false)
+const pendingRedeemCode = ref('')
 const points = ref<ResponseAllPointsModel[]>([])
 const expandedOwnerId = ref<number | null>(null)
 const keyword = ref('')
@@ -119,6 +123,20 @@ async function loadPoints() {
 }
 
 onMounted(loadPoints)
+
+watch(
+  () => route.query.redeem,
+  (raw) => {
+    const code = typeof raw === 'string' ? raw.trim() : ''
+    if (!code) return
+    pendingRedeemCode.value = code
+    showRedeemDialog.value = true
+    const nextQuery = { ...route.query }
+    delete nextQuery.redeem
+    void router.replace({ query: nextQuery })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -128,18 +146,27 @@ onMounted(loadPoints)
       subtitle="查看你在各主播频道的积分余额、连签进度与兑换入口。"
     >
       <template #actions>
-        <Button
-          variant="outline"
-          :disabled="isLoading"
-          class="flex items-center gap-1.5"
-          @click="loadPoints"
-        >
-          <RefreshCw
-            class="size-3.5"
-            :class="{ 'animate-spin': isLoading }"
-          />
-          刷新
-        </Button>
+        <div class="flex items-center gap-2">
+          <Button
+            class="flex items-center gap-1.5"
+            @click="((pendingRedeemCode = ''), (showRedeemDialog = true))"
+          >
+            <Ticket class="size-3.5" />
+            兑换码
+          </Button>
+          <Button
+            variant="outline"
+            :disabled="isLoading"
+            class="flex items-center gap-1.5"
+            @click="loadPoints"
+          >
+            <RefreshCw
+              class="size-3.5"
+              :class="{ 'animate-spin': isLoading }"
+            />
+            刷新
+          </Button>
+        </div>
       </template>
     </AccountPageHeader>
 
@@ -417,5 +444,11 @@ onMounted(loadPoints)
       </div>
       </MotionContentSwap>
     </section>
+
+    <PointRedeemCodeDialog
+      v-model:open="showRedeemDialog"
+      :initial-code="pendingRedeemCode"
+      @redeemed="loadPoints"
+    />
   </div>
 </template>

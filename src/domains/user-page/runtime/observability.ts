@@ -12,6 +12,7 @@ export type UserPageErrorPhase =
   | 'discard-local-changes'
   | 'publish'
   | 'rollback'
+  | 'restore-history'
   | 'upload'
 
 function reportError(cause: unknown, phase: UserPageErrorPhase, feature: 'public-user-page' | 'user-page-builder') {
@@ -38,7 +39,7 @@ export function reportUserPageError(
   cause: unknown,
   phase: Extract<
     UserPageErrorPhase,
-    'save-draft' | 'clear-draft' | 'discard-local-changes' | 'publish' | 'rollback' | 'upload'
+    'save-draft' | 'clear-draft' | 'discard-local-changes' | 'publish' | 'rollback' | 'restore-history' | 'upload'
   >,
 ) {
   reportError(cause, phase, 'user-page-builder')

@@ -52,7 +52,10 @@ async function close(reason: 'positive' | 'negative' | 'dismiss') {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent :class="appDialog?.class ?? 'sm:max-w-md'">
+    <DialogContent
+      overlay-class="z-[70]"
+      :class="['z-[70]', appDialog?.class ?? 'sm:max-w-md']"
+    >
       <DialogHeader>
         <DialogTitle class="text-base">{{ appDialog?.title }}</DialogTitle>
       </DialogHeader>

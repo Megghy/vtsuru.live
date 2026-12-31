@@ -8,7 +8,7 @@ import {
   PanelsTopLeft as WindowWrench20Filled,
   Sun as Sunny,
 } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
@@ -20,10 +20,12 @@ import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/
 import FanCardSubmitDialog from '@/apps/user/components/FanCardSubmitDialog.vue'
 import logoUrl from '@/assets/svgs/ic_vtuber.svg?url'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
-import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
+import { buildCssAssetVars } from '@/domains/user-page/block/customHtmlRuntime'
 import ImmersivePageDock from '@/domains/user-page/components/ImmersivePageDock.vue'
 import { resolveUserPageTitle } from '@/domains/user-page/pageTitle'
 import { providePublicUserPageRuntime } from '@/domains/user-page/runtime/context'
+import { useLayeredThemeVars, usePublicUserCustomCss } from '@/domains/user-page/runtime/customCss'
+import { resetPageDebugState, updatePageDebugState } from '@/domains/user-page/runtime/pageDebug'
 
 import '@/domains/user-page/site-templates/surfaces.css'
 import { clearUserPageRuntimeCache } from '@/domains/user-page/runtime/query'
@@ -68,6 +70,7 @@ const biliUserInfo = ref<BiliProfile | null>(null)
 const biliProfileStatus = ref<BiliProfileStatus>('idle')
 const loadStatus = ref<'idle' | 'loading' | 'not-found' | 'error' | 'ready'>('idle')
 const loadError = ref<Error | null>(null)
+const isPreview = ref(false)
 const reloadVersion = ref(0)
 const isLoading = computed(() => loadStatus.value === 'idle' || loadStatus.value === 'loading')
 
@@ -116,25 +119,7 @@ const showSiderProfile = computed(() => {
 })
 
 const userPagesSettings = ref<UserPagesSettings | null>(null)
-const publicCustomCss = computed(() => {
-  const css = userPagesSettings.value?.customCss
-  if (typeof css !== 'string' || !css.trim()) return ''
-  const result = inspectCustomCss(css)
-  return result.issues.length ? '' : result.css
-})
-let customCssElement: HTMLStyleElement | null = null
-
-function syncPublicCustomCss(css: string) {
-  customCssElement?.remove()
-  customCssElement = null
-  if (!css) return
-  customCssElement = document.createElement('style')
-  customCssElement.dataset.vtsuruUserCustomCss = 'true'
-  customCssElement.textContent = css
-  document.head.append(customCssElement)
-}
-
-watch(publicCustomCss, syncPublicCustomCss, { immediate: true })
+const customCssAssetVars = computed(() => buildCssAssetVars(userPagesSettings.value?.customCssAssets))
 
 function retryPublicPage() {
   reloadVersion.value++
@@ -183,6 +168,69 @@ const {
   themeType,
   isLoading,
 })
+
+const ROUTE_PAGE_KEYS: Record<string, string> = {
+  'user-index': 'home',
+  'user-songList': 'song-list',
+  'user-questionBox': 'question-box',
+  'user-schedule': 'schedule',
+  'user-goods': 'goods',
+  'user-checkin': 'check-in',
+  'user-queue': 'queue',
+  'user-video-collect': 'video-collect',
+  'user-forum': 'forum',
+  'user-forum-topic-detail': 'forum',
+  'user-page': 'custom',
+}
+
+const currentPublicPageKey = computed(() => ROUTE_PAGE_KEYS[String(route.name ?? '')] ?? 'home')
+
+useLayeredThemeVars(
+  '.page-root',
+  () => ({
+    ...layoutUiVars.value,
+    ...layoutPageBgVars.value,
+  }),
+  'vtsuruPublicThemeDefaults',
+)
+
+const { issues: publicCustomCssIssues } = usePublicUserCustomCss(
+  userPagesSettings,
+  '.page-root',
+  () => currentUserPageConfig.value?.customCss,
+)
+
+watch(
+  [
+    userInfo,
+    currentPublicPageKey,
+    userPageSlug,
+    currentUserPageMode,
+    activeSiteTemplateId,
+    activeShellMode,
+    effectiveIsDark,
+    isPreview,
+    loadStatus,
+    publicCustomCssIssues,
+  ],
+  () => {
+    updatePageDebugState({
+      streamerId: userInfo.value?.id ?? null,
+      streamerName: userInfo.value?.name ?? '',
+      page: currentPublicPageKey.value,
+      slug: userPageSlug.value ?? null,
+      mode: currentUserPageMode.value ?? null,
+      siteTemplate: activeSiteTemplateId.value,
+      shellMode: activeShellMode.value,
+      theme: effectiveIsDark.value ? 'dark' : 'light',
+      isLive: Boolean(userInfo.value?.streamerInfo?.isStreaming),
+      isPreview: isPreview.value,
+      status: loadStatus.value,
+      cssIssues: publicCustomCssIssues.value,
+    })
+  },
+  { immediate: true },
+)
 const seoTitle = computed(() => {
   if (loadStatus.value === 'not-found') return '用户页面不存在 · VTsuru'
   if (loadStatus.value === 'error') return '用户页面加载失败 · VTsuru'
@@ -227,9 +275,11 @@ onBeforeUnmount(() => {
   subpageAnim = null
   document.documentElement.classList.remove(USERPAGE_HOST_CLASS)
   clearUserPageRuntimeCache()
-  customCssElement?.remove()
-  customCssElement = null
   setForcedThemeMode(null)
+})
+
+onUnmounted(() => {
+  resetPageDebugState()
 })
 
 watch(
@@ -253,6 +303,7 @@ watchUserLayoutProfile({
   biliProfileStatus,
   loadStatus,
   loadError,
+  isPreview,
   reloadVersion,
   clearMenuOptions: () => {
     navGroups.value = []
@@ -356,9 +407,15 @@ function scrollToTop() {
       v-if="loadStatus === 'ready' && userInfo"
       class="page-root page-root--ready"
       :class="[layoutPageBgClass, { 'page-root--immersive': isImmersiveCustomPage }]"
+      data-vtsuru-part="root"
+      :data-theme="effectiveIsDark ? 'dark' : 'light'"
+      :data-vtsuru-page="currentPublicPageKey"
+      :data-vtsuru-slug="userPageSlug || undefined"
+      :data-vtsuru-live="userInfo.streamerInfo?.isStreaming ? 'online' : 'offline'"
+      :data-vtsuru-preview="isPreview ? 'true' : undefined"
       :data-site-template="activeSiteTemplateId"
       :data-shell-mode="activeShellMode"
-      :style="[layoutUiVars, layoutPageBgVars]"
+      :style="customCssAssetVars"
     >
     <SiteTemplateEffects :template-id="activeSiteTemplateId" />
 
@@ -391,6 +448,7 @@ function scrollToTop() {
     <!-- 经典顶部导航栏 -->
     <header
       v-if="!isImmersiveCustomPage && activeShellMode === 'classic-sidebar'"
+      data-vtsuru-part="header"
       class="layout-header"
     >
       <div class="layout-header__inner">
@@ -518,14 +576,17 @@ function scrollToTop() {
     </header>
 
     <!-- 主体布局 (包含侧边栏和内容区) -->
-    <div class="main-layout-body">
+    <div
+      data-vtsuru-part="main"
+      class="main-layout-body"
+    >
       <!-- 左侧边栏（仅经典侧栏壳层渲染） -->
       <aside
         v-if="!isImmersiveCustomPage && activeShellMode === 'classic-sidebar'"
         ref="sider"
+        data-vtsuru-part="sidebar"
         class="user-sider"
         :class="{ collapsed: siderCollapsed }"
-        :style="{ width: siderCollapsed ? '56px' : '180px' }"
       >
         <UserSidebarContent
           v-model:collapsed="siderCollapsed"
@@ -553,6 +614,7 @@ function scrollToTop() {
         <div class="viewer-scroll">
           <div
             ref="viewerContentEl"
+            data-vtsuru-part="content"
             class="viewer-page-content"
             :class="[
               layoutContentBgClass,
@@ -637,7 +699,7 @@ function scrollToTop() {
 </template>
 
 <style lang="stylus" scoped>
-:root {
+.user-layout-stage {
   --vtsuru-header-height: 50px;
   --vtsuru-content-padding: 16px;
 }
@@ -906,12 +968,17 @@ function scrollToTop() {
 .user-sider {
   position: sticky;
   top: var(--vtsuru-header-height);
+  width: var(--vtsuru-sidebar-width, 180px);
   height: calc(100vh - var(--vtsuru-header-height));
   background-color: var(--popover, var(--background));
   border-right: 1px solid var(--border, var(--border));
   transition: width 0.2s ease;
   z-index: 35;
   flex-shrink: 0;
+}
+
+.user-sider.collapsed {
+  width: var(--vtsuru-sidebar-collapsed-width, 56px);
 }
 
 .content-layout-container {

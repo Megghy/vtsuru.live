@@ -27,11 +27,31 @@ export interface VtsuruSandboxSdkTheme {
   accentColor: string
   bgColor: string
   fgColor: string
+  popoverBg?: string
   cardBg: string
+  cardFg?: string
+  secondaryBg?: string
+  secondaryFg?: string
+  mutedBg?: string
+  accentBg?: string
+  accentFg?: string
   borderColor: string
+  inputColor?: string
+  ringColor?: string
   mutedColor: string
+  radius?: string
+  borderWidth?: string
+  borderStyle?: string
+  shadow?: string
+  fontFamily?: string
 }
-export const VTSURU_SANDBOX_DTS = `interface VtsuruTheme { isDark:boolean; primaryColor:string; accentColor:string; bgColor:string; fgColor:string; cardBg:string; borderColor:string; mutedColor:string }
+
+export interface SandboxConsoleEntry {
+  level: 'log' | 'info' | 'warn' | 'error'
+  message: string
+  at: number
+}
+export const VTSURU_SANDBOX_DTS = `interface VtsuruTheme { isDark:boolean; primaryColor:string; accentColor:string; bgColor:string; fgColor:string; popoverBg?:string; cardBg:string; cardFg?:string; secondaryBg?:string; secondaryFg?:string; mutedBg?:string; accentBg?:string; accentFg?:string; borderColor:string; inputColor?:string; ringColor?:string; mutedColor:string; radius?:string; borderWidth?:string; borderStyle?:string; shadow?:string; fontFamily?:string }
 interface VtsuruSong {id:number;key:string;name:string;author:string[];tags:string[];language?:string[]|null;translateName?:string|null;description?:string|null;cover?:string|null;url?:string|null;createTime:number;updateTime:number;from:number;options?:{needJianzhang:boolean;needTidu:boolean;needZongdu:boolean;scMinPrice?:number|null;fanMedalMinLevel?:number|null}}
 interface VtsuruScheduleDay {title?:string|null;tag?:string|null;time?:string|null;tagColor?:string|null;id?:string|null}
 interface VtsuruScheduleWeek {year:number;week:number;version:string;days:VtsuruScheduleDay[][]}
@@ -85,6 +105,8 @@ copyText(text:string):Promise<boolean>;
 toast(message:string,type?:'info'|'success'|'warning'|'error'):Promise<void>;
 /** 监听站点主题变化。 */
 onThemeChange(callback:(theme:VtsuruTheme)=>void):()=>void;
+/** 监听主播上下文或页面状态变化。 */
+onContextChange(callback:(context:VtsuruPageContext)=>void):()=>void;
 /** 通知宿主更新当前沙盒的内容高度。 */
 reportHeight(height:number):void;
 } interface Window {readonly vtsuru:VtsuruSandboxSdk} declare const vtsuru:VtsuruSandboxSdk;`
@@ -98,17 +120,21 @@ type BridgeRequest = {
   params?: unknown
   height?: number
   error?: string
+  level?: SandboxConsoleEntry['level']
+  message?: string
 }
 
 export function createSandboxSdkSource(channelId: string, assets: Record<string, string> = {}) {
-  return `(()=>{const channel=${JSON.stringify(channelId)},assets=Object.freeze(${JSON.stringify(assets).replaceAll('<', '\\u003c')}),pending=new Map(),listeners=new Set();let id=0;
+  return `(()=>{const channel=${JSON.stringify(channelId)},assets=Object.freeze(${JSON.stringify(assets).replaceAll('<', '\\u003c')}),pending=new Map(),themeListeners=new Set(),contextListeners=new Set();let id=0;
+const applyTheme=theme=>{const s=document.documentElement.style;const set=(k,v)=>{if(typeof v==='string'&&v)s.setProperty(k,v);else s.removeProperty(k)};set('--foreground',theme.fgColor);set('--muted-foreground',theme.mutedColor);set('--background',theme.bgColor);set('--popover',theme.popoverBg||theme.cardBg);set('--card',theme.cardBg);set('--card-foreground',theme.cardFg||theme.fgColor);set('--secondary',theme.secondaryBg||theme.cardBg);set('--secondary-foreground',theme.secondaryFg||theme.fgColor);set('--muted',theme.mutedBg||theme.cardBg);set('--accent',theme.accentBg||theme.cardBg);set('--accent-foreground',theme.accentFg||theme.fgColor);set('--border',theme.borderColor);set('--input',theme.inputColor||theme.borderColor);set('--ring',theme.ringColor||theme.primaryColor);set('--primary',theme.primaryColor);set('--primary-readable',theme.accentColor);set('--radius',theme.radius);set('--border-width',theme.borderWidth);set('--border-style',theme.borderStyle);set('--ui-border-width',theme.borderWidth);set('--ui-border-style',theme.borderStyle);set('--ui-shadow',theme.shadow);set('--vtsuru-page-font-family',theme.fontFamily);s.colorScheme=theme.isDark?'dark':'light'};
 addEventListener('message',e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.__vtsuruBridge!==true||m.channelId!==channel)return;
-if(m.direction==='event'&&m.event==='theme-change'){const theme=m.payload,style=document.documentElement.style;style.setProperty('--foreground',theme.fgColor);style.setProperty('--muted-foreground',theme.mutedColor);style.setProperty('--background',theme.bgColor);style.setProperty('--popover',theme.cardBg);style.setProperty('--border',theme.borderColor);style.setProperty('--primary',theme.primaryColor);style.setProperty('--primary-readable',theme.accentColor);style.colorScheme=theme.isDark?'dark':'light';for(const fn of listeners)try{fn(theme)}catch(error){console.error(error)}return}
+if(m.direction==='event'&&m.event==='theme-change'){applyTheme(m.payload);for(const fn of themeListeners)try{fn(m.payload)}catch(error){console.error(error)}return}
+if(m.direction==='event'&&m.event==='context-change'){for(const fn of contextListeners)try{fn(m.payload)}catch(error){console.error(error)}return}
 if(m.direction!=='to-sandbox')return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);m.ok?p.resolve(m.data):p.reject(Error(m.error||'Bridge request failed'))});
 const call=(method,params)=>new Promise((resolve,reject)=>{const requestId=++id,timer=setTimeout(()=>{pending.delete(requestId);reject(Error('Bridge request timed out'))},15000);pending.set(requestId,{resolve,reject,timer});parent.postMessage({__vtsuruBridge:true,channelId:channel,direction:'to-host',requestId,method,params},'*')});
 const sdk={};for(const method of ['getContext','getSongs','getSongRequestState','getSchedule','getCheckInRanking','getQuestions','getPointGoods','getVideoCollects','getLiveStats','getGuards','getPublicRankings','getGiftCatalog'])sdk[method]=params=>call(method,params);
 sdk.getAssetUrl=key=>Object.hasOwn(assets,key)?assets[key]:null;sdk.requestSong=value=>call('requestSong',value);sdk.openQuestionBox=value=>call('openQuestionBox',value);sdk.navigate=value=>call('navigate',value);sdk.copyText=value=>call('copyText',value);sdk.toast=(message,type='info')=>call('toast',{message,type});
-sdk.onThemeChange=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};sdk.reportHeight=height=>parent.postMessage({__vtsuruBridge:true,channelId:channel,direction:'height',height},'*');Object.defineProperty(window,'vtsuru',{value:Object.freeze(sdk),writable:false,configurable:false})})()`
+sdk.onThemeChange=fn=>{themeListeners.add(fn);return()=>themeListeners.delete(fn)};sdk.onContextChange=fn=>{contextListeners.add(fn);return()=>contextListeners.delete(fn)};sdk.reportHeight=height=>parent.postMessage({__vtsuruBridge:true,channelId:channel,direction:'height',height},'*');Object.defineProperty(window,'vtsuru',{value:Object.freeze(sdk),writable:false,configurable:false})})()`
 }
 
 export function attachCustomHtmlBridge(options: {
@@ -119,11 +145,14 @@ export function attachCustomHtmlBridge(options: {
   refillPerSecond?: number
   onHeight?: (height: number) => void
   onError?: (error: string) => void
+  onConsole?: (entry: SandboxConsoleEntry) => void
 }) {
   const capacity = options.maxTokens ?? 20,
     refill = options.refillPerSecond ?? 10
   let tokens = capacity,
     updatedAt = performance.now(),
+    consoleTokens = 20,
+    consoleUpdatedAt = performance.now(),
     active = true
   const send = (message: Record<string, unknown>) =>
     options.frame.contentWindow?.postMessage(
@@ -140,6 +169,25 @@ export function attachCustomHtmlBridge(options: {
     }
     if (request.direction === 'error') {
       if (typeof request.error === 'string') options.onError?.(request.error.slice(0, 500))
+      return
+    }
+    if (request.direction === 'console') {
+      if (!options.onConsole) return
+      const now = performance.now()
+      consoleTokens = Math.min(20, consoleTokens + (Math.max(0, now - consoleUpdatedAt) / 1000) * 15)
+      consoleUpdatedAt = now
+      if (consoleTokens < 1) return
+      consoleTokens -= 1
+      if (
+        typeof request.message === 'string' &&
+        (request.level === 'log' || request.level === 'info' || request.level === 'warn' || request.level === 'error')
+      ) {
+        options.onConsole({
+          level: request.level,
+          message: request.message.slice(0, 500),
+          at: Date.now(),
+        })
+      }
       return
     }
     if (

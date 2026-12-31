@@ -16,7 +16,7 @@ tags:
   - 键鼠投屏
 manageRoute: manage-obsStore
 manageLabel: 打开 OBS 组件库
-updatedAt: '2026-12-29'
+updatedAt: '2026-12-31'
 ---
 
 **OBS 组件库（`/manage/obs-store`）** 收录 **24 款** 独立纯前端透明 OBS 组件。每款组件均提供专属控制台与浏览器源地址，也可直接拖入 OBS 场景编辑器组合编排。
@@ -76,6 +76,13 @@ updatedAt: '2026-12-29'
 <DocCallout type="tip" title="状态实时同步">
   在控制台修改参数后，OBS 浏览器源会通过实时通道自动同步更新，无需重新复制或粘贴链接。
 </DocCallout>
+
+## 业务组件外观定制与版本管理
+
+除上述独立组件外，点播（`live-request` / `live-request-today` / `live-request-lyric`）、听歌点歌（`music-request` / `music-request-lyric`）、排队（`queue`）、直播抽奖（`live-lottery`）、弹幕投票（`danmaku-vote`）、弹幕机（`danmuji`）与提问箱展示（`question-display`）等业务 OBS 组件均已接入统一外观配置与版本管理：
+
+* **多方案与自定义 CSS**：支持在各业务页的 OBS 预览面板维护多套外观方案，并编写作用域自定义 CSS 直接覆写 `--obs-bg`、`--obs-fg`、`--obs-radius`、`--obs-border-color` 等样式变量。
+* **分支与版本历史**：支持新建/切换样式分支、打开短效预览链接，以及在「OBS 组件版本历史」中对比变更、恢复旧版或发布历史版本。
 
 <DocActionBar
   title="浏览 OBS 组件库"

@@ -111,6 +111,7 @@ export interface BlockNode {
   id: string
   type: BlockType
   name?: string
+  customClass?: string
   hidden?: boolean
   visibility?: BlockVisibility
   slot?: BlockLayoutSlot

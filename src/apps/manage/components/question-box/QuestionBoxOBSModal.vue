@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { QuestionDisplayShadow } from '@/api/generated/model'
-import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
+import QuestionDisplayCard from '@/domains/obs-widgets/components/QuestionDisplayCard.vue'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { normalizeQuestionDisplaySetting } from '@/shared/questionDisplay'

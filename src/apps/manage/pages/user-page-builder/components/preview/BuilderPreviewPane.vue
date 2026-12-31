@@ -45,6 +45,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 
 import { UserPageEditorKey } from '../../constants'
+import { useLayeredThemeVars } from '@/domains/user-page/runtime/customCss'
 import { usePreviewThemeContext, useScopedCustomCssPreview } from '../../previewThemeContext'
 import { usePageEntries } from '../../usePageEntries'
 import PhonePreview from './PhonePreview.vue'
@@ -157,6 +158,8 @@ const {
   bgVars: previewBgVars,
   uiVars: previewUiVars,
   customCss: previewCustomCss,
+  customCssAssets: previewCustomCssAssets,
+  cssAssetVars: previewCssAssetVars,
 } = usePreviewThemeContext({
   settings: () => editor.settings.value,
   currentPage: () => editor.currentPage.value,
@@ -193,7 +196,16 @@ const previewNavGroups = computed<ShellNavGroup[]>(() => {
 
 const previewActiveMenuKey = computed(() => (editor.currentKey.value === 'home' ? 'home' : editor.currentKey.value))
 
-useScopedCustomCssPreview('.builder-preview-custom-css-scope', previewCustomCss)
+useLayeredThemeVars(
+  '.builder-preview-custom-css-scope',
+  () => ({
+    ...previewUiVars.value,
+    ...previewBgVars.value,
+  }),
+  'vtsuruBuilderThemeDefaults',
+)
+
+useScopedCustomCssPreview('.builder-preview-custom-css-scope', previewCustomCss, previewCustomCssAssets)
 
 const previewMergedProject = computed(() => {
   const p = editor.currentProject.value
@@ -421,8 +433,8 @@ watch(
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="在真实页面中预览草稿"
-                @click="editor.openPreview"
+                aria-label="在真实页面中预览当前分支"
+                @click="() => editor.openPreview()"
               >
                 <ExternalLink class="size-3.5" />
               </Button>
@@ -440,7 +452,14 @@ watch(
       >
         <PhonePreview
           class="builder-preview-custom-css-scope"
-          :style="[previewUiVars, previewBgVars]"
+          data-vtsuru-part="root"
+          :data-theme="previewEffectiveIsDark ? 'dark' : 'light'"
+          :data-vtsuru-page="editor.currentKey.value === 'home' ? 'home' : 'custom'"
+          :data-vtsuru-slug="editor.currentKey.value === 'home' ? undefined : editor.currentKey.value"
+          :data-vtsuru-live="previewVisibilityContext.isLive ? 'online' : 'offline'"
+          :data-site-template="previewSiteTemplateId"
+          :data-shell-mode="previewSiteTemplate.shellMode"
+          :style="previewCssAssetVars"
           :is-dark="previewEffectiveIsDark"
           :transparent="!!previewBg"
           :viewport="viewport"

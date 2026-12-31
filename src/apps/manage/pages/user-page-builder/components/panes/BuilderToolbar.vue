@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import {
   AlertCircle,
+  Check,
   Download,
-  Eye,
+  ExternalLink,
   FolderOpen,
+  GitBranch,
+  History,
   LayoutGrid,
   MoreHorizontal,
   Palette,
+  Plus,
   Redo2,
   RotateCcw,
   Save,
@@ -18,15 +22,26 @@ import {
 import { computed, inject, ref } from 'vue'
 
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+import { Input } from '@/shared/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { getUserErrorMessage, useDialog } from '@/shared/utils'
 
@@ -35,6 +50,7 @@ import { UserPageEditorKey } from '../../constants'
 const emit = defineEmits<{
   (event: 'open-layout'): void
   (event: 'open-global-style'): void
+  (event: 'open-history'): void
 }>()
 
 const editor = inject(UserPageEditorKey)
@@ -42,6 +58,10 @@ if (!editor) throw new Error('UserPageEditor context is missing')
 
 const dialog = useDialog()
 const importInputRef = ref<HTMLInputElement | null>(null)
+const importMode = ref<'block-page' | 'full-site'>('block-page')
+const createBranchOpen = ref(false)
+const newBranchName = ref('')
+const BRANCH_NAME_RE = /^[a-z0-9](?:[a-z0-9/_-]{0,62}[a-z0-9])?$/
 
 const statusText = computed(() =>
   editor.hasUnpublishedChanges.value && !editor.isDirty.value
@@ -50,54 +70,144 @@ const statusText = computed(() =>
 )
 const problemCount = computed(() => editor.liveValidationIssues.value.length)
 const isBlockMode = computed(() => editor.currentPage.value.mode === 'block')
+const editableRefs = computed(() => {
+  const list = editor.refs.value.filter((item) => item.name !== 'published')
+  if (!list.some((item) => item.name === editor.activeRef.value)) {
+    return [
+      {
+        name: editor.activeRef.value,
+        commitId: editor.activeCommitId.value ?? '',
+        updatedAt: Date.now(),
+        isProtected: false,
+        message: '',
+        authorType: 'human',
+        authorLabel: '',
+      },
+      ...list,
+    ]
+  }
+  return list
+})
 
-function confirmRollback() {
+const branchNameError = computed(() => {
+  const name = newBranchName.value.trim()
+  if (!name) return ''
+  if (name === 'published') return 'published 为系统保留名称，不能作为自定义分支名'
+  if (name.includes('..') || name.includes('//') || !BRANCH_NAME_RE.test(name)) {
+    return '仅支持小写字母、数字、/、-、_，长度 1 至 64 位'
+  }
+  if (editor.refs.value.some((r) => r.name === name)) return '该分支名已存在'
+  return ''
+})
+
+function handleSelectBranch(name: string) {
+  if (name === editor.activeRef.value) return
+  if (!editor.isDirty.value) {
+    void editor.switchBranch(name)
+    return
+  }
   dialog.warning({
-    title: '回滚已发布版本',
-    content: '确定回滚到上一个已发布版本吗？当前草稿会被替换。',
-    positiveText: '回滚',
+    title: '切换分支',
+    content: `当前分支「${editor.activeRef.value}」有未保存修改，切换至「${name}」会丢弃未保存内容。`,
+    positiveText: '丢弃并切换',
     negativeText: '取消',
-    onPositiveClick: editor.rollback,
+    onPositiveClick: () => editor.switchBranch(name),
   })
 }
 
-function confirmClearDraft() {
+function openCreateBranchModal() {
+  newBranchName.value = ''
+  createBranchOpen.value = true
+}
+
+async function submitCreateBranch() {
+  const name = newBranchName.value.trim()
+  if (!name || branchNameError.value) return
+  if (editor.isDirty.value) {
+    dialog.warning({
+      title: `新建并切换至「${name}」`,
+      content: `当前分支「${editor.activeRef.value}」有未保存修改，新分支将基于已保存的最新版本创建，切换后会丢弃未保存内容。`,
+      positiveText: '丢弃并创建',
+      negativeText: '取消',
+      onPositiveClick: async () => {
+        const ok = await editor.createBranch(name, { sourceRef: editor.activeRef.value, switchTo: true })
+        if (ok) createBranchOpen.value = false
+      },
+    })
+    return
+  }
+  const ok = await editor.createBranch(name, { sourceRef: editor.activeRef.value, switchTo: true })
+  if (ok) createBranchOpen.value = false
+}
+
+function confirmDeleteBranch(name: string) {
+  const isCurrentDirty = name === editor.activeRef.value && editor.isDirty.value
   dialog.error({
-    title: '清空草稿',
-    content: '将删除已保存的云端草稿与当前未保存修改，并恢复为已发布版本。',
-    positiveText: '清空',
+    title: `删除分支「${name}」`,
+    content: isCurrentDirty
+      ? '删除当前分支会丢弃未保存修改并切回默认草稿，历史版本记录仍会保留。'
+      : '删除分支后，历史版本记录仍会保留。',
+    positiveText: '确认删除',
     negativeText: '取消',
-    onPositiveClick: editor.clearDraft,
+    onPositiveClick: () => editor.deleteBranch(name),
+  })
+}
+
+function confirmResetToPublished() {
+  const hasPublished = Boolean(editor.publishedCommitId.value)
+  dialog.warning({
+    title: hasPublished ? '重置当前分支为线上版本' : '清空当前草稿分支',
+    content: hasPublished
+      ? `将把分支「${editor.activeRef.value}」重置为当前线上已发布版本。`
+      : '将清空当前未发布的草稿内容并恢复默认配置。',
+    positiveText: '确认重置',
+    negativeText: '取消',
+    onPositiveClick: () => editor.resetActiveBranch({ targetRef: hasPublished ? 'published' : undefined }),
   })
 }
 
 function confirmDiscardLocalChanges() {
   dialog.warning({
     title: '放弃本地修改',
-    content: '将恢复最近一次保存的服务端草稿，已发布版本和服务端草稿不会被删除。',
+    content: '将恢复当前分支最近一次提交的云端状态。',
     positiveText: '放弃修改',
     negativeText: '取消',
     onPositiveClick: () => editor.discardLocalChanges(editor.lastSavedSnapshot.value),
   })
 }
 
+function downloadJsonFile(raw: string, filename: string) {
+  const blob = new Blob([raw], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function handleExportJson() {
   try {
     const raw = editor.exportCurrentBlockPageJson()
-    const blob = new Blob([raw], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `vtsuru-page-${editor.currentKey.value}-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadJsonFile(raw, `vtsuru-page-${editor.currentKey.value}-${new Date().toISOString().slice(0, 10)}.json`)
     editor.message.success('已导出当前区块页 JSON')
   } catch (err: any) {
     editor.message.error(getUserErrorMessage(err, '导出失败'))
   }
 }
 
-function triggerImportJson() {
+function handleExportFullSiteJson() {
+  try {
+    const raw = editor.exportFullSiteJson()
+    downloadJsonFile(raw, `vtsuru-site-${new Date().toISOString().slice(0, 10)}.json`)
+    editor.message.success('已导出整站配置 JSON')
+  } catch (err: any) {
+    editor.message.error(getUserErrorMessage(err, '导出失败'))
+  }
+}
+
+function triggerImportJson(mode: 'block-page' | 'full-site') {
+  importMode.value = mode
   importInputRef.value?.click()
 }
 
@@ -107,7 +217,8 @@ async function handleImportFileChange(event: Event) {
   if (!file) return
   try {
     const text = await file.text()
-    editor.importCurrentBlockPageJson(text)
+    if (importMode.value === 'full-site') editor.importFullSiteJson(text)
+    else editor.importCurrentBlockPageJson(text)
   } catch (err: any) {
     editor.message.error(getUserErrorMessage(err, '导入失败，请确认文件格式有效'))
   } finally {
@@ -119,12 +230,13 @@ function handleMoreAction(key: string) {
   if (key === 'resources') editor.resourcesModal.value = true
   else if (key === 'layout') emit('open-layout')
   else if (key === 'export-json') handleExportJson()
-  else if (key === 'import-json') triggerImportJson()
+  else if (key === 'import-json') triggerImportJson('block-page')
+  else if (key === 'export-site') handleExportFullSiteJson()
+  else if (key === 'import-site') triggerImportJson('full-site')
   else if (key === 'auto-save') editor.autoSaveEnabled.value = !editor.autoSaveEnabled.value
   else if (key === 'discard-local') confirmDiscardLocalChanges()
-  else if (key === 'preview-rollback') editor.openRollbackPreview()
-  else if (key === 'rollback') confirmRollback()
-  else if (key === 'clear') confirmClearDraft()
+  else if (key === 'history') emit('open-history')
+  else if (key === 'reset') confirmResetToPublished()
 }
 </script>
 
@@ -146,6 +258,77 @@ function handleMoreAction(key: string) {
       class="hidden"
       @change="handleImportFileChange"
     />
+
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child>
+        <Button
+          variant="outline"
+          class="gap-1.5 max-w-[170px]"
+          aria-label="切换分支"
+        >
+          <GitBranch class="size-3.5 text-primary shrink-0" />
+          <span class="truncate font-mono text-xs">{{ editor.activeRef.value }}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        class="w-64"
+      >
+        <DropdownMenuLabel class="text-[11px] font-medium text-muted-foreground">工作分支</DropdownMenuLabel>
+        <div
+          v-for="item in editableRefs"
+          :key="item.name"
+          class="flex items-center gap-1 px-1"
+        >
+          <DropdownMenuItem
+            class="flex-1 min-w-0 gap-2"
+            @click="handleSelectBranch(item.name)"
+          >
+            <Check
+              class="size-3.5 shrink-0"
+              :class="item.name === editor.activeRef.value ? 'opacity-100 text-primary' : 'opacity-0'"
+            />
+            <span class="truncate font-mono text-xs">{{ item.name }}</span>
+            <Badge
+              v-if="item.commitId && item.commitId === editor.publishedCommitId.value"
+              variant="secondary"
+              size="xs"
+              class="ml-auto shrink-0"
+            >
+              线上
+            </Badge>
+          </DropdownMenuItem>
+          <Button
+            v-if="item.commitId"
+            size="icon-xs"
+            variant="ghost"
+            aria-label="预览分支"
+            @click.stop="editor.openPreview({ refName: item.name })"
+          >
+            <ExternalLink class="size-3" />
+          </Button>
+          <Button
+            v-if="item.name !== 'draft'"
+            size="icon-xs"
+            variant="ghost"
+            class="text-muted-foreground hover:text-destructive"
+            aria-label="删除分支"
+            @click.stop="confirmDeleteBranch(item.name)"
+          >
+            <Trash2 class="size-3" />
+          </Button>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem @click="openCreateBranchModal">
+          <Plus class="size-3.5 mr-2" />
+          新建分支
+        </DropdownMenuItem>
+        <DropdownMenuItem @click="emit('open-history')">
+          <History class="size-3.5 mr-2" />
+          版本历史
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
 
     <span
       class="whitespace-nowrap text-[11px] text-muted-foreground mr-1 max-[640px]:basis-full"
@@ -253,7 +436,7 @@ function handleMoreAction(key: string) {
         class="w-52"
       >
         <div class="px-2 py-1.5 text-[11px] text-muted-foreground select-none">
-          编辑来源：{{ editor.loadedFromLabel.value }}
+          当前分支：{{ editor.activeRef.value }}
         </div>
         <DropdownMenuItem @click="handleMoreAction('resources')">
           <FolderOpen class="size-3.5 mr-2" />
@@ -263,15 +446,29 @@ function handleMoreAction(key: string) {
           <LayoutGrid class="size-3.5 mr-2" />
           编辑器布局
         </DropdownMenuItem>
-        <template v-if="isBlockMode && editor.advanced.value">
+        <template v-if="editor.advanced.value">
           <DropdownMenuSeparator />
-          <DropdownMenuItem @click="handleMoreAction('export-json')">
+          <DropdownMenuItem
+            v-if="isBlockMode"
+            @click="handleMoreAction('export-json')"
+          >
             <Download class="size-3.5 mr-2" />
             导出当前页 JSON
           </DropdownMenuItem>
-          <DropdownMenuItem @click="handleMoreAction('import-json')">
+          <DropdownMenuItem
+            v-if="isBlockMode"
+            @click="handleMoreAction('import-json')"
+          >
             <Upload class="size-3.5 mr-2" />
             导入区块页 JSON
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="handleMoreAction('export-site')">
+            <Download class="size-3.5 mr-2" />
+            导出整站配置 JSON
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="handleMoreAction('import-site')">
+            <Upload class="size-3.5 mr-2" />
+            导入整站配置 JSON
           </DropdownMenuItem>
         </template>
         <DropdownMenuSeparator />
@@ -287,29 +484,57 @@ function handleMoreAction(key: string) {
           放弃本地修改
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          :disabled="!editor.rollbackAvailable.value"
-          @click="handleMoreAction('preview-rollback')"
-        >
-          <Eye class="size-3.5 mr-2" />
-          预览可回滚版本
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          :disabled="!editor.rollbackAvailable.value || editor.isSaving.value || editor.versionConflict.value"
-          @click="handleMoreAction('rollback')"
-        >
-          <RotateCcw class="size-3.5 mr-2" />
-          回滚已发布版本
+        <DropdownMenuItem @click="handleMoreAction('history')">
+          <History class="size-3.5 mr-2" />
+          版本历史
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="editor.isSaving.value || editor.versionConflict.value"
           class="text-destructive focus:text-destructive"
-          @click="handleMoreAction('clear')"
+          @click="handleMoreAction('reset')"
         >
-          <Trash2 class="size-3.5 mr-2" />
-          清空草稿
+          <RotateCcw class="size-3.5 mr-2" />
+          {{ editor.publishedCommitId.value ? '重置分支为线上版本' : '清空草稿分支' }}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+
+    <Dialog v-model:open="createBranchOpen">
+      <DialogContent class="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle class="text-base">新建分支</DialogTitle>
+          <DialogDescription>
+            基于「{{ editor.activeRef.value }}」创建新分支，不影响当前线上版本。
+          </DialogDescription>
+        </DialogHeader>
+        <div class="space-y-2 py-2">
+          <Input
+            v-model="newBranchName"
+            placeholder="例如：anniversary 或 theme/dark"
+            @keydown.enter="submitCreateBranch"
+          />
+          <div
+            v-if="branchNameError"
+            class="text-xs text-destructive"
+          >
+            {{ branchNameError }}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            @click="createBranchOpen = false"
+          >
+            取消
+          </Button>
+          <Button
+            :disabled="!newBranchName.trim() || !!branchNameError || editor.isSaving.value"
+            @click="submitCreateBranch"
+          >
+            创建并切换
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

@@ -22,6 +22,9 @@ const VueDraggable = defineAsyncComponent(() => import('vue-draggable-plus').the
 const BuilderResourcesModal = defineAsyncComponent(
   () => import('./user-page-builder/components/dialogs/BuilderResourcesModal.vue'),
 )
+const PublishHistoryModal = defineAsyncComponent(
+  () => import('./user-page-builder/components/dialogs/PublishHistoryModal.vue'),
+)
 const ThemeStyleDrawer = defineAsyncComponent(
   () => import('./user-page-builder/components/settings/ThemeStyleDrawer.vue'),
 )
@@ -46,6 +49,7 @@ const message = useMessage()
 const keyboardStatus = ref('')
 
 const layoutModal = ref(false)
+const historyModal = ref(false)
 const themeDrawerVisible = ref(false)
 const themeDrawerScope = ref<'global' | 'page'>('global')
 const hasOpenedResourcesModal = ref(false)
@@ -260,6 +264,7 @@ function announceKeyboardAction(text: string) {
 function handleEditorShortcut(event: KeyboardEvent) {
   const hasOpenModal =
     layoutModal.value ||
+    historyModal.value ||
     themeDrawerVisible.value ||
     editor.publishModal.value ||
     editor.pageThemeModal.value ||
@@ -450,6 +455,7 @@ onBeforeRouteLeave(() => {
         v-if="editor.loadStatus.value === 'ready'"
         @open-layout="layoutModal = true"
         @open-global-style="openThemeDrawer('global')"
+        @open-history="historyModal = true"
       />
     </div>
 
@@ -690,6 +696,11 @@ onBeforeRouteLeave(() => {
         <BuilderResourcesModal
           v-if="hasOpenedResourcesModal || editor.resourcesModal.value"
           v-model:show="editor.resourcesModal.value"
+        />
+
+        <PublishHistoryModal
+          v-if="historyModal"
+          v-model:show="historyModal"
         />
 
         <ThemeStyleDrawer

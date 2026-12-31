@@ -75,4 +75,42 @@ const name: string = 'ok'
     expect(result.js).toContain("'ok'")
     expect(result.js).not.toContain(': string')
   })
+
+  it('rewrites data-vtsuru-asset after nested template tags', () => {
+    const result = compileCustomVueSfc(`<script setup lang="ts">
+const ready = true
+</script>
+<template>
+  <template v-if="ready"><span>ok</span></template>
+  <img data-vtsuru-asset="after-nested" alt="nested">
+</template>`)
+    expect(result.issues).toEqual([])
+    expect(result.js).toContain("vtsuru.getAssetUrl('after-nested')")
+  })
+
+  it('does not falsely reject string literals containing from clauses or import() and supports compact imports', () => {
+    const result = compileCustomVueSfc(`<script setup lang="ts">
+import{ref}from'vue';import { Sparkles } from 'lucide-vue-next'
+const quote = ref("hello from 'somewhere' and import('literal')")
+</script>
+<template><Sparkles /><span>{{ quote }}</span></template>`)
+    expect(result.issues).toEqual([])
+    expect(result.js).toContain('globalThis.LucideVue')
+    expect(result.js).toContain('globalThis.Vue')
+    expect(result.js).toContain("hello from 'somewhere'")
+  })
+
+  it('rejects real dynamic import expressions and prototype property specifiers', () => {
+    const result = compileCustomVueSfc(`<script setup lang="ts">
+const load = () => import('axios')
+</script>
+<template><button @click="load">load</button></template>`)
+    expect(result.issues.map((item) => item.message).join('\n')).toContain('动态 import()')
+
+    const protoResult = compileCustomVueSfc(`<script setup lang="ts">
+import x from 'toString'
+</script>
+<template>{{ x }}</template>`)
+    expect(protoResult.issues.map((item) => item.message).join('\n')).toContain("不支持导入 'toString'")
+  })
 })

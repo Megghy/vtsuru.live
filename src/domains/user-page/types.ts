@@ -1,4 +1,4 @@
-import type { CustomHtmlProps } from './block/customHtmlContract'
+import type { CustomHtmlAsset, CustomHtmlProps } from './block/customHtmlContract'
 import type {
   BlockPageProject,
   PageBackgroundBlurMode,
@@ -60,6 +60,8 @@ export interface UserPageConfig {
   contrib?: ContribPageRef
   custom?: CustomHtmlProps
   block?: BlockPageProject
+  /** 可选：仅作用于当前页面的自定义 CSS（上限 32 KiB）。 */
+  customCss?: string
   /**
    * 可选：覆盖全局主题（仅对该页面生效）。
    * 当区块页 theme 未显式设置某字段时，会回退到页面/全局主题（如有）。
@@ -94,6 +96,8 @@ export interface UserPagesSettings {
    */
   siteTemplate?: string
   customCss?: string
+  /** 全局/页面自定义 CSS 可引用的已上传素材（var(--vtsuru-asset-<key>)）。 */
+  customCssAssets?: CustomHtmlAsset[]
   /**
    * 全局主题（对所有页面生效，包括内置页面）。
    * 页面可通过 UserPageConfig.theme 覆盖此设置。

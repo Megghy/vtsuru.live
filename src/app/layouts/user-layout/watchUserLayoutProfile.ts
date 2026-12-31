@@ -3,9 +3,14 @@ import type { Ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
-import { fetchBiliProfile, fetchPublicUserInfo, fetchUserPagesSettingsByUserId } from '@/domains/user-page/api'
-import { consumeDraftPreview } from '@/domains/user-page/runtime/draftPreview'
+import {
+  fetchBiliProfile,
+  fetchPublicUserInfo,
+  fetchUserPagesPreviewByToken,
+  fetchUserPagesSettingsByUserId,
+} from '@/domains/user-page/api'
 import { reportPublicPageError } from '@/domains/user-page/runtime/observability'
+import { recordPageDebugError } from '@/domains/user-page/runtime/pageDebug'
 import {
   preloadUserPageBackground,
   preloadUserPageRenderer,
@@ -20,6 +25,7 @@ export function watchUserLayoutProfile({
   biliProfileStatus,
   loadStatus,
   loadError,
+  isPreview,
   reloadVersion,
   clearMenuOptions,
   updateMenuOptions,
@@ -32,6 +38,7 @@ export function watchUserLayoutProfile({
   biliProfileStatus: Ref<BiliProfileStatus>
   loadStatus: Ref<'idle' | 'loading' | 'not-found' | 'error' | 'ready'>
   loadError: Ref<Error | null>
+  isPreview: Ref<boolean>
   reloadVersion: Ref<number>
   clearMenuOptions: () => void
   updateMenuOptions: () => void
@@ -96,15 +103,21 @@ export function watchUserLayoutProfile({
     void requestBiliUserData(fetchedUserInfo, signal)
     void loadFanCardConfig(fetchedUserInfo.id)
 
+    const rawPreviewToken = route.query.previewToken
+    const previewToken = typeof rawPreviewToken === 'string' && rawPreviewToken.trim() ? rawPreviewToken.trim() : null
+    isPreview.value = Boolean(previewToken)
+
     let resolvedSettings: UserPagesSettings | null
     try {
-      resolvedSettings =
-        consumeDraftPreview(route.query.draftPreview, fetchedUserInfo.id) ??
-        (await fetchUserPagesSettingsByUserId(fetchedUserInfo.id, { signal }))
+      resolvedSettings = previewToken
+        ? await fetchUserPagesPreviewByToken(fetchedUserInfo.id, previewToken, { signal })
+        : await fetchUserPagesSettingsByUserId(fetchedUserInfo.id, { signal })
     } catch (cause) {
       if (signal.aborted) return
       reportPublicPageError(cause, 'settings')
-      loadError.value = cause instanceof Error ? cause : new Error(String(cause))
+      const err = cause instanceof Error ? cause : new Error(String(cause))
+      recordPageDebugError('load', 'settings', err.message)
+      loadError.value = err
       loadStatus.value = 'error'
       return
     }
@@ -128,7 +141,7 @@ export function watchUserLayoutProfile({
   }
 
   watch(
-    [() => route.params.id, () => route.query.draftPreview, () => reloadVersion.value],
+    [() => route.params.id, () => route.query.previewToken, () => reloadVersion.value],
     ([userId], _, onCleanup) => {
       const controller = new AbortController()
       onCleanup(() => controller.abort())

@@ -16,7 +16,7 @@ export type GetApiPointGetUsersParams = {
    */
   pageSize?: number
   /**
-   * 按昵称、UID、OpenId 或 OUId 搜索
+   * 按昵称、UID、OpenId、OUId 或粉丝标签搜索
    */
   keyword?: string
   /**
@@ -31,4 +31,40 @@ export type GetApiPointGetUsersParams = {
    * 是否降序排列
    */
   sortDesc?: boolean
+  /**
+   * 最低积分（含）
+   */
+  minPoint?: number
+  /**
+   * 最高积分（含）
+   */
+  maxPoint?: number
+  /**
+   * 在舰状态或等级（all、active、none、captain、admiral、governor）
+   */
+  guardFilter?: string
+  /**
+   * 最近更新天数
+   */
+  activeWithinDays?: number
+  /**
+   * 最近签到天数
+   */
+  checkInWithinDays?: number
+  /**
+   * 是否有订单
+   */
+  hasOrders?: boolean
+  /**
+   * 粉丝标签
+   */
+  fanTag?: string
+  /**
+   * 粉丝关系阶段
+   */
+  fanStage?: string
+  /**
+   * 仅星标粉丝
+   */
+  onlyStarred?: boolean
 }

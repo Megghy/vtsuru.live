@@ -113,6 +113,7 @@ function openBiliSpace() {
   <!-- ==================== TOP-BAR SHELL (HUD / ZINE) ==================== -->
   <header
     v-if="shellMode === 'top-bar' && placement !== 'bottom'"
+    data-vtsuru-part="header"
     class="site-shell-topbar"
     :class="[`site-shell-topbar--${templateId}`, { 'is-preview': preview }]"
   >
@@ -159,6 +160,7 @@ function openBiliSpace() {
 
       <!-- 中部横向导航（桌面端显示） -->
       <nav
+        data-vtsuru-part="nav"
         class="site-shell-nav no-scrollbar"
         aria-label="页面导航"
       >
@@ -287,6 +289,7 @@ function openBiliSpace() {
   <template v-else-if="shellMode === 'floating-dock'">
     <header
       v-if="placement !== 'bottom'"
+      data-vtsuru-part="header"
       class="site-shell-prism-top"
       :class="[`site-shell-prism-top--${templateId}`, { 'is-preview': preview }]"
     >
@@ -394,6 +397,7 @@ function openBiliSpace() {
     <!-- 底部悬浮液态玻璃 Dock -->
     <nav
       v-if="placement !== 'top'"
+      data-vtsuru-part="dock"
       class="site-shell-dock"
       :class="[`site-shell-dock--${templateId}`, { 'is-preview': preview }]"
       aria-label="页面导航"
@@ -446,6 +450,7 @@ function openBiliSpace() {
   <template v-else-if="shellMode === 'os-desktop'">
     <header
       v-if="placement !== 'bottom'"
+      data-vtsuru-part="header"
       class="site-shell-os-top"
       :class="{ 'is-preview': preview }"
     >
@@ -557,6 +562,7 @@ function openBiliSpace() {
     <!-- 底部复古任务栏 -->
     <nav
       v-if="placement !== 'top'"
+      data-vtsuru-part="dock"
       class="site-shell-os-taskbar"
       :class="{ 'is-preview': preview }"
       aria-label="桌面任务栏"

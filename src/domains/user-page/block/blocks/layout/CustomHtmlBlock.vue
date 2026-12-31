@@ -6,8 +6,9 @@ import { useRoute } from 'vue-router'
 import type { ResponseUserInfo } from '@/api/generated/model'
 
 import { attachCustomHtmlBridge } from '../../../runtime/customHtmlBridge'
-import type { VtsuruSandboxSdkTheme } from '../../../runtime/customHtmlBridge'
+import type { SandboxConsoleEntry, VtsuruSandboxSdkTheme } from '../../../runtime/customHtmlBridge'
 import CustomHtmlHostDialogs from '../../../runtime/CustomHtmlHostDialogs.vue'
+import { clearPageDebugErrors, recordPageDebugError } from '../../../runtime/pageDebug'
 import { useCustomHtmlBridge } from '../../../runtime/useCustomHtmlBridge'
 import type { BiliProfile } from '../../../types'
 import BlockCard from '../../BlockCard.vue'
@@ -23,8 +24,14 @@ const props = defineProps<{
   biliInfo?: BiliProfile
   pageSlug?: string | null
   pageMode?: 'block' | 'custom'
+  enableConsole?: boolean
+}>()
+const emit = defineEmits<{
+  console: [entry: SandboxConsoleEntry]
+  error: [message: string]
 }>()
 const route = useRoute()
+const debugScope = `custom-vue:${Math.random().toString(36).slice(2, 8)}`
 const host = ref<HTMLElement | null>(null)
 const frame = ref<HTMLIFrameElement | null>(null)
 const contentHeight = ref(CUSTOM_HTML_MIN_AUTO_HEIGHT)
@@ -57,9 +64,23 @@ const sdkTheme = computed<VtsuruSandboxSdkTheme>(() => ({
   accentColor: activeTheme.value.primaryReadable,
   bgColor: activeTheme.value.bg,
   fgColor: activeTheme.value.fg,
-  cardBg: activeTheme.value.bgElevated,
+  popoverBg: activeTheme.value.bgElevated,
+  cardBg: activeTheme.value.card ?? activeTheme.value.bgElevated,
+  cardFg: activeTheme.value.cardForeground ?? activeTheme.value.fg,
+  secondaryBg: activeTheme.value.secondary ?? activeTheme.value.bgElevated,
+  secondaryFg: activeTheme.value.secondaryForeground ?? activeTheme.value.fg,
+  mutedBg: activeTheme.value.muted ?? activeTheme.value.bgElevated,
+  accentBg: activeTheme.value.accent ?? activeTheme.value.bgElevated,
+  accentFg: activeTheme.value.accentForeground ?? activeTheme.value.fg,
   borderColor: activeTheme.value.border,
+  inputColor: activeTheme.value.input ?? activeTheme.value.border,
+  ringColor: activeTheme.value.ring ?? activeTheme.value.primary,
   mutedColor: activeTheme.value.fgMuted,
+  radius: activeTheme.value.radius,
+  borderWidth: activeTheme.value.borderWidth,
+  borderStyle: activeTheme.value.borderStyle,
+  shadow: activeTheme.value.shadow,
+  fontFamily: activeTheme.value.fontFamily,
 }))
 const { handlers, dialog, cancelPending } = useCustomHtmlBridge({
   userInfo: () => props.userInfo,
@@ -101,7 +122,12 @@ watch(
       documentResult.value = { srcdoc: '', channelId: '', issues: compiled.value.issues }
       return
     }
-    documentResult.value = buildCustomHtmlDocument(config.value, initialTheme.value ?? detectedTheme.value, compiled.value)
+    documentResult.value = buildCustomHtmlDocument(
+      config.value,
+      initialTheme.value ?? detectedTheme.value,
+      compiled.value,
+      { enableConsole: props.enableConsole },
+    )
   },
 )
 
@@ -113,13 +139,32 @@ function readTheme() {
     fgMuted: style.getPropertyValue('--muted-foreground').trim() || '#71717a',
     bg: style.getPropertyValue('--background').trim() || '#ffffff',
     bgElevated: style.getPropertyValue('--popover').trim() || '#ffffff',
+    card: style.getPropertyValue('--card').trim() || undefined,
+    cardForeground: style.getPropertyValue('--card-foreground').trim() || undefined,
+    secondary: style.getPropertyValue('--secondary').trim() || undefined,
+    secondaryForeground: style.getPropertyValue('--secondary-foreground').trim() || undefined,
+    muted: style.getPropertyValue('--muted').trim() || undefined,
+    accent: style.getPropertyValue('--accent').trim() || undefined,
+    accentForeground: style.getPropertyValue('--accent-foreground').trim() || undefined,
     border: style.getPropertyValue('--border').trim() || '#e4e4e7',
+    input: style.getPropertyValue('--input').trim() || undefined,
+    ring: style.getPropertyValue('--ring').trim() || undefined,
     primary: style.getPropertyValue('--primary').trim() || '#18a058',
-    primaryReadable: style.getPropertyValue('--primary').trim() || '#166534',
+    primaryReadable:
+      style.getPropertyValue('--vtsuru-card-primary').trim() ||
+      style.getPropertyValue('--primary').trim() ||
+      '#166534',
     radius: style.getPropertyValue('--radius').trim() || '8px',
-    borderWidth: style.getPropertyValue('--border-width').trim() || '1px',
-    borderStyle: style.getPropertyValue('--border-style').trim() || 'solid',
+    borderWidth:
+      style.getPropertyValue('--ui-border-width').trim() ||
+      style.getPropertyValue('--border-width').trim() ||
+      '1px',
+    borderStyle:
+      style.getPropertyValue('--ui-border-style').trim() ||
+      style.getPropertyValue('--border-style').trim() ||
+      'solid',
     shadow: style.getPropertyValue('--ui-shadow').trim() || 'none',
+    fontFamily: style.getPropertyValue('--vtsuru-page-font-family').trim() || undefined,
     colorScheme: style.colorScheme || 'light',
   }
   if (
@@ -146,7 +191,14 @@ function connectBridge() {
         },
         onError: (error) => {
           runtimeError.value = error
+          recordPageDebugError('custom-vue', debugScope, error)
+          emit('error', error)
         },
+        onConsole: props.enableConsole
+          ? (entry) => {
+              emit('console', entry)
+            }
+          : undefined,
       })
     : null
 }
@@ -156,8 +208,16 @@ watch(
   () => {
     contentHeight.value = CUSTOM_HTML_MIN_AUTO_HEIGHT
     runtimeError.value = ''
+    clearPageDebugErrors(debugScope)
   },
 )
+watch(compileError, (msg) => {
+  clearPageDebugErrors(debugScope)
+  if (msg) {
+    recordPageDebugError('custom-vue', debugScope, msg)
+    emit('error', msg)
+  }
+})
 watch(() => [frame.value, documentResult.value.channelId, handlers.value], connectBridge, { flush: 'post' })
 watch(sdkTheme, (theme) => detachBridge?.emitThemeChange(theme))
 watch(
@@ -180,6 +240,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelPending()
+  clearPageDebugErrors(debugScope)
   themeObserver?.disconnect()
   detachBridge?.()
 })

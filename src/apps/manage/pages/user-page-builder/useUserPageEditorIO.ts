@@ -1,13 +1,14 @@
 import type { ComputedRef, Ref } from 'vue'
 import { nextTick, ref } from 'vue'
 
+import { issueMyUserPagesPreviewToken } from '@/domains/user-page/api'
 import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
 import { validateBlockPageProject } from '@/domains/user-page/block/schema'
-import { createDraftPreview } from '@/domains/user-page/runtime/draftPreview'
+import { migrateUserPagesSettings } from '@/domains/user-page/normalize'
 import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson, estimateUtf8Bytes } from './editorHelpers'
-import type { UserPageValidationIssue } from './validateUserPagesSettings'
+import { validateUserPagesSettings, type UserPageValidationIssue } from './validateUserPagesSettings'
 
 export interface ValidationFocusRequest {
   requestId: number
@@ -19,12 +20,13 @@ export interface ValidationFocusRequest {
 }
 
 interface UseUserPageEditorIOOptions {
+  activeRef: Ref<string>
   settings: Ref<UserPagesSettings>
   currentKey: Ref<string>
   currentPage: Ref<UserPageConfig>
   currentProject: ComputedRef<BlockPageProject | null>
-  loadedRollback: Ref<UserPagesSettings | null>
-  accountId: ComputedRef<number>
+  isDirty: Ref<boolean>
+  saveDraftSilently: () => Promise<boolean>
   accountName: ComputedRef<string>
   selectedBlockIds: Ref<string[]>
   hoveredBlockId: Ref<string | null>
@@ -32,6 +34,7 @@ interface UseUserPageEditorIOOptions {
   batchHistory: (fn: () => void) => void
   clearSelection: () => void
   notifySuccess: (content: string) => void
+  notifyError: (content: string) => void
 }
 
 function findBlockAncestors(blocks: BlockNode[], blockId: string, ancestors: string[] = []): string[] | null {
@@ -84,25 +87,44 @@ export function useUserPageEditorIO(options: UseUserPageEditorIOOptions) {
   const validationFocusRequest = ref<ValidationFocusRequest | null>(null)
   let validationFocusRequestId = 0
 
-  function openSettingsPreview(settings: UserPagesSettings) {
+  async function openPreview(target?: { refName?: string; commitId?: string }) {
     if (!options.accountName.value) return
-    const pageKey =
-      options.currentKey.value === 'home' || settings.pages?.[options.currentKey.value]
-        ? options.currentKey.value
-        : 'home'
-    const base = `/@${encodeURIComponent(options.accountName.value)}`
-    const path = pageKey === 'home' ? base : `${base}/${pageKey}`
-    const url = new URL(path, window.location.origin)
-    url.searchParams.set('draftPreview', createDraftPreview(options.accountId.value, deepCloneJson(settings)))
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-
-  function openPreview() {
-    openSettingsPreview(options.settings.value)
-  }
-
-  function openRollbackPreview() {
-    if (options.loadedRollback.value) openSettingsPreview(options.loadedRollback.value)
+    const previewWindow = window.open('about:blank', '_blank')
+    if (previewWindow) previewWindow.opener = null
+    try {
+      const targetRef = target?.commitId ? undefined : (target?.refName ?? options.activeRef.value)
+      const isActiveBranchPreview = !target?.commitId && targetRef === options.activeRef.value
+      if (isActiveBranchPreview && options.isDirty.value) {
+        const saved = await options.saveDraftSilently()
+        if (!saved) {
+          previewWindow?.close()
+          options.notifyError('保存当前分支失败，无法打开预览')
+          return
+        }
+      }
+      const { token, previewPath } = await issueMyUserPagesPreviewToken({
+        refName: targetRef,
+        commitId: target?.commitId,
+        ttlSeconds: 900,
+      })
+      const base = previewPath || `/@${encodeURIComponent(options.accountName.value)}`
+      const url = new URL(base, window.location.origin)
+      if (isActiveBranchPreview) {
+        const pageKey =
+          options.currentKey.value === 'home' || options.settings.value.pages?.[options.currentKey.value]
+            ? options.currentKey.value
+            : 'home'
+        if (pageKey !== 'home') {
+          url.pathname = `${url.pathname.replace(/\/+$/, '')}/${pageKey}`
+        }
+      }
+      if (!url.searchParams.has('previewToken')) url.searchParams.set('previewToken', token)
+      if (previewWindow && !previewWindow.closed) previewWindow.location.replace(url.toString())
+      else window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (error) {
+      previewWindow?.close()
+      options.notifyError(error instanceof Error ? error.message : '打开预览失败')
+    }
   }
 
   function focusValidationIssue(issue: UserPageValidationIssue) {
@@ -169,12 +191,58 @@ export function useUserPageEditorIO(options: UseUserPageEditorIOOptions) {
     options.notifySuccess('已导入区块页面配置')
   }
 
+  function exportFullSiteJson() {
+    return JSON.stringify(
+      {
+        type: 'vtsuru-user-pages' as const,
+        version: 2 as const,
+        exportedAt: new Date().toISOString(),
+        settings: deepCloneJson(options.settings.value),
+      },
+      null,
+      2,
+    )
+  }
+
+  function importFullSiteJson(raw: string) {
+    if (!raw.trim()) throw new Error('导入内容为空')
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch (error) {
+      throw new Error(`JSON 解析失败: ${(error as Error).message || String(error)}`, { cause: error })
+    }
+    const candidate =
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed as Record<string, unknown>).type === 'vtsuru-user-pages' &&
+      'settings' in (parsed as Record<string, unknown>)
+        ? (parsed as Record<string, unknown>).settings
+        : parsed
+    const migrated = migrateUserPagesSettings(candidate)
+    const issues = validateUserPagesSettings(migrated)
+    if (issues.length) {
+      throw new Error(issues.slice(0, 3).map((item) => item.message).join('；'))
+    }
+    const bytes = estimateUtf8Bytes(JSON.stringify(migrated))
+    if (bytes > options.maxConfigBytes) {
+      throw new Error(`导入失败：整站配置体积超限 ${bytes} / ${options.maxConfigBytes} bytes`)
+    }
+    options.batchHistory(() => {
+      options.settings.value = migrated
+      options.currentKey.value = 'home'
+      options.clearSelection()
+    })
+    options.notifySuccess('已导入整站展示页配置')
+  }
+
   return {
     validationFocusRequest,
     openPreview,
-    openRollbackPreview,
     focusValidationIssue,
     exportCurrentBlockPageJson,
     importCurrentBlockPageJson,
+    exportFullSiteJson,
+    importFullSiteJson,
   }
 }

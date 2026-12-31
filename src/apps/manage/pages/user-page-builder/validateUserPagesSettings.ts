@@ -1,4 +1,12 @@
-import { GLOBAL_CUSTOM_CSS_MAX_BYTES, utf8ByteLength } from '@/domains/user-page/block/customHtmlContract'
+import {
+  CUSTOM_HTML_ASSET_KEY_PATTERN,
+  CUSTOM_HTML_MAX_ASSETS,
+  GLOBAL_CUSTOM_CSS_MAX_BYTES,
+  normalizeCustomAssets,
+  PAGE_CUSTOM_CSS_MAX_BYTES,
+  utf8ByteLength,
+} from '@/domains/user-page/block/customHtmlContract'
+import type { CustomHtmlAsset } from '@/domains/user-page/block/customHtmlContract'
 import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
 import { validateCustomHtmlConfig } from '@/domains/user-page/block/customHtmlValidation'
 import { validateBlockPageProject, validateRenderableBlockPageProject } from '@/domains/user-page/block/schema'
@@ -169,11 +177,44 @@ function validateBackground(value: unknown, fieldRoot: string, target: IssueTarg
 
 type BlockProjectValidator = typeof validateBlockPageProject
 
+function validateCustomCssAssets(
+  value: unknown,
+  target: IssueTarget,
+  issues: UserPageValidationIssue[],
+): CustomHtmlAsset[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    report(issues, target, 'customCssAssets', '全局 CSS 素材列表必须是数组')
+    return []
+  }
+  if (value.length > CUSTOM_HTML_MAX_ASSETS) {
+    report(issues, target, 'customCssAssets', `全局 CSS 素材不能超过 ${CUSTOM_HTML_MAX_ASSETS} 项`)
+  }
+  const seen = new Set<string>()
+  value.forEach((item, index) => {
+    const obj = asObject(item)
+    const key = typeof obj?.key === 'string' ? obj.key : ''
+    if (!CUSTOM_HTML_ASSET_KEY_PATTERN.test(key)) {
+      report(issues, target, `customCssAssets[${index}].key`, '素材键须为 1~40 位小写字母、数字或连字符')
+    } else if (seen.has(key)) {
+      report(issues, target, `customCssAssets[${index}].key`, `素材键重复：${key}`)
+    } else {
+      seen.add(key)
+    }
+    const file = asObject(obj?.file)
+    if (!file || !Number.isInteger(file.id) || Number(file.id) <= 0 || typeof file.path !== 'string' || !file.path.trim()) {
+      report(issues, target, `customCssAssets[${index}].file`, '素材文件无效')
+    }
+  })
+  return normalizeCustomAssets(value)
+}
+
 function validatePage(
   pageKey: string,
   page: UserPageConfig | undefined,
   issues: UserPageValidationIssue[],
   validateBlockProject: BlockProjectValidator,
+  cssAssets: CustomHtmlAsset[],
 ) {
   if (!page) return
   const pageTarget: IssueTarget = { scope: 'page', pageKey, blockId: null }
@@ -206,6 +247,18 @@ function validatePage(
     report(issues, pageTarget, 'navIcon', '导航图标不合法')
   validateTheme((page as unknown as UnknownObject).theme, 'theme', pageTarget, issues)
   validateBackground(page.background, 'background', pageTarget, issues)
+  if (page.customCss !== undefined) {
+    if (typeof page.customCss !== 'string') {
+      report(issues, pageTarget, 'customCss', '页面 CSS 必须是 string')
+    } else {
+      if (utf8ByteLength(page.customCss) > PAGE_CUSTOM_CSS_MAX_BYTES) {
+        report(issues, pageTarget, 'customCss', `页面 CSS 不能超过 ${PAGE_CUSTOM_CSS_MAX_BYTES / 1024} KiB`)
+      }
+      inspectCustomCss(page.customCss, cssAssets).issues.forEach((item) =>
+        report(issues, pageTarget, `customCss:${item.line}:${item.column}`, item.message),
+      )
+    }
+  }
   if (page.mode === 'block') {
     const result = validateBlockProject(page.block)
     if (result.ok === false) {
@@ -243,20 +296,25 @@ function validateSettings(settings: UserPagesSettings, validateBlockProject: Blo
       report(issues, settingsTarget, 'siteTemplate', `不支持的整站模板：${siteTemplate}`)
     }
   }
+  const cssAssets = validateCustomCssAssets(
+    (settings as unknown as UnknownObject).customCssAssets,
+    settingsTarget,
+    issues,
+  )
   const customCss = (settings as unknown as UnknownObject).customCss
   if (customCss !== undefined) {
     if (typeof customCss !== 'string') report(issues, settingsTarget, 'customCss', '全局 CSS 必须是 string')
     else {
       if (utf8ByteLength(customCss) > GLOBAL_CUSTOM_CSS_MAX_BYTES)
         report(issues, settingsTarget, 'customCss', `全局 CSS 不能超过 ${GLOBAL_CUSTOM_CSS_MAX_BYTES / 1024} KiB`)
-      inspectCustomCss(customCss).issues.forEach((item) =>
+      inspectCustomCss(customCss, cssAssets).issues.forEach((item) =>
         report(issues, settingsTarget, `customCss:${item.line}:${item.column}`, item.message),
       )
     }
   }
   validateTheme((settings as unknown as UnknownObject).theme, 'theme', settingsTarget, issues)
   validateBackground(settings.background, 'background', settingsTarget, issues)
-  validatePage('home', settings.home, issues, validateBlockProject)
+  validatePage('home', settings.home, issues, validateBlockProject, cssAssets)
   if (settings.pages?.home) report(issues, settingsTarget, 'pages.home', 'home 是主页保留地址，请更改子页面地址')
   for (const { pageKey, blockId, fieldPath, target } of pageReferences(settings)) {
     if (target !== 'home' && !Object.hasOwn(settings.pages ?? {}, target)) {
@@ -264,7 +322,7 @@ function validateSettings(settings: UserPagesSettings, validateBlockProject: Blo
     }
   }
   Object.entries(settings.pages ?? {}).forEach(([pageKey, page]) =>
-    validatePage(pageKey, page, issues, validateBlockProject),
+    validatePage(pageKey, page, issues, validateBlockProject, cssAssets),
   )
   return issues
 }
@@ -297,6 +355,7 @@ function resolveBlockIdByIndexPath(settings: UserPagesSettings, pageKey: string,
 function inferPageFieldPath(detail: string): string | null {
   if (detail.startsWith('theme')) return 'theme'
   if (detail.startsWith('background')) return 'background'
+  if (detail.startsWith('customCss')) return 'customCss'
   if (detail.startsWith('navIcon')) return 'navIcon'
   if (detail.startsWith('contrib')) return detail.split(/\s+/)[0]
   if (detail.startsWith('customHtml') || detail.includes('custom 配置')) return 'custom'

@@ -9,6 +9,7 @@ import { SimpleTooltip } from '@/shared/ui/tooltip'
 import type { BiliProfileStatus } from '../types'
 import { BLOCK_COMPONENTS } from './blockComponents'
 import { BlockCanvasInteractionKey, type CanvasDropIntent } from './canvasInteraction'
+import { parseBlockCustomClasses } from './customHtmlContract'
 import { resolveBlockSlot } from './pageLayout'
 import { getBlockLabel } from './registry'
 import type { BlockNode, BlockVisibilityContext } from './schema'
@@ -45,6 +46,7 @@ const isUnavailable = computed(
 )
 
 const blockDisplayName = computed(() => props.block.name?.trim() || getBlockLabel(props.block.type))
+const customClasses = computed(() => parseBlockCustomClasses(props.block.customClass))
 
 const gridItemStyle = computed(() => {
   if (!props.isGridItem) return undefined
@@ -190,19 +192,22 @@ function handleDragEnd(event: DragEvent) {
   <div
     v-reveal="{ preset: 'section', disabled: Boolean(props.editorMode) || !props.isTopLevel }"
     class="block-shell relative min-w-0 transition-opacity duration-150"
-    :class="{
-      'bento-grid-item': props.isGridItem,
-      'self-stretch flex [&>*]:flex-1 [&>*]:min-w-0':
-        !props.isGridItem && props.isHorizontalContainer,
-      highlight: isHighlighted,
-      selected: isSelected,
-      hidden: block.hidden,
-      unavailable: isUnavailable,
-      'min-h-11 opacity-40': block.hidden || isUnavailable,
-      'opacity-45 scale-[0.99]': isDraggingSelf,
-      'cursor-grab active:cursor-grabbing': isSelectMode,
-      '[&_iframe]:pointer-events-none': isSelectMode,
-    }"
+    :class="[
+      customClasses,
+      {
+        'bento-grid-item': props.isGridItem,
+        'self-stretch flex [&>*]:flex-1 [&>*]:min-w-0':
+          !props.isGridItem && props.isHorizontalContainer,
+        highlight: isHighlighted,
+        selected: isSelected,
+        hidden: block.hidden,
+        unavailable: isUnavailable,
+        'min-h-11 opacity-40': block.hidden || isUnavailable,
+        'opacity-45 scale-[0.99]': isDraggingSelf,
+        'cursor-grab active:cursor-grabbing': isSelectMode,
+        '[&_iframe]:pointer-events-none': isSelectMode,
+      },
+    ]"
     :draggable="isSelectMode"
     :data-block-overlay="block.hidden ? '已隐藏' : '当前预览条件下不显示'"
     :data-block-id="block.id"

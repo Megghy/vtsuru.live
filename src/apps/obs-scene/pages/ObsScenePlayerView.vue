@@ -26,6 +26,8 @@ const route = useRoute()
 const shareKey = computed(() => (firstQueryValue(route.query.key) ?? '').trim().toLowerCase())
 const authToken = computed(() => (firstQueryValue(route.query.token) ?? '').trim())
 const slotParam = computed(() => (firstQueryValue(route.query.slot) ?? '').trim() || undefined)
+const previewToken = computed(() => (firstQueryValue(route.query.previewToken) ?? '').trim())
+const isPreviewMode = computed(() => Boolean(previewToken.value))
 
 const doc = ref<ObsSceneDocument | null>(null)
 const projectName = ref('OBS 场景')
@@ -171,14 +173,25 @@ function applySnapshot(snap: ObsPublicSceneSnapshot) {
   }
 }
 
+let fetchSeq = 0
+
 async function fetchLatest(checkHash = false) {
   if (!shareKey.value) {
+    fetchSeq++
     missingShareKey.value = true
     return
   }
   missingShareKey.value = false
+  const seq = ++fetchSeq
+  const key = shareKey.value
+  const token = previewToken.value
   try {
-    const snap = await getPublicObsScene(shareKey.value, checkHash ? publishedHash.value : undefined)
+    const snap = await getPublicObsScene(
+      key,
+      checkHash && !token ? publishedHash.value : undefined,
+      token || undefined,
+    )
+    if (seq !== fetchSeq || shareKey.value !== key || previewToken.value !== token) return
     applySnapshot(snap)
   } catch (err) {
     // 播出态网络异常保持画布透明，由实时重连与 15 秒兜底轮询静默恢复
@@ -186,7 +199,7 @@ async function fetchLatest(checkHash = false) {
   }
 }
 
-const topic = computed(() => (shareKey.value ? `obs:scene:${shareKey.value}` : ''))
+const topic = computed(() => (shareKey.value && !isPreviewMode.value ? `obs:scene:${shareKey.value}` : ''))
 const { on: onEvent, status: realtimeStatus } = useRealtimeTopic(topic)
 
 onEvent('SceneSnapshot', (payload) => {
@@ -225,7 +238,8 @@ onEvent('LayerPatch', (payload) => {
 
 let fallbackTimer: ReturnType<typeof setInterval> | null = null
 
-watch(shareKey, () => {
+watch([shareKey, previewToken], () => {
+  fetchSeq++
   publishedHash.value = ''
   doc.value = null
   void fetchLatest(false)

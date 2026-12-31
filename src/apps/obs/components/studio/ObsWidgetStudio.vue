@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, Eye, Plus, RotateCcw, Save, Star, Trash2 } from 'lucide-vue-next'
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, provide, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
@@ -11,17 +11,21 @@ import {
   type ObsWidgetModuleId,
 } from '@/apps/obs/core/obsWidgetConfig'
 import type { ObsNotificationSource } from '@/domains/danmaku/useOBSNotification'
-import { useObsWidgetProfileManager } from '@/apps/obs/core/useObsWidgetConfig'
+import { OBS_WIDGET_SURFACE_STYLE_KEY, useObsWidgetProfileManager } from '@/apps/obs/core/useObsWidgetConfig'
+import StudioBranchMenu from '@/domains/content-studio/components/StudioBranchMenu.vue'
+import StudioHistoryDiffModal from '@/domains/content-studio/components/StudioHistoryDiffModal.vue'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
@@ -68,6 +72,9 @@ const {
   profileList,
   selectedProfileId,
   draftConfig,
+  customCss,
+  studioRepo,
+  applyLoadedEntry,
   isDirty,
   isSaving,
   selectProfile,
@@ -78,6 +85,33 @@ const {
   applyPreset,
   resetDraft,
 } = useObsWidgetProfileManager(() => props.moduleId)
+
+const historyModalOpen = ref(false)
+provide(OBS_WIDGET_SURFACE_STYLE_KEY, {
+  moduleId: () => props.moduleId,
+  customCss,
+  assets: ref([]),
+})
+
+async function handleSwitchBranch(refName: string) {
+  const entry = await studioRepo.switchBranch(refName)
+  if (entry) applyLoadedEntry(entry)
+}
+
+async function handleCreateBranch(name: string, commitId?: string) {
+  const entry = await studioRepo.createBranch(name, commitId ? { commitId } : undefined)
+  if (entry) applyLoadedEntry(entry)
+}
+
+async function handleDeleteBranch(name: string) {
+  const entry = await studioRepo.deleteBranch(name)
+  if (entry) applyLoadedEntry(entry)
+}
+
+async function handleRestoreCommit(commitId: string) {
+  const entry = await studioRepo.restoreCommit(commitId)
+  if (entry) applyLoadedEntry(entry)
+}
 
 const resolvedFrameOptions = computed(() => props.frameOptions ?? DEFAULT_FRAME_OPTIONS)
 
@@ -147,7 +181,7 @@ const obsUrl = computed(() => {
 async function handleSave(activate = false) {
   try {
     await saveCurrentProfile(activate)
-    toast.success(activate ? '已保存并设为主方案，OBS 端将实时更新' : '配置已保存并热推送至 OBS')
+    toast.success(activate ? '已保存并设为默认方案，OBS 将自动更新' : '已保存并同步到 OBS')
   } catch (err) {
     toast.error(getUserErrorMessage(err, '保存失败'))
   }
@@ -390,6 +424,19 @@ async function copyObsLink() {
 
           <!-- 保存操作条 -->
           <div class="flex items-center gap-2">
+            <StudioBranchMenu
+              :active-ref="studioRepo.activeRef.value"
+              :active-commit-id="studioRepo.activeCommitId.value"
+              :published-commit-id="studioRepo.publishedCommitId.value"
+              :refs="studioRepo.refs.value"
+              :is-dirty="isDirty"
+              :disabled="isSaving"
+              @switch="handleSwitchBranch"
+              @create="(name) => handleCreateBranch(name)"
+              @delete="handleDeleteBranch"
+              @preview="(refName) => studioRepo.openPreview({ refName })"
+              @open-history="historyModalOpen = true"
+            />
             <Button
               class="flex-1"
               :disabled="!isDirty || isSaving"
@@ -414,10 +461,11 @@ async function copyObsLink() {
 
         <CardContent class="p-3.5 pt-0">
           <Tabs v-model="activeTab">
-            <TabsList class="w-full grid grid-cols-3 mb-3">
+            <TabsList class="w-full grid grid-cols-4 mb-3">
               <TabsTrigger value="layout">预设排版</TabsTrigger>
               <TabsTrigger value="style">背景字体</TabsTrigger>
               <TabsTrigger value="content">显示内容</TabsTrigger>
+              <TabsTrigger value="css">自定义 CSS</TabsTrigger>
             </TabsList>
 
             <ScrollArea class="h-[490px] pr-2 [&_[data-reka-scroll-area-viewport]>div]:!block">
@@ -462,10 +510,41 @@ async function copyObsLink() {
                   />
                 </slot>
               </TabsContent>
+
+              <TabsContent
+                value="css"
+                class="mt-0 space-y-3"
+              >
+                <FormField
+                  label="自定义 CSS"
+                  description="仅作用于当前组件，可直接覆盖 --obs-bg、--obs-fg、--obs-radius 等样式变量。"
+                >
+                  <Textarea
+                    v-model="customCss"
+                    rows="16"
+                    class="font-mono text-xs"
+                    placeholder=":root { --obs-radius: 20px; }"
+                  />
+                </FormField>
+              </TabsContent>
             </ScrollArea>
           </Tabs>
         </CardContent>
       </Card>
+
+      <StudioHistoryDiffModal
+        v-model:show="historyModalOpen"
+        repo-type="obs_widgets"
+        repo-key="default"
+        :active-ref="studioRepo.activeRef.value"
+        :published-commit-id="studioRepo.publishedCommitId.value"
+        :is-dirty="isDirty"
+        title="OBS 组件版本历史"
+        @restore="handleRestoreCommit"
+        @publish="(commitId) => studioRepo.publishCommit(commitId)"
+        @checkout="({ name, commitId }) => handleCreateBranch(name, commitId)"
+        @preview="(commitId) => studioRepo.openPreview({ commitId })"
+      />
 
       <slot name="extra" />
     </div>

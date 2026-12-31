@@ -8,6 +8,8 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   ClaimGrantRequest,
+  CreateRedeemBatchRequest,
+  DeleteRedeemBatchRequest,
   GetApiPointAnalyticsParams,
   GetApiPointCategoriesParams,
   GetApiPointCheckEligibilityParams,
@@ -18,7 +20,12 @@ import type {
   GetApiPointGetUsersParams,
   GetApiPointGrantsParams,
   GetApiPointHistoriesParams,
+  GetApiPointLiveAudienceParams,
   GetApiPointPreviewResolveBilibiliParams,
+  GetApiPointRedeemCodesBatchesBatchIdCodesParams,
+  GetApiPointRedeemCodesBatchesBatchIdExportParams,
+  GetApiPointRedeemCodesBatchesParams,
+  GetApiPointRedeemCodesRecordsParams,
   GetApiPointScanDuplicateGuardsParams,
   GetApiPointServiceOrderOwnerParams,
   GetApiPointServiceOrderUserParams,
@@ -32,7 +39,9 @@ import type {
   PostApiPointDeleteUserParams,
   PostApiPointGivePointParams,
   PostApiPointUserDeleteAddressParams,
+  RedeemCodeClaimRequest,
   RequestApplyPointGuardDuplicateFixModel,
+  RequestBatchAdjustByFilterModel,
   RequestBatchAdjustPointsModel,
   RequestBatchUpdateExpressModel,
   RequestBatchUpdateGoodsCategoryModel,
@@ -56,6 +65,7 @@ import type {
   RequestUserUpdateOrderAddressModel,
   ResponseResult,
   ResponseResultOfBoolean,
+  ResponseResultOfCreateRedeemBatchResponse,
   ResponseResultOfDecimal,
   ResponseResultOfGivePointResult,
   ResponseResultOfGrantRuleResponseModel,
@@ -73,13 +83,21 @@ import type {
   ResponseResultOfOwnerGrantRecordModel,
   ResponseResultOfPointConsumeResult,
   ResponseResultOfPointGuardDuplicateApplyResult,
+  ResponseResultOfRedeemBatchListResponse,
+  ResponseResultOfRedeemBatchSummaryModel,
+  ResponseResultOfRedeemCodeClaimResult,
+  ResponseResultOfRedeemCodeExportResponse,
+  ResponseResultOfRedeemCodeListResponse,
+  ResponseResultOfRedeemRecordListResponse,
   ResponseResultOfResponseAllPointsModelArray,
+  ResponseResultOfResponseBatchAdjustByFilterResult,
   ResponseResultOfResponseBatchAdjustPointsResult,
   ResponseResultOfResponseBatchUpdateExpressResult,
   ResponseResultOfResponseBiliPreviewResolveModel,
   ResponseResultOfResponseDeleteGoodsCategoryResult,
   ResponseResultOfResponseGlobalPointHistoriesResult,
   ResponseResultOfResponseGoodsCategoryModel,
+  ResponseResultOfResponseLiveAudienceResult,
   ResponseResultOfResponsePointAnalyticsResult,
   ResponseResultOfResponsePointGoodsEligibilityModel,
   ResponseResultOfResponsePointGoodsModel,
@@ -92,8 +110,10 @@ import type {
   ResponseResultOfResponsePointOrder2UserModelArray,
   ResponseResultOfResponseSeasonResetResult,
   ResponseResultOfResponseTestPointModel,
+  ResponseResultOfRevokeRedeemCodesResponse,
   ResponseResultOfShippingAddressInfo,
   ResponseResultOfString,
+  RevokeRedeemCodesRequest,
   RuleIdRequest,
   SaveGrantRuleRequest,
   ServiceOwnerUpdateRequest,
@@ -101,6 +121,7 @@ import type {
   ShippingAddressInfo,
   TempRequestDelUserModel,
   ToggleGrantRuleRequest,
+  ToggleRedeemBatchRequest,
 } from '../model'
 
 export const getGetApiPointAnalyticsUrl = (params?: GetApiPointAnalyticsParams) => {
@@ -162,6 +183,40 @@ export const postApiPointApplyDuplicateGuardsFix = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestApplyPointGuardDuplicateFixModel),
+  })
+}
+
+export const getPostApiPointBatchAdjustByFilterUrl = () => {
+  return `/api/point/batch-adjust-by-filter`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 预览或执行按筛选条件批量调整积分，最多调整 5000 位观众。
+ */
+export const postApiPointBatchAdjustByFilter = async (
+  requestBatchAdjustByFilterModel?: RequestBatchAdjustByFilterModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchAdjustByFilterResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchAdjustByFilterResult>(getPostApiPointBatchAdjustByFilterUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchAdjustByFilterModel),
   })
 }
 
@@ -1188,6 +1243,43 @@ export const getApiPointHistories = async (
   })
 }
 
+export const getGetApiPointLiveAudienceUrl = (params?: GetApiPointLiveAudienceParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['types']
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v))
+      })
+      return
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/point/live-audience?${stringifiedParams}` : `/api/point/live-audience`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 按直播场次查询参与互动的观众及其当前积分。
+ */
+export const getApiPointLiveAudience = async (
+  params?: GetApiPointLiveAudienceParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseLiveAudienceResult> => {
+  return vtsuruMutator<ResponseResultOfResponseLiveAudienceResult>(getGetApiPointLiveAudienceUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getGetApiPointPreviewResolveBilibiliUrl = (params: GetApiPointPreviewResolveBilibiliParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -1219,6 +1311,276 @@ export const getApiPointPreviewResolveBilibili = async (
       method: 'GET',
     },
   )
+}
+
+export const getGetApiPointRedeemCodesBatchesUrl = (params?: GetApiPointRedeemCodesBatchesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/point/redeem-codes/batches?${stringifiedParams}`
+    : `/api/point/redeem-codes/batches`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询兑换批次和当前主播的发放汇总。
+ */
+export const getApiPointRedeemCodesBatches = async (
+  params?: GetApiPointRedeemCodesBatchesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemBatchListResponse> => {
+  return vtsuruMutator<ResponseResultOfRedeemBatchListResponse>(getGetApiPointRedeemCodesBatchesUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiPointRedeemCodesBatchesBatchIdCodesUrl = (
+  batchId: number,
+  params?: GetApiPointRedeemCodesBatchesBatchIdCodesParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/point/redeem-codes/batches/${batchId}/codes?${stringifiedParams}`
+    : `/api/point/redeem-codes/batches/${batchId}/codes`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询批次兑换码及最近领取人。
+ */
+export const getApiPointRedeemCodesBatchesBatchIdCodes = async (
+  batchId: number,
+  params?: GetApiPointRedeemCodesBatchesBatchIdCodesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemCodeListResponse> => {
+  return vtsuruMutator<ResponseResultOfRedeemCodeListResponse>(
+    getGetApiPointRedeemCodesBatchesBatchIdCodesUrl(batchId, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiPointRedeemCodesBatchesBatchIdExportUrl = (
+  batchId: number,
+  params?: GetApiPointRedeemCodesBatchesBatchIdExportParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/point/redeem-codes/batches/${batchId}/export?${stringifiedParams}`
+    : `/api/point/redeem-codes/batches/${batchId}/export`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 导出当前主播指定批次的兑换码。
+ */
+export const getApiPointRedeemCodesBatchesBatchIdExport = async (
+  batchId: number,
+  params?: GetApiPointRedeemCodesBatchesBatchIdExportParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemCodeExportResponse> => {
+  return vtsuruMutator<ResponseResultOfRedeemCodeExportResponse>(
+    getGetApiPointRedeemCodesBatchesBatchIdExportUrl(batchId, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getPostApiPointRedeemCodesBatchesCreateUrl = () => {
+  return `/api/point/redeem-codes/batches/create`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 生成一批一次性兑换码或一个通用口令。
+ */
+export const postApiPointRedeemCodesBatchesCreate = async (
+  createRedeemBatchRequest?: CreateRedeemBatchRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfCreateRedeemBatchResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfCreateRedeemBatchResponse>(getPostApiPointRedeemCodesBatchesCreateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createRedeemBatchRequest),
+  })
+}
+
+export const getPostApiPointRedeemCodesBatchesDeleteUrl = () => {
+  return `/api/point/redeem-codes/batches/delete`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 删除兑换批次、兑换码及领取记录，保留积分流水。
+ */
+export const postApiPointRedeemCodesBatchesDelete = async (
+  deleteRedeemBatchRequest?: DeleteRedeemBatchRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiPointRedeemCodesBatchesDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteRedeemBatchRequest),
+  })
+}
+
+export const getPostApiPointRedeemCodesBatchesToggleUrl = () => {
+  return `/api/point/redeem-codes/batches/toggle`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 启用或停用兑换批次。
+ */
+export const postApiPointRedeemCodesBatchesToggle = async (
+  toggleRedeemBatchRequest?: ToggleRedeemBatchRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemBatchSummaryModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfRedeemBatchSummaryModel>(getPostApiPointRedeemCodesBatchesToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleRedeemBatchRequest),
+  })
+}
+
+export const getPostApiPointRedeemCodesCodesRevokeUrl = () => {
+  return `/api/point/redeem-codes/codes/revoke`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 批量作废当前主播仍处于可用状态的兑换码。
+ */
+export const postApiPointRedeemCodesCodesRevoke = async (
+  revokeRedeemCodesRequest?: RevokeRedeemCodesRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRevokeRedeemCodesResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfRevokeRedeemCodesResponse>(getPostApiPointRedeemCodesCodesRevokeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(revokeRedeemCodesRequest),
+  })
+}
+
+export const getGetApiPointRedeemCodesRecordsUrl = (params?: GetApiPointRedeemCodesRecordsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/point/redeem-codes/records?${stringifiedParams}`
+    : `/api/point/redeem-codes/records`
+}
+
+/**
+ * 认证要求：需要账号登录。
+ * @summary 分页查询当前主播的兑换码领取记录。
+ */
+export const getApiPointRedeemCodesRecords = async (
+  params?: GetApiPointRedeemCodesRecordsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemRecordListResponse> => {
+  return vtsuruMutator<ResponseResultOfRedeemRecordListResponse>(getGetApiPointRedeemCodesRecordsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
 }
 
 export const getPostApiPointResetTestAccountUrl = () => {
@@ -2003,6 +2365,40 @@ export const postApiPointUserOrderUpdateAddress = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestUserUpdateOrderAddressModel),
+  })
+}
+
+export const getPostApiPointUserRedeemCodeUrl = () => {
+  return `/api/point/user/redeem-code`
+}
+
+/**
+ * 认证要求：需要观众 B 站身份认证。
+ * @summary 观众使用兑换码领取积分。
+ */
+export const postApiPointUserRedeemCode = async (
+  redeemCodeClaimRequest?: RedeemCodeClaimRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRedeemCodeClaimResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfRedeemCodeClaimResult>(getPostApiPointUserRedeemCodeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(redeemCodeClaimRequest),
   })
 }
 

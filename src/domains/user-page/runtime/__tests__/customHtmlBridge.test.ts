@@ -189,4 +189,31 @@ describe('custom HTML bridge', () => {
     detach()
     frame.remove()
   })
+
+  it('exposes onContextChange and forwards console logs from the sandbox', () => {
+    const source = createSandboxSdkSource('channel-log', {})
+    expect(source).toContain('sdk.onContextChange=')
+    expect(source).toContain("m.event==='context-change'")
+
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const onConsole = vi.fn()
+    const detach = attachCustomHtmlBridge({ frame, channelId: 'channel-log', handlers: {}, onConsole })
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'null',
+        source: frame.contentWindow,
+        data: {
+          __vtsuruBridge: true,
+          channelId: 'channel-log',
+          direction: 'console',
+          level: 'warn',
+          message: 'custom warning',
+        },
+      }),
+    )
+    expect(onConsole).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', message: 'custom warning' }))
+    detach()
+    frame.remove()
+  })
 })

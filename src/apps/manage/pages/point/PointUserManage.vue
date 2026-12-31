@@ -1,34 +1,42 @@
 <script setup lang="ts">
 import {
+  ChevronDown,
+  ChevronUp,
+  Coins,
   Download,
   FileSpreadsheet,
+  Filter,
   Info,
   ListFilter,
   RefreshCw,
   Search,
   Settings,
   SquarePlus,
+  Star,
   Trash2,
   TriangleAlert,
   Upload,
   UserRoundSearch,
 } from 'lucide-vue-next'
-import { useDebounceFn } from '@vueuse/core'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import {
+  FAN_RELATION_STAGES,
+  type FanTagCountItem,
+  getFanList,
+  getRelationStageLabel,
+} from '@/api/fanProfile'
 import type {
   RequestBatchAdjustItem,
-  ResponsePointUserModel,
   SettingPoint,
 } from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
 import {
   getApiPointGetAllUsers,
-  getApiPointGetUsers,
   postApiPointBatchAdjustPoints,
   postApiPointBatchDeleteUser,
   postApiPointDeleteUser,
@@ -36,6 +44,18 @@ import {
   postApiPointReset,
   postApiPointSeasonReset,
 } from '@/api/generated/point/point'
+import {
+  batchAdjustPointsByFilter,
+  EMPTY_OPEN_ID,
+  fetchPointUsers,
+  getGuardLevelLabel,
+  getPointUserKey,
+  getPointUserStableKey,
+  GUARD_FILTER_OPTIONS,
+  MAX_FILTER_BATCH_ADJUST,
+  MAX_MANUAL_BATCH_ADJUST,
+  type PointUserItem,
+} from '@/api/point-batch'
 import { formatNumber, formatTime } from '@/apps/manage/composables/formatters'
 import { useApiAction } from '@/apps/manage/composables/useApiAction'
 import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
@@ -57,10 +77,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { formatUserError, getUserErrorMessage, objectsToCSV, useMessage } from '@/shared/utils'
 
+import PointBatchGrantDialog from './PointBatchGrantDialog.vue'
 import PointUserDetailCard from './PointUserDetailCard.vue'
+import { useFilteredBatchPreview, usePointUserFilters } from './usePointUserFilters'
 
 type UserSortKey = 'updateAt_desc' | 'point_desc' | 'point_asc' | 'order_desc'
 
@@ -96,7 +118,7 @@ const fanSheetOpen = ref(false)
 const fanSheetOuid = ref<string | undefined>()
 const fanSheetUid = ref<number | undefined>()
 
-function openFanSheet(user: ResponsePointUserModel) {
+function openFanSheet(user: PointUserItem) {
   const info = user.info
   fanSheetOuid.value = info?.openId && info.openId !== emptyOpenId ? info.openId : undefined
   fanSheetUid.value = info?.userId && info.userId > 0 ? info.userId : undefined
@@ -108,25 +130,69 @@ const settings = usePersistedStorage<PointUserSettings>('Settings.Point.Users', 
   sortBy: 'updateAt_desc',
 })
 
+// 多维筛选状态（复用共享 composable）
+const filters = usePointUserFilters(settings.value.onlyAuthed ? 'authed' : 'all')
+const {
+  keyword: searchKeyword,
+  debouncedKeyword: debouncedSearchKeyword,
+  authFilter,
+  guardFilter,
+  minPoint: minPointFilter,
+  maxPoint: maxPointFilter,
+  activeWithinDays: activeWithinDaysFilter,
+  checkInWithinDays: checkInWithinDaysFilter,
+  orderFilter,
+  fanStage: fanStageFilter,
+  fanTag: fanTagFilter,
+  onlyStarred: onlyStarredFilter,
+  showAdvanced: showAdvancedFilters,
+  criteria: currentFilterCriteria,
+  advancedCount: advancedFilterCount,
+  hasAnyActiveFilter,
+} = filters
+const fanTags = ref<FanTagCountItem[]>([])
+
+watch(authFilter, (val) => {
+  settings.value.onlyAuthed = val === 'authed'
+})
+
 const pn = ref(1)
 const ps = ref(25)
 const serverTotal = ref(0)
 
 const showDetailSheet = ref(false)
 const showGivePointModal = ref(false)
+const showBatchGrantDialog = ref(false)
 const showBatchAdjustModal = ref(false)
 const showCsvImportModal = ref(false)
 const showResetAllPointsModal = ref(false)
 const showSeasonResetModal = ref(false)
 const isExporting = ref(false)
 
-// 跨页多选映射：key -> 用户对象
-const selectedUsersMap = ref<Record<string, ResponsePointUserModel>>({})
+// 跨页多选映射与「全选全部筛选结果」模式
+const selectedUsersMap = ref<Record<string, PointUserItem>>({})
 const selectedUserKeys = computed(() => Object.keys(selectedUsersMap.value))
+const selectAllFilteredMode = ref(false)
+const excludedFilteredKeys = ref<string[]>([])
+
+const effectiveSelectedCount = computed(() =>
+  selectAllFilteredMode.value
+    ? Math.max(0, serverTotal.value - excludedFilteredKeys.value.length)
+    : selectedUserKeys.value.length,
+)
 
 const batchAdjustDelta = ref(0)
 const batchAdjustReason = ref('')
 const isBatchAdjusting = ref(false)
+const batchAdjustErrors = ref<string[]>([])
+
+const batchPreviewState = useFilteredBatchPreview({
+  enabled: computed(() => showBatchAdjustModal.value && selectAllFilteredMode.value),
+  criteria: currentFilterCriteria,
+  delta: batchAdjustDelta,
+  reason: batchAdjustReason,
+  excludeKeys: excludedFilteredKeys,
+})
 
 const csvText = ref('')
 const csvDefaultReason = ref('')
@@ -143,7 +209,7 @@ const hasLoadedOnce = ref(false)
 isLoading.value = true
 
 // 单人积分调整表单
-const presetTargetUser = ref<ResponsePointUserModel | null>(null)
+const presetTargetUser = ref<PointUserItem | null>(null)
 const addPointCount = ref(0)
 const addPointReason = ref('')
 const addPointTarget = ref<number>()
@@ -152,7 +218,8 @@ const selectedTargetUserName = ref<string>()
 const resetConfirmText = ref('')
 const RESET_CONFIRM_TEXT = '我确认删除'
 
-const users = ref<ResponsePointUserModel[]>([])
+const users = ref<PointUserItem[]>([])
+const listStale = ref(false)
 
 const pointSourceOptions = [
   { type: EventDataTypes.Guard, label: '上舰' },
@@ -160,11 +227,11 @@ const pointSourceOptions = [
   { type: EventDataTypes.Gift, label: '礼物' },
 ] as const
 
-const emptyOpenId = '00000000-0000-0000-0000-000000000000'
+const emptyOpenId = EMPTY_OPEN_ID
 
 type PointUserTargetParams = { authId: number } | { uId: number } | { oId: string }
 
-function getPointUserTargetParams(user: ResponsePointUserModel): PointUserTargetParams | null {
+function getPointUserTargetParams(user: PointUserItem): PointUserTargetParams | null {
   const info = user.info
   if (!info) return null
   if (info.id > 0) return { authId: info.id }
@@ -199,17 +266,6 @@ const pointSourceHelpText = computed(() => {
   return 'SC / 礼物未启用时，送礼记录不会生成积分用户。'
 })
 
-const searchKeyword = ref('')
-const debouncedSearchKeyword = ref('')
-
-const updateSearch = useDebounceFn((value: string) => {
-  debouncedSearchKeyword.value = value
-}, 280)
-
-watch(searchKeyword, (newVal) => {
-  updateSearch(newVal)
-})
-
 const totalPages = computed(() => Math.max(1, Math.ceil(serverTotal.value / ps.value)))
 
 const pageStats = computed(() => {
@@ -224,7 +280,11 @@ const pageStats = computed(() => {
   }
 })
 
-const currentUser = ref<ResponsePointUserModel>()
+const currentUser = ref<PointUserItem>()
+
+function resetAllFilters() {
+  filters.reset()
+}
 
 function resolveSortParams(sortKey?: UserSortKey): { sortBy: string; sortDesc: boolean } {
   switch (sortKey) {
@@ -247,11 +307,10 @@ async function refresh() {
   isLoading.value = true
   try {
     const sort = resolveSortParams(settings.value.sortBy)
-    const res = await getApiPointGetUsers({
+    const res = await fetchPointUsers({
+      ...currentFilterCriteria.value,
       page: pn.value,
       pageSize: ps.value,
-      keyword: debouncedSearchKeyword.value.trim() || undefined,
-      onlyAuthed: settings.value.onlyAuthed ? true : undefined,
       sortBy: sort.sortBy,
       sortDesc: sort.sortDesc,
     })
@@ -259,15 +318,22 @@ async function refresh() {
     if (res.code === 200) {
       users.value = res.data ?? []
       serverTotal.value = res.total ?? users.value.length
+      listStale.value = false
       const maxPage = Math.max(1, Math.ceil(serverTotal.value / ps.value))
       if (pn.value > maxPage) {
         pn.value = maxPage
       }
     } else {
+      users.value = []
+      serverTotal.value = 0
+      listStale.value = true
       message.error(getUserErrorMessage(res.message, '获取用户失败'))
     }
   } catch (err) {
     if (seq === fetchSeq) {
+      users.value = []
+      serverTotal.value = 0
+      listStale.value = true
       message.error(getUserErrorMessage(err, '获取用户失败'))
     }
   } finally {
@@ -278,7 +344,34 @@ async function refresh() {
   }
 }
 
-watch([debouncedSearchKeyword, () => settings.value.onlyAuthed, () => settings.value.sortBy, ps], () => {
+watch(searchKeyword, () => {
+  fetchSeq += 1
+  listStale.value = true
+  if (selectAllFilteredMode.value) {
+    selectAllFilteredMode.value = false
+    excludedFilteredKeys.value = []
+    batchPreviewState.invalidate()
+  }
+})
+
+watch(filters.filterSources, () => {
+  fetchSeq += 1
+  listStale.value = true
+  users.value = []
+  serverTotal.value = 0
+  if (selectAllFilteredMode.value) {
+    selectAllFilteredMode.value = false
+    excludedFilteredKeys.value = []
+    batchPreviewState.invalidate()
+  }
+  if (pn.value !== 1) {
+    pn.value = 1
+  } else {
+    void refresh()
+  }
+})
+
+watch([() => settings.value.sortBy, ps], () => {
   if (pn.value !== 1) {
     pn.value = 1
   } else {
@@ -297,7 +390,7 @@ watch(
   },
 )
 
-function openGivePointForUser(user: ResponsePointUserModel | null) {
+function openGivePointForUser(user: PointUserItem | null) {
   presetTargetUser.value = user
   addPointCount.value = 0
   addPointReason.value = ''
@@ -362,7 +455,7 @@ async function givePoint() {
   }
 }
 
-async function deleteUser(user: ResponsePointUserModel) {
+async function deleteUser(user: PointUserItem) {
   const params = getPointUserTargetParams(user)
   if (!params) {
     message.error('无法识别积分用户')
@@ -385,13 +478,6 @@ async function deleteUser(user: ResponsePointUserModel) {
   }
 }
 
-function getPointUserKey(user: ResponsePointUserModel, fallbackIndex?: number): string {
-  if (user.info?.id && user.info.id > 0) return `auth:${user.info.id}`
-  if (user.info?.userId && user.info.userId > 0) return `uid:${user.info.userId}`
-  if (user.info?.openId) return `oid:${user.info.openId}`
-  return `anon:${user.updateAt}:${user.point}:${fallbackIndex ?? 0}`
-}
-
 function handleDetailUserUpdated(payload: { point: number; updateAt: number }) {
   if (!currentUser.value) return
   const key = getPointUserKey(currentUser.value)
@@ -399,37 +485,81 @@ function handleDetailUserUpdated(payload: { point: number; updateAt: number }) {
   currentUser.value = { ...currentUser.value, ...payload }
 }
 
+function isUserSelected(user: PointUserItem): boolean {
+  const stableKey = getPointUserStableKey(user)
+  if (!stableKey) return false
+  if (selectAllFilteredMode.value) {
+    return !excludedFilteredKeys.value.includes(stableKey)
+  }
+  return Boolean(selectedUsersMap.value[stableKey])
+}
+
+const selectablePageUsers = computed(() => users.value.filter((u) => getPointUserStableKey(u) !== null))
+
 const isAllPageSelected = computed(
-  () => users.value.length > 0 && users.value.every((u) => Boolean(selectedUsersMap.value[getPointUserKey(u)])),
+  () => selectablePageUsers.value.length > 0 && selectablePageUsers.value.every((u) => isUserSelected(u)),
 )
 
-function toggleUserSelection(user: ResponsePointUserModel, checked: boolean) {
-  const key = getPointUserKey(user)
+function toggleUserSelection(user: PointUserItem, checked: boolean) {
+  const stableKey = getPointUserStableKey(user)
+  if (!stableKey) return
+  if (selectAllFilteredMode.value) {
+    if (checked) {
+      excludedFilteredKeys.value = excludedFilteredKeys.value.filter((k) => k !== stableKey)
+    } else if (!excludedFilteredKeys.value.includes(stableKey)) {
+      excludedFilteredKeys.value = [...excludedFilteredKeys.value, stableKey]
+    }
+    return
+  }
   const next = { ...selectedUsersMap.value }
   if (checked) {
-    next[key] = user
+    next[stableKey] = user
   } else {
-    delete next[key]
+    delete next[stableKey]
   }
   selectedUsersMap.value = next
 }
 
 function toggleSelectAllPage(checked: boolean) {
+  const pageKeys = selectablePageUsers.value
+    .map((u) => ({ user: u, key: getPointUserStableKey(u)! }))
+  if (selectAllFilteredMode.value) {
+    const keysOnly = pageKeys.map((x) => x.key)
+    if (checked) {
+      const pageSet = new Set(keysOnly)
+      excludedFilteredKeys.value = excludedFilteredKeys.value.filter((k) => !pageSet.has(k))
+    } else {
+      const next = new Set(excludedFilteredKeys.value)
+      keysOnly.forEach((k) => next.add(k))
+      excludedFilteredKeys.value = [...next]
+    }
+    return
+  }
   const next = { ...selectedUsersMap.value }
   if (checked) {
-    for (const u of users.value) {
-      next[getPointUserKey(u)] = u
+    for (const { user, key } of pageKeys) {
+      next[key] = user
     }
   } else {
-    for (const u of users.value) {
-      delete next[getPointUserKey(u)]
+    for (const { key } of pageKeys) {
+      delete next[key]
     }
   }
   selectedUsersMap.value = next
 }
 
+function enableSelectAllFiltered() {
+  if (isLoading.value || listStale.value || serverTotal.value <= 0) return
+  selectedUsersMap.value = {}
+  excludedFilteredKeys.value = []
+  selectAllFilteredMode.value = true
+}
+
 function clearSelection() {
   selectedUsersMap.value = {}
+  selectAllFilteredMode.value = false
+  excludedFilteredKeys.value = []
+  batchPreviewState.invalidate()
 }
 
 async function batchDeleteSelectedUsers() {
@@ -453,50 +583,112 @@ async function batchDeleteSelectedUsers() {
   }
 }
 
+const manualInsufficientCount = computed(() => {
+  if (selectAllFilteredMode.value || batchAdjustDelta.value >= 0) return 0
+  return Object.values(selectedUsersMap.value).filter((u) => u.point + batchAdjustDelta.value < 0).length
+})
+
+const batchPreviewSummary = computed(() => {
+  const count = selectAllFilteredMode.value
+    ? (batchPreviewState.preview.value?.matchedCount ?? effectiveSelectedCount.value)
+    : selectedUserKeys.value.length
+  const insufficient = selectAllFilteredMode.value
+    ? (batchPreviewState.preview.value?.insufficientCount ?? 0)
+    : manualInsufficientCount.value
+  const eligible = selectAllFilteredMode.value
+    ? (batchPreviewState.preview.value?.eligibleCount ?? 0)
+    : Math.max(0, count - insufficient)
+  const totalDelta = selectAllFilteredMode.value
+    ? (batchPreviewState.preview.value?.totalDelta ?? 0)
+    : Number((eligible * batchAdjustDelta.value).toFixed(2))
+  return { count, eligible, insufficient, totalDelta }
+})
+
+const batchExceedsLimit = computed(() =>
+  selectAllFilteredMode.value
+    ? batchPreviewSummary.value.count > MAX_FILTER_BATCH_ADJUST
+    : selectedUserKeys.value.length > MAX_MANUAL_BATCH_ADJUST,
+)
+
+const canConfirmBatchAdjust = computed(() => {
+  if (isBatchAdjusting.value) return false
+  if (!batchAdjustDelta.value || batchAdjustDelta.value === 0) return false
+  if (batchExceedsLimit.value) return false
+  if (selectAllFilteredMode.value) {
+    return batchPreviewState.ready.value && batchPreviewSummary.value.eligible > 0
+  }
+  return batchPreviewSummary.value.eligible > 0
+})
+
 function openBatchAdjustModal() {
-  batchAdjustDelta.value = 0
+  batchAdjustDelta.value = 10
   batchAdjustReason.value = ''
+  batchAdjustErrors.value = []
   showBatchAdjustModal.value = true
 }
 
 async function submitBatchAdjust() {
-  if (!batchAdjustDelta.value || batchAdjustDelta.value === 0) {
-    message.warning('调整积分不能为 0')
-    return
-  }
-  const items: RequestBatchAdjustItem[] = []
-  for (const user of Object.values(selectedUsersMap.value)) {
-    const target = getPointUserTargetParams(user)
-    if (!target) continue
-    items.push({
-      authId: 'authId' in target ? target.authId : null,
-      uId: 'uId' in target ? target.uId : null,
-      oId: 'oId' in target ? target.oId : null,
-      name: user.info?.name || null,
-      delta: batchAdjustDelta.value,
-      reason: batchAdjustReason.value.trim() || null,
-    })
-  }
-  if (!items.length) {
-    message.warning('未找到可识别的目标用户')
-    return
-  }
+  if (!canConfirmBatchAdjust.value) return
 
   isBatchAdjusting.value = true
+  batchAdjustErrors.value = []
   try {
+    if (selectAllFilteredMode.value) {
+      const res = await batchAdjustPointsByFilter({
+        filter: currentFilterCriteria.value,
+        delta: batchAdjustDelta.value,
+        reason: batchAdjustReason.value.trim() || null,
+        excludeKeys: excludedFilteredKeys.value.length > 0 ? excludedFilteredKeys.value : null,
+        dryRun: false,
+      })
+      batchAdjustErrors.value = res.errors ?? []
+      if (res.succeededCount > 0) {
+        clearSelection()
+      }
+      if (res.failedCount > 0) {
+        message.warning(`批量调分完成：成功 ${res.succeededCount} 人，失败 ${res.failedCount} 人；已清空选择以防重复提交`)
+      } else {
+        message.success(`已为 ${res.succeededCount} 位用户${batchAdjustDelta.value > 0 ? '发放' : '扣除'}积分`)
+        showBatchAdjustModal.value = false
+      }
+      void refresh()
+      return
+    }
+
+    const items: RequestBatchAdjustItem[] = []
+    for (const user of Object.values(selectedUsersMap.value)) {
+      const target = getPointUserTargetParams(user)
+      if (!target) continue
+      items.push({
+        authId: 'authId' in target ? target.authId : null,
+        uId: 'uId' in target ? target.uId : null,
+        oId: 'oId' in target ? target.oId : null,
+        name: user.info?.name || null,
+        delta: batchAdjustDelta.value,
+        reason: batchAdjustReason.value.trim() || null,
+      })
+    }
+    if (!items.length) {
+      message.warning('未找到可识别的目标用户')
+      return
+    }
+
     const res = await postApiPointBatchAdjustPoints({
       items,
       defaultReason: batchAdjustReason.value.trim() || null,
     })
     if (res.code === 200 && res.data) {
-      const { succeededCount, failedCount } = res.data
-      if (failedCount > 0) {
-        message.warning(`批量调分完成：成功 ${succeededCount} 人，失败 ${failedCount} 人`)
-      } else {
-        message.success(`已为 ${succeededCount} 位用户调整积分`)
+      const { succeededCount, failedCount, errors } = res.data
+      batchAdjustErrors.value = errors ?? []
+      if (succeededCount > 0) {
+        clearSelection()
       }
-      showBatchAdjustModal.value = false
-      clearSelection()
+      if (failedCount > 0) {
+        message.warning(`批量调分完成：成功 ${succeededCount} 人，失败 ${failedCount} 人；已清空选择以防重复提交`)
+      } else {
+        message.success(`已为 ${succeededCount} 位用户${batchAdjustDelta.value > 0 ? '发放' : '扣除'}积分`)
+        showBatchAdjustModal.value = false
+      }
       void refresh()
     } else {
       message.error(getUserErrorMessage(res.message, '批量调分失败'))
@@ -742,8 +934,7 @@ watch(
   () => route.query.keyword,
   (kw) => {
     if (typeof kw === 'string' && kw.trim()) {
-      searchKeyword.value = kw.trim()
-      debouncedSearchKeyword.value = kw.trim()
+      filters.setKeywordImmediate(kw.trim())
       pn.value = 1
     }
   },
@@ -752,6 +943,13 @@ watch(
 
 onMounted(() => {
   void refresh()
+  void getFanList({ page: 1, pageSize: 1 })
+    .then((res) => {
+      if (res.code === 200 && res.data?.allTags) {
+        fanTags.value = res.data.allTags
+      }
+    })
+    .catch(() => {})
 })
 </script>
 
@@ -818,115 +1016,304 @@ onMounted(() => {
       </div>
     </Alert>
 
-    <!-- 工具栏 -->
-    <div class="flex-between gap-2.5 flex-wrap bg-card p-3 rounded-lg border border-border">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <div class="relative w-56">
-          <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-          <Input
-            v-model="searchKeyword"
-            placeholder="搜索用户名 / UID / 开放平台 ID"
-            class="pl-8"
-          />
+    <!-- 工具栏与多维筛选 -->
+    <div class="bg-card p-3 rounded-lg border border-border space-y-2.5">
+      <div class="flex-between gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="relative w-52">
+            <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+            <Input
+              v-model="searchKeyword"
+              placeholder="搜索用户名 / UID / 标签"
+              class="pl-8"
+            />
+          </div>
+
+          <Select v-model="authFilter">
+            <SelectTrigger class="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部认证</SelectItem>
+              <SelectItem value="authed">仅已认证</SelectItem>
+              <SelectItem value="unauthed">仅未认证</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select v-model="guardFilter">
+            <SelectTrigger class="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="opt in GUARD_FILTER_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            :model-value="settings.sortBy ?? 'updateAt_desc'"
+            @update:model-value="settings.sortBy = $event as UserSortKey"
+          >
+            <SelectTrigger class="w-36">
+              <ListFilter class="size-3.5 mr-1 text-muted-foreground shrink-0" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="updateAt_desc">最近活跃</SelectItem>
+              <SelectItem value="point_desc">积分从高到低</SelectItem>
+              <SelectItem value="point_asc">积分从低到高</SelectItem>
+              <SelectItem value="order_desc">订单最多</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            variant="outline"
+            class="gap-1"
+            @click="showAdvancedFilters = !showAdvancedFilters"
+          >
+            <Filter class="size-3.5" />
+            <span>高级筛选</span>
+            <Badge
+              v-if="advancedFilterCount > 0"
+              variant="secondary"
+              size="xs"
+              class="font-mono"
+            >
+              {{ advancedFilterCount }}
+            </Badge>
+            <ChevronUp v-if="showAdvancedFilters" class="size-3.5" />
+            <ChevronDown v-else class="size-3.5" />
+          </Button>
+
+          <Button
+            v-if="hasAnyActiveFilter"
+            variant="ghost"
+            size="xs"
+            @click="resetAllFilters"
+          >
+            重置筛选
+          </Button>
+
+          <SimpleTooltip
+            content="支持按大航海、积分区间、活跃/签到、订单与粉丝标签组合筛选，并可跨页多选或一键全选全部匹配用户批量发放积分。"
+          >
+            <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
+          </SimpleTooltip>
         </div>
 
-        <Select
-          :model-value="settings.sortBy ?? 'updateAt_desc'"
-          @update:model-value="settings.sortBy = $event as UserSortKey"
-        >
-          <SelectTrigger class="w-36">
-            <ListFilter class="size-3.5 mr-1 text-muted-foreground shrink-0" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="updateAt_desc">最近活跃</SelectItem>
-            <SelectItem value="point_desc">积分从高到低</SelectItem>
-            <SelectItem value="point_asc">积分从低到高</SelectItem>
-            <SelectItem value="order_desc">订单最多</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <label class="flex items-center gap-1.5 cursor-pointer text-xs select-none">
-          <Checkbox
-            :checked="settings.onlyAuthed"
-            @update:checked="settings.onlyAuthed = Boolean($event)"
-          />
-          <span class="text-foreground">仅已认证</span>
-        </label>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent class="max-w-xs space-y-1">
-              <p>1. 若使用开放平台连接，未认证用户暂不显示 UID，仅保留开放平台标识。</p>
-              <p>2. 列表由服务端分页检索，支持跨页多选批量操作。</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            class="gap-1"
+            @click="showBatchGrantDialog = true"
+          >
+            <Coins class="size-3.5" />
+            <span>批量发积分</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="gap-1"
+            :loading="isLoading"
+            @click="refresh"
+          >
+            <RefreshCw class="size-3.5" />
+            <span class="hidden sm:inline">刷新</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="gap-1"
+            @click="openGivePointForUser(null)"
+          >
+            <SquarePlus class="size-3.5" />
+            <span>单人调分</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="gap-1"
+            @click="openCsvImportModal"
+          >
+            <FileSpreadsheet class="size-3.5" />
+            <span>CSV 导入</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="gap-1"
+            :loading="isExporting"
+            @click="exportData"
+          >
+            <Download class="size-3.5" />
+            <span class="hidden sm:inline">导出 CSV</span>
+          </Button>
+          <Button
+            variant="outline"
+            class="gap-1 text-amber-600 dark:text-amber-400"
+            @click="openSeasonResetModal"
+          >
+            <span>赛季结算</span>
+          </Button>
+          <Button
+            variant="destructive"
+            class="gap-1"
+            @click="showResetAllPointsModal = true"
+          >
+            <Trash2 class="size-3.5" />
+            <span class="hidden sm:inline">重置全部</span>
+          </Button>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="outline"
-          class="gap-1"
-          :loading="isLoading"
-          @click="refresh"
-        >
-          <RefreshCw class="size-3.5" />
-          <span class="hidden sm:inline">刷新</span>
-        </Button>
-        <Button
-          variant="outline"
-          class="gap-1"
-          @click="openGivePointForUser(null)"
-        >
-          <SquarePlus class="size-3.5" />
-          <span>积分调整</span>
-        </Button>
-        <Button
-          variant="outline"
-          class="gap-1"
-          @click="openCsvImportModal"
-        >
-          <FileSpreadsheet class="size-3.5" />
-          <span>CSV 导入调分</span>
-        </Button>
-        <Button
-          variant="outline"
-          class="gap-1"
-          :loading="isExporting"
-          @click="exportData"
-        >
-          <Download class="size-3.5" />
-          <span class="hidden sm:inline">导出 CSV</span>
-        </Button>
-        <Button
-          variant="outline"
-          class="gap-1 text-amber-600 dark:text-amber-400"
-          @click="openSeasonResetModal"
-        >
-          <span>赛季结算</span>
-        </Button>
-        <Button
-          variant="destructive"
-          class="gap-1"
-          @click="showResetAllPointsModal = true"
-        >
-          <Trash2 class="size-3.5" />
-          <span class="hidden sm:inline">重置全部</span>
-        </Button>
+      <!-- 高级筛选面板 -->
+      <div
+        v-if="showAdvancedFilters"
+        class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-2.5 border-t border-border/70"
+      >
+        <FormField label="最低积分">
+          <NumberField
+            :model-value="minPointFilter"
+            :show-buttons="false"
+            placeholder="不限"
+            @update:model-value="minPointFilter = $event === undefined || Number.isNaN($event) ? undefined : $event"
+          />
+        </FormField>
+
+        <FormField label="最高积分">
+          <NumberField
+            :model-value="maxPointFilter"
+            :show-buttons="false"
+            placeholder="不限"
+            @update:model-value="maxPointFilter = $event === undefined || Number.isNaN($event) ? undefined : $event"
+          />
+        </FormField>
+
+        <FormField label="最近活跃">
+          <Select v-model="activeWithinDaysFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">不限</SelectItem>
+              <SelectItem value="7">近 7 天</SelectItem>
+              <SelectItem value="30">近 30 天</SelectItem>
+              <SelectItem value="90">近 90 天</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField label="近期签到">
+          <Select v-model="checkInWithinDaysFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">不限</SelectItem>
+              <SelectItem value="7">近 7 天签到</SelectItem>
+              <SelectItem value="30">近 30 天签到</SelectItem>
+              <SelectItem value="90">近 90 天签到</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField label="兑换订单">
+          <Select v-model="orderFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">不限</SelectItem>
+              <SelectItem value="has_orders">有过兑换</SelectItem>
+              <SelectItem value="no_orders">未兑换</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField label="粉丝阶段">
+          <Select v-model="fanStageFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">不限阶段</SelectItem>
+              <SelectItem
+                v-for="s in FAN_RELATION_STAGES.filter((x) => x.value)"
+                :key="s.value"
+                :value="s.value"
+              >
+                {{ s.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField label="粉丝标签">
+          <Select v-model="fanTagFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">全部标签</SelectItem>
+              <SelectItem
+                v-for="t in fanTags"
+                :key="t.tag"
+                :value="t.tag"
+              >
+                {{ t.tag }} ({{ t.count }})
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <div class="col-span-2 sm:col-span-4 lg:col-span-7 flex items-center justify-between pt-0.5">
+          <label class="flex items-center gap-1.5 cursor-pointer text-xs select-none">
+            <Checkbox
+              :checked="onlyStarredFilter"
+              @update:checked="onlyStarredFilter = Boolean($event)"
+            />
+            <Star class="size-3.5 text-amber-500" />
+            <span class="text-foreground">仅显示粉丝档案中标记为重点关注的观众</span>
+          </label>
+          <Button
+            v-if="serverTotal > 0 && !selectAllFilteredMode"
+            variant="secondary"
+            size="xs"
+            :disabled="isLoading || listStale"
+            @click="enableSelectAllFiltered"
+          >
+            选中全部 {{ formatNumber(serverTotal) }} 位匹配用户
+          </Button>
+        </div>
       </div>
     </div>
 
     <!-- 批量选择条 -->
     <div
-      v-if="selectedUserKeys.length > 0"
+      v-if="effectiveSelectedCount > 0 || selectAllFilteredMode"
       class="flex-between flex-wrap gap-2 px-3.5 py-2 rounded-lg border border-primary/30 bg-primary/5 text-xs"
     >
-      <div class="flex items-center gap-2">
-        <span class="font-medium text-foreground">已选择 {{ selectedUserKeys.length }} 位用户</span>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="font-medium text-foreground tabular-nums">
+          <template v-if="selectAllFilteredMode">
+            已按当前筛选全选 {{ formatNumber(effectiveSelectedCount) }} 位用户
+            <span v-if="excludedFilteredKeys.length > 0" class="text-muted-foreground font-normal">
+              （已排除 {{ excludedFilteredKeys.length }} 人）
+            </span>
+          </template>
+          <template v-else>
+            已选择 {{ formatNumber(selectedUserKeys.length) }} 位用户
+          </template>
+        </span>
+        <Button
+          v-if="!selectAllFilteredMode && serverTotal > selectedUserKeys.length"
+          variant="secondary"
+          size="xs"
+          :disabled="isLoading || listStale"
+          @click="enableSelectAllFiltered"
+        >
+          选中全部 {{ formatNumber(serverTotal) }} 位匹配用户
+        </Button>
         <Button
           variant="ghost"
           size="xs"
@@ -937,14 +1324,16 @@ onMounted(() => {
       </div>
       <div class="flex items-center gap-2">
         <Button
-          variant="outline"
+          variant="default"
           size="xs"
+          :disabled="effectiveSelectedCount === 0"
           @click="openBatchAdjustModal"
         >
           <SquarePlus class="size-3.5 mr-1" />
-          批量调分 ({{ selectedUserKeys.length }})
+          批量发分 / 扣分 ({{ formatNumber(effectiveSelectedCount) }})
         </Button>
         <Popconfirm
+          v-if="!selectAllFilteredMode"
           positive-text="确认批量删除"
           negative-text="取消"
           @positive-click="batchDeleteSelectedUsers"
@@ -1008,7 +1397,8 @@ onMounted(() => {
                   >
                     <TableCell class="px-3">
                       <Checkbox
-                        :checked="Boolean(selectedUsersMap[getPointUserKey(user, idx)])"
+                        :disabled="!getPointUserStableKey(user)"
+                        :checked="isUserSelected(user)"
                         @update:checked="(v) => toggleUserSelection(user, Boolean(v))"
                       />
                     </TableCell>
@@ -1021,8 +1411,42 @@ onMounted(() => {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div class="flex flex-col text-xs">
-                        <span class="font-medium text-foreground">{{ user.info?.name || '未知' }}</span>
+                      <div class="flex flex-col gap-0.5 text-xs">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <Star
+                            v-if="user.isStarred"
+                            class="size-3.5 text-amber-500 fill-amber-500 shrink-0"
+                          />
+                          <span class="font-medium text-foreground">{{ user.info?.name || '未知' }}</span>
+                          <Badge
+                            v-if="user.isActiveGuard && getGuardLevelLabel(user.guardLevel)"
+                            variant="warning"
+                            size="xs"
+                          >
+                            {{ getGuardLevelLabel(user.guardLevel) }}
+                          </Badge>
+                          <Badge
+                            v-if="user.relationStage && getRelationStageLabel(user.relationStage)"
+                            variant="outline"
+                            size="xs"
+                          >
+                            {{ getRelationStageLabel(user.relationStage) }}
+                          </Badge>
+                          <Badge
+                            v-for="tag in (user.fanTags ?? []).slice(0, 2)"
+                            :key="tag"
+                            variant="secondary"
+                            size="xs"
+                          >
+                            {{ tag }}
+                          </Badge>
+                          <span
+                            v-if="(user.fanTags?.length ?? 0) > 2"
+                            class="text-[11px] text-muted-foreground"
+                          >
+                            +{{ user.fanTags!.length - 2 }}
+                          </span>
+                        </div>
                         <span class="text-[11px] text-muted-foreground font-mono">
                           {{
                             (user.info?.userId ?? 0) > 0
@@ -1269,21 +1693,35 @@ onMounted(() => {
       </DialogContent>
     </Dialog>
 
-    <!-- 多选批量调分弹窗 -->
+    <!-- 多选 / 按筛选批量调分弹窗 -->
     <Dialog v-model:open="showBatchAdjustModal">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-sm">批量调整积分 ({{ selectedUserKeys.length }} 位用户)</DialogTitle>
+          <DialogTitle class="text-sm">
+            批量调整积分 ({{ formatNumber(batchPreviewSummary.count) }} 位用户)
+          </DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            将为已勾选的 {{ selectedUserKeys.length }} 位用户统一增减积分并写入审计流水。
+            {{
+              selectAllFilteredMode
+                ? '将为当前筛选条件下的全部匹配用户统一增减积分并写入流水。'
+                : '将为已勾选的用户统一增减积分并写入流水。'
+            }}
           </DialogDescription>
         </DialogHeader>
 
         <div class="space-y-3 py-2">
           <FormField
-            label="统一增减积分"
-            hint="正数为给予，负数为扣除"
+            label="每人增减积分"
+            hint="正数发放，负数扣除（余额不足自动跳过）"
           >
+            <template #extra>
+              <div class="ml-auto flex items-center gap-1">
+                <Button type="button" variant="outline" size="xs" @click="batchAdjustDelta = 10">+10</Button>
+                <Button type="button" variant="outline" size="xs" @click="batchAdjustDelta = 50">+50</Button>
+                <Button type="button" variant="outline" size="xs" @click="batchAdjustDelta = 100">+100</Button>
+                <Button type="button" variant="outline" size="xs" @click="batchAdjustDelta = -10">-10</Button>
+              </div>
+            </template>
             <NumberField
               v-model="batchAdjustDelta"
               class="w-full"
@@ -1296,6 +1734,58 @@ onMounted(() => {
               maxlength="100"
             />
           </FormField>
+
+          <Alert
+            v-if="batchAdjustDelta !== 0"
+            :variant="batchPreviewState.failed.value || batchExceedsLimit || batchAdjustDelta < 0 ? 'warning' : 'default'"
+            size="sm"
+          >
+            <AlertDescription class="space-y-1 text-xs tabular-nums">
+              <div class="flex items-center justify-between gap-2">
+                <span>目标人数：<strong>{{ formatNumber(batchPreviewSummary.count) }}</strong> 人</span>
+                <span v-if="!selectAllFilteredMode || batchPreviewState.ready.value">
+                  预计总变动：
+                  <strong
+                    :class="
+                      batchPreviewSummary.totalDelta >= 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    "
+                  >
+                    {{ batchPreviewSummary.totalDelta > 0 ? '+' : '' }}{{ formatNumber(batchPreviewSummary.totalDelta) }}
+                  </strong>
+                  积分
+                </span>
+              </div>
+              <div v-if="batchExceedsLimit" class="text-[11px] text-destructive">
+                单次批量调整上限为 {{ selectAllFilteredMode ? MAX_FILTER_BATCH_ADJUST : MAX_MANUAL_BATCH_ADJUST }} 人，请缩小范围
+              </div>
+              <div v-else-if="batchPreviewState.loading.value" class="text-[11px] text-muted-foreground">
+                正在核算命中与余额情况...
+              </div>
+              <div v-else-if="batchPreviewState.failed.value" class="text-[11px] text-destructive">
+                核算失败，请稍后重试或缩小筛选范围
+              </div>
+              <div
+                v-else-if="batchPreviewSummary.insufficient > 0"
+                class="text-[11px] text-amber-600 dark:text-amber-400"
+              >
+                其中 {{ batchPreviewSummary.insufficient }} 人余额不足，扣分时将自动跳过
+              </div>
+            </AlertDescription>
+          </Alert>
+
+          <Alert
+            v-if="batchAdjustErrors.length > 0"
+            variant="warning"
+            size="sm"
+          >
+            <AlertDescription class="space-y-0.5 max-h-24 overflow-y-auto text-xs text-destructive">
+              <div v-for="(err, idx) in batchAdjustErrors.slice(0, 10)" :key="idx">
+                {{ err }}
+              </div>
+            </AlertDescription>
+          </Alert>
         </div>
 
         <DialogFooter>
@@ -1308,14 +1798,21 @@ onMounted(() => {
           </Button>
           <Button
             :loading="isBatchAdjusting"
-            :disabled="!batchAdjustDelta || batchAdjustDelta === 0"
+            :disabled="!canConfirmBatchAdjust"
             @click="submitBatchAdjust"
           >
-            确认批量调整
+            {{ batchAdjustDelta >= 0 ? '确认批量发放' : '确认批量扣除' }} ({{ formatNumber(batchPreviewSummary.eligible) }} 人)
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <!-- 多来源批量发放积分弹窗 -->
+    <PointBatchGrantDialog
+      v-model:open="showBatchGrantDialog"
+      :fan-tags="fanTags"
+      @adjusted="refresh"
+    />
 
     <!-- CSV 批量导入调分弹窗 -->
     <Dialog v-model:open="showCsvImportModal">

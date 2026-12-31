@@ -27,6 +27,7 @@ const SOURCE_COLORS: Record<string, string> = {
   checkin: '#10b981',
   daily_first: '#06b6d4',
   manual: '#8b5cf6',
+  redeem_code: '#ec4899',
   other: '#94a3b8',
 }
 

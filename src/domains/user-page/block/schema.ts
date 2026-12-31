@@ -1,3 +1,4 @@
+import { validateBlockCustomClass } from './customHtmlContract'
 import { SHARED_BLOCK_DEFINITION_MAP } from './definitions'
 import { PAGE_LAYOUT_MOBILE_ORDERS, PAGE_LAYOUT_MODES } from './pageLayout'
 import { isBlockPropertyAvailable } from './propertyCapabilities'
@@ -51,6 +52,16 @@ function validateNodeName(node: Record<string, unknown>, errors: ValidationError
   if (typeof node.name !== 'string') errors.push('name 必须是 string', 'name')
   else if (!node.name.trim()) errors.push('name 不能为空', 'name')
   else if (node.name.length > 50) errors.push('name 不能超过 50 字符', 'name')
+}
+
+function validateNodeCustomClass(node: Record<string, unknown>, errors: ValidationErrors) {
+  if (node.customClass === undefined || node.customClass === null) return
+  if (typeof node.customClass !== 'string') {
+    errors.push('customClass 必须是 string', 'customClass')
+    return
+  }
+  const error = validateBlockCustomClass(node.customClass)
+  if (error) errors.push(error, 'customClass')
 }
 
 function validateNodeVisibility(node: Record<string, unknown>, path: string, errors: ValidationErrors) {
@@ -111,6 +122,7 @@ function validateNode(
   }
 
   validateNodeName(node, errors)
+  validateNodeCustomClass(node, errors)
   optionalBoolean(node, 'hidden', path, errors)
   optionalEnum(node, 'slot', ['main', 'aside', 'banner'], path, errors)
   optionalNumber(node, 'colSpan', 1, 12, path, errors, true)

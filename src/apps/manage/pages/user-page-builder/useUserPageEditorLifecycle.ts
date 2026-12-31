@@ -51,7 +51,6 @@ function createInitializer(core: UserPageEditorCore, loadState: () => Promise<vo
 
 export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOptions) {
   const { core, message, maxConfigBytes } = options
-  const revision = ref('')
   const versionConflict = ref(false)
   const jsonSanitizedNotified = ref(false)
   const localDraftStorage = useUserPagesLocalDraftStorage(options.accountId)
@@ -64,20 +63,22 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
       localDraftStorage.value = {
         settings: deepCloneJson(settings),
         baseSnapshot: localDraftBaseSnapshot.value,
-        baseRevision: revision.value,
+        baseRevision: core.activeCommitId.value ?? '',
+        refName: core.activeRef.value,
         savedAt: Date.now(),
       }
     },
     { deep: true },
   )
   const loader = useUserPageStateLoader({
-    revision,
+    activeRef: core.activeRef,
+    activeCommitId: core.activeCommitId,
+    publishedCommitId: core.publishedCommitId,
+    refs: core.refs,
     settings: core.settings,
     loadedDraft: core.loadedDraft,
     loadedPublished: core.loadedPublished,
-    loadedRollback: core.loadedRollback,
     loadedFrom: core.loadedFrom,
-    rollbackAvailable: core.rollbackAvailable,
     isDirty: core.isDirty,
     lastSavedAt: core.lastSavedAt,
     lastSavedSnapshot: core.lastSavedSnapshot,
@@ -89,11 +90,12 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     notifyError: message.error,
   })
   const persistence = useUserPagePersistence({
-    revision,
+    activeRef: core.activeRef,
+    activeCommitId: core.activeCommitId,
+    publishedCommitId: core.publishedCommitId,
+    refs: core.refs,
     conflict: versionConflict,
     loadedDraft: core.loadedDraft,
-    loadedRollback: core.loadedRollback,
-    rollbackAvailable: core.rollbackAvailable,
     settings: core.settings,
     loadedPublished: core.loadedPublished,
     loadedFrom: core.loadedFrom,
@@ -115,7 +117,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
       localDraftStorage.value = {
         settings: deepCloneJson(restored),
         baseSnapshot: localDraftBaseSnapshot.value,
-        baseRevision: revision.value,
+        baseRevision: core.activeCommitId.value ?? '',
         savedAt: Date.now(),
       }
       core.isDirty.value = snapshot !== core.lastSavedSnapshot.value
@@ -148,6 +150,9 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
   const configBytesPercent = computed(() => Math.min(100, Math.round((configBytes.value / maxConfigBytes) * 100)))
   const hasUnpublishedChanges = computed(() => {
     if (!core.loadedPublished.value) return true
+    if (core.activeCommitId.value && core.publishedCommitId.value && core.activeCommitId.value === core.publishedCommitId.value && !core.isDirty.value) {
+      return false
+    }
     return !areSettingsEquivalent(core.settings.value, core.loadedPublished.value)
   })
 
@@ -162,7 +167,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     localDraftStorage.value = {
       settings: deepCloneJson(core.settings.value),
       baseSnapshot: localDraftBaseSnapshot.value,
-      baseRevision: revision.value,
+      baseRevision: core.activeCommitId.value ?? '',
       savedAt: Date.now(),
     }
     core.lastSavedAt.value = Date.now()
@@ -175,7 +180,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     localDraftStorage.value = {
       settings: deepCloneJson(core.settings.value),
       baseSnapshot: localDraftBaseSnapshot.value,
-      baseRevision: revision.value,
+      baseRevision: core.activeCommitId.value ?? '',
       savedAt: Date.now(),
     }
     message.success('已放弃本地修改')
@@ -215,7 +220,6 @@ function createLifecycleResult(
   return {
     loadedDraft: core.loadedDraft,
     loadedPublished: core.loadedPublished,
-    loadedRollback: core.loadedRollback,
     loadedFromLabel: core.loadedFromLabel,
     autoSaveEnabled: autoSave.autoSaveEnabled,
     isDirty: core.isDirty,
@@ -234,9 +238,13 @@ function createLifecycleResult(
     openPublishModal: persistence.openPublishModal,
     confirmPublish: persistence.confirmPublish,
     saveDraft: persistence.saveDraft,
-    clearDraft: persistence.clearDraft,
+    saveDraftInternal: persistence.saveDraftInternal,
+    switchBranch: persistence.switchBranch,
+    createBranch: persistence.createBranch,
+    deleteBranch: persistence.deleteBranch,
+    resetActiveBranch: persistence.resetActiveBranch,
+    publishCommitOrRef: persistence.publishCommitOrRef,
     discardLocalChanges: persistence.discardLocalChanges,
-    rollback: persistence.rollback,
     configBytes,
     configBytesPercent,
     validateAll: validateUserPagesSettings,

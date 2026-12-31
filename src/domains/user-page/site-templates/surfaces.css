@@ -10,6 +10,7 @@
 /* ============================================================================
  * 1. Broadcast HUD（信号控制台）
  * ============================================================================ */
+@layer vtsuru-template {
 .page-root[data-site-template='broadcast-hud'],
 .builder-site-template-scope[data-site-template='broadcast-hud'] {
   --site-font-display: 'Space Grotesk', var(--vtsuru-page-font-family, system-ui, sans-serif);
@@ -581,4 +582,5 @@
     -webkit-backdrop-filter: none;
     background: var(--card);
   }
+}
 }

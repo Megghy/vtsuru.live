@@ -81,6 +81,7 @@ const sourceText: Record<PointFrom, string> = {
   [PointFrom.Use]: '礼物兑换',
   [PointFrom.CheckIn]: '签到',
   [PointFrom.DailyFirstInteraction]: '每日首次互动',
+  [PointFrom.RedeemCode]: '兑换码',
 }
 
 async function loadHistories(force = false) {

@@ -1,20 +1,58 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject, toValue } from 'vue'
+import type { CSSProperties } from 'vue'
 
-import type { ObsWidgetAppearance } from '@/apps/obs/core/obsWidgetConfig'
+import type { ObsWidgetAppearance, ObsWidgetModuleId } from '@/apps/obs/core/obsWidgetConfig'
+import { OBS_WIDGET_SURFACE_STYLE_KEY } from '@/apps/obs/core/useObsWidgetConfig'
 import { useObsTypography } from '@/apps/obs/core/useObsTypography'
+import type { CustomHtmlAsset } from '@/domains/user-page/block/customHtmlContract'
+import { useLayeredThemeVars, useScopedUserCustomCss } from '@/domains/user-page/runtime/customCss'
 
 const props = withDefaults(
   defineProps<{
     appearance: ObsWidgetAppearance
     hidden?: boolean
+    moduleId?: ObsWidgetModuleId
+    customCss?: string
+    assets?: CustomHtmlAsset[]
   }>(),
   {
     hidden: false,
+    moduleId: undefined,
+    customCss: '',
+    assets: () => [],
   },
 )
 
+const injectedStyle = inject(OBS_WIDGET_SURFACE_STYLE_KEY, null)
+const effectiveModuleId = computed(() => props.moduleId ?? (injectedStyle ? toValue(injectedStyle.moduleId) : undefined))
+const effectiveCustomCss = computed(() => (props.customCss?.trim() ? props.customCss : (injectedStyle?.customCss.value ?? '')))
+const effectiveAssets = computed(() => (props.assets?.length ? props.assets : (injectedStyle?.assets.value ?? [])))
+
 const { cssVars } = useObsTypography(() => props.appearance)
+const scopeId = `obs-${Math.random().toString(36).slice(2, 10)}`
+const scopeSelector = `[data-vtsuru-widget-scope="${scopeId}"]`
+
+useLayeredThemeVars(scopeSelector, cssVars, 'vtsuruWidgetThemeDefaults')
+
+useScopedUserCustomCss(
+  scopeSelector,
+  () => (effectiveCustomCss.value.trim() ? [{ label: effectiveModuleId.value ?? 'obs-widget', css: effectiveCustomCss.value }] : []),
+  {
+    assets: () => effectiveAssets.value,
+    datasetKey: 'vtsuruUserCustomCss',
+  },
+)
+
+const assetVars = computed<CSSProperties>(() => {
+  const vars: Record<string, string> = {}
+  for (const item of effectiveAssets.value) {
+    if (item?.key && item.file?.path) {
+      vars[`--vtsuru-asset-${item.key}`] = `url("${item.file.path.replaceAll('"', '\\"')}")`
+    }
+  }
+  return vars
+})
 
 const isBare = computed(() => props.appearance.surface.mode === 'bare')
 const alignClass = computed(() => {
@@ -37,7 +75,10 @@ const alignClass = computed(() => {
       hidden ? 'opacity-0 pointer-events-none' : 'opacity-100',
       isBare ? 'obs-surface-bare' : 'obs-surface-framed',
     ]"
-    :style="cssVars"
+    :style="assetVars"
+    :data-vtsuru-widget-scope="scopeId"
+    :data-vtsuru-widget="effectiveModuleId"
+    data-vtsuru-part="root"
     :data-surface-mode="appearance.surface.mode"
     :data-badge-style="appearance.surface.badgeStyle"
     :data-align="appearance.layout.align"

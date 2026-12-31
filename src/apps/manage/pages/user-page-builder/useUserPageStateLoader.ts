@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import { fetchMyUserPagesState } from '@/domains/user-page/api'
+import { fetchMyUserPagesRepo, type UserPageRefDto } from '@/domains/user-page/api'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { areSettingsEquivalent, deepCloneJson } from './editorHelpers'
@@ -8,13 +8,14 @@ import { createDefaultProject, isEmptyDraftPlaceholder, isMeaningfulSettings } f
 import type { UserPagesLocalDraftSnapshot } from './useUserPagesLocalDraftStorage'
 
 interface UseUserPageStateLoaderOptions {
-  revision: Ref<string>
+  activeRef: Ref<string>
+  activeCommitId: Ref<string | null>
+  publishedCommitId: Ref<string | null>
+  refs: Ref<UserPageRefDto[]>
   settings: Ref<UserPagesSettings>
   loadedDraft: Ref<UserPagesSettings | null>
   loadedPublished: Ref<UserPagesSettings | null>
-  loadedRollback: Ref<UserPagesSettings | null>
   loadedFrom: Ref<'draft' | 'published' | 'default'>
-  rollbackAvailable: Ref<boolean>
   isDirty: Ref<boolean>
   lastSavedAt: Ref<number | null>
   lastSavedSnapshot: Ref<string>
@@ -35,22 +36,34 @@ function isSnapshotOfSettings(snapshot: string | null, settings: UserPagesSettin
   }
 }
 
+export interface SelectInitialSettingsInput {
+  draft: UserPagesSettings | null
+  published: UserPagesSettings | null
+  revision?: string | null
+  refName?: string
+}
+
 export function selectInitialSettings(
-  state: Omit<Awaited<ReturnType<typeof fetchMyUserPagesState>>, 'revision'> & { revision?: string },
+  state: SelectInitialSettingsInput,
   localDraft: UserPagesLocalDraftSnapshot | null,
 ) {
+  const effectiveLocalDraft =
+    localDraft && state.refName && localDraft.refName && localDraft.refName !== state.refName
+      ? null
+      : localDraft
   const serverSettings =
     isMeaningfulSettings(state.draft) && !(state.published && isEmptyDraftPlaceholder(state.draft))
       ? state.draft
       : state.published
-  const localSettings = localDraft?.settings ?? null
+  const localSettings = effectiveLocalDraft?.settings ?? null
   const serverBaseSnapshot = serverSettings ? JSON.stringify(serverSettings) : ''
   const hasServerRevision = typeof state.revision === 'string' && state.revision.length > 0
-  const hasLocalRevision = typeof localDraft?.baseRevision === 'string' && localDraft.baseRevision.length > 0
-  const revisionMatches = hasServerRevision && hasLocalRevision && localDraft.baseRevision === state.revision
+  const hasLocalRevision =
+    typeof effectiveLocalDraft?.baseRevision === 'string' && effectiveLocalDraft.baseRevision.length > 0
+  const revisionMatches = hasServerRevision && hasLocalRevision && effectiveLocalDraft.baseRevision === state.revision
   const canRecoverLocal = serverSettings
-    ? !!localDraft && (revisionMatches || isSnapshotOfSettings(localDraft.baseSnapshot, serverSettings))
-    : localDraft?.baseSnapshot === '' && (!hasServerRevision || !hasLocalRevision || revisionMatches)
+    ? !!effectiveLocalDraft && (revisionMatches || isSnapshotOfSettings(effectiveLocalDraft.baseSnapshot, serverSettings))
+    : effectiveLocalDraft?.baseSnapshot === '' && (!hasServerRevision || !hasLocalRevision || revisionMatches)
   if (isMeaningfulSettings(localSettings) && canRecoverLocal && !areSettingsEquivalent(localSettings, serverSettings)) {
     return {
       settings: localSettings,
@@ -70,7 +83,7 @@ export function selectInitialSettings(
       dirty: false,
       conflict:
         isMeaningfulSettings(localSettings) && !areSettingsEquivalent(localSettings, serverSettings)
-          ? localDraft
+          ? effectiveLocalDraft
           : null,
     } as const
   }
@@ -85,7 +98,7 @@ export function selectInitialSettings(
     savedSettings: null,
     serverBaseSnapshot,
     dirty: false,
-    conflict: isMeaningfulSettings(localSettings) ? localDraft : null,
+    conflict: isMeaningfulSettings(localSettings) ? effectiveLocalDraft : null,
   } as const
 }
 
@@ -103,18 +116,28 @@ function createSavedSnapshot(options: UseUserPageStateLoaderOptions) {
 }
 
 export function useUserPageStateLoader(options: UseUserPageStateLoaderOptions) {
-  async function loadState(recoverLocal = true) {
-    const [state, localDraft] = await Promise.all([
-      fetchMyUserPagesState(),
+  async function loadState(recoverLocal = true, refName?: string) {
+    const requestedRef = refName ?? options.activeRef.value
+    const [repo, localDraft] = await Promise.all([
+      fetchMyUserPagesRepo(requestedRef),
       recoverLocal ? options.readLocalDraft() : null,
     ])
-    options.revision.value = state.revision
-    options.loadedDraft.value = state.draft
-    options.loadedPublished.value = state.published
-    options.loadedRollback.value = state.rollback
-    options.rollbackAvailable.value = !!state.rollback
+    options.activeRef.value = repo.activeRef || 'draft'
+    options.activeCommitId.value = repo.activeCommitId
+    options.publishedCommitId.value = repo.publishedCommitId
+    options.refs.value = repo.refs
+    options.loadedDraft.value = repo.activeSettings
+    options.loadedPublished.value = repo.publishedSettings
 
-    const selected = selectInitialSettings(state, localDraft)
+    const selected = selectInitialSettings(
+      {
+        draft: repo.activeSettings,
+        published: repo.publishedSettings,
+        revision: repo.activeCommitId ?? '',
+        refName: repo.activeRef,
+      },
+      recoverLocal ? localDraft : null,
+    )
     options.localDraftConflict.value = selected.conflict
     options.localDraftBaseSnapshot.value = selected.serverBaseSnapshot
     options.settings.value = deepCloneJson(selected.settings)
@@ -129,7 +152,8 @@ export function useUserPageStateLoader(options: UseUserPageStateLoaderOptions) {
       options.localDraftStorage.value = {
         settings: deepCloneJson(selected.settings),
         baseSnapshot: selected.serverBaseSnapshot,
-        baseRevision: state.revision,
+        baseRevision: repo.activeCommitId ?? '',
+        refName: repo.activeRef || 'draft',
         savedAt: Date.now(),
       }
     }

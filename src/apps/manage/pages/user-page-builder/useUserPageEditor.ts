@@ -36,12 +36,13 @@ export function useUserPageEditor() {
   })
   const lifecycle = useUserPageEditorLifecycle({ core, message, accountId, maxConfigBytes: MAX_CONFIG_BYTES })
   const io = useUserPageEditorIO({
+    activeRef: core.activeRef,
     settings: core.settings,
     currentKey: core.currentKey,
     currentPage: core.currentPage,
     currentProject: core.currentProject,
-    loadedRollback: core.loadedRollback,
-    accountId,
+    isDirty: lifecycle.isDirty,
+    saveDraftSilently: () => lifecycle.saveDraftInternal(true),
     accountName: publicRouteId,
     selectedBlockIds: core.selectedBlockIds,
     hoveredBlockId: core.hoveredBlockId,
@@ -49,6 +50,7 @@ export function useUserPageEditor() {
     batchHistory: core.batchHistory,
     clearSelection: core.blocks.clearSelection,
     notifySuccess: message.success,
+    notifyError: message.error,
   })
 
   return {

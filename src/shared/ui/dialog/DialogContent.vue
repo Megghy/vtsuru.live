@@ -12,10 +12,16 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = defineProps<DialogContentProps & { class?: HTMLAttributes['class']; hideClose?: boolean }>()
+const props = defineProps<
+  DialogContentProps & {
+    class?: HTMLAttributes['class']
+    overlayClass?: HTMLAttributes['class']
+    hideClose?: boolean
+  }
+>()
 const emits = defineEmits<DialogContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class', 'hideClose')
+const delegatedProps = reactiveOmit(props, 'class', 'overlayClass', 'hideClose')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 const themeStyle = useThemeScope()
@@ -24,7 +30,12 @@ const themeStyle = useThemeScope()
 <template>
   <DialogPortal>
     <DialogOverlay
-      class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out"
+      :class="
+        cn(
+          'fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
+          props.overlayClass,
+        )
+      "
     />
     <DialogContent
       v-bind="{ ...forwarded, ...$attrs }"

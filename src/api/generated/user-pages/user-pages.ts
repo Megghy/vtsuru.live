@@ -6,48 +6,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type {
-  GetApiUserPagesGetUserParams,
-  ResponseResult,
-  ResponseResultOfMyUserPagesStateResponse,
-  ResponseResultOfSavedUserPagesResponse,
-  ResponseResultOfString,
-  UpdateUserPagesModel,
-} from '../model'
-
-export const getPostApiUserPagesClearDraftUrl = () => {
-  return `/api/user-pages/clear-draft`
-}
-
-/**
- * 认证要求：需要账号完整登录会话（不支持静态 Token）。
- * @summary 清除当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。
- */
-export const postApiUserPagesClearDraft = async (
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  return vtsuruMutator<ResponseResult>(getPostApiUserPagesClearDraftUrl(), {
-    ...options,
-    method: 'POST',
-  })
-}
-
-export const getGetApiUserPagesGetMyUrl = () => {
-  return `/api/user-pages/get-my`
-}
-
-/**
- * 认证要求：需要账号登录。
- * @summary 获取当前用户的草稿、已发布及可回滚版本配置与版本号。
- */
-export const getApiUserPagesGetMy = async (
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfMyUserPagesStateResponse> => {
-  return vtsuruMutator<ResponseResultOfMyUserPagesStateResponse>(getGetApiUserPagesGetMyUrl(), {
-    ...options,
-    method: 'GET',
-  })
-}
+import type { GetApiUserPagesGetUserParams, GetApiUserPagesPreviewParams, ResponseResultOfString } from '../model'
 
 export const getGetApiUserPagesGetUserUrl = (params?: GetApiUserPagesGetUserParams) => {
   const normalizedParams = new URLSearchParams()
@@ -64,7 +23,7 @@ export const getGetApiUserPagesGetUserUrl = (params?: GetApiUserPagesGetUserPara
 }
 
 /**
- * @summary 获取指定用户已发布的展示页配置 JSON（非本人访问会剔除内部块名称）。
+ * @summary 获取已发布的展示页，访客不可见区块名称。
  */
 export const getApiUserPagesGetUser = async (
   params?: GetApiUserPagesGetUserParams,
@@ -76,87 +35,29 @@ export const getApiUserPagesGetUser = async (
   })
 }
 
-export const getPostApiUserPagesPublishUrl = () => {
-  return `/api/user-pages/publish`
-}
+export const getGetApiUserPagesPreviewUrl = (params?: GetApiUserPagesPreviewParams) => {
+  const normalizedParams = new URLSearchParams()
 
-/**
- * 认证要求：需要账号完整登录会话（不支持静态 Token）。
- * @summary 发布当前用户的展示页配置并记录上一版本快照（需携带匹配的 If-Match 版本号）。
- */
-export const postApiUserPagesPublish = async (
-  updateUserPagesModel?: UpdateUserPagesModel,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfSavedUserPagesResponse> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
     }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfSavedUserPagesResponse>(getPostApiUserPagesPublishUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateUserPagesModel),
   })
-}
 
-export const getPostApiUserPagesRollbackUrl = () => {
-  return `/api/user-pages/rollback`
-}
+  const stringifiedParams = normalizedParams.toString()
 
-/**
- * 认证要求：需要账号完整登录会话（不支持静态 Token）。
- * @summary 将展示页回滚至上一已发布版本（需携带匹配的 If-Match 版本号）。
- */
-export const postApiUserPagesRollback = async (
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  return vtsuruMutator<ResponseResult>(getPostApiUserPagesRollbackUrl(), {
-    ...options,
-    method: 'POST',
-  })
-}
-
-export const getPostApiUserPagesSaveDraftUrl = () => {
-  return `/api/user-pages/save-draft`
+  return stringifiedParams.length > 0 ? `/api/user-pages/preview?${stringifiedParams}` : `/api/user-pages/preview`
 }
 
 /**
- * 认证要求：需要账号完整登录会话（不支持静态 Token）。
- * @summary 保存当前用户的展示页草稿（需携带匹配的 If-Match 版本号）。
+ * @summary 预览指定用户的分支或提交。
  */
-export const postApiUserPagesSaveDraft = async (
-  updateUserPagesModel?: UpdateUserPagesModel,
+export const getApiUserPagesPreview = async (
+  params?: GetApiUserPagesPreviewParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfSavedUserPagesResponse> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResultOfSavedUserPagesResponse>(getPostApiUserPagesSaveDraftUrl(), {
+): Promise<ResponseResultOfString> => {
+  return vtsuruMutator<ResponseResultOfString>(getGetApiUserPagesPreviewUrl(params), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateUserPagesModel),
+    method: 'GET',
   })
 }

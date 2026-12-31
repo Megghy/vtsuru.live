@@ -11,7 +11,7 @@ export function customHtmlSandboxLibsPlugin(): Plugin {
     const result = await build({
       absWorkingDir: process.cwd(),
       stdin: {
-        contents: `import * as VueUse from '@vueuse/core'\nimport dayjs from 'dayjs'\nglobalThis.VueUse = VueUse\nglobalThis.dayjs = dayjs\n`,
+        contents: `import * as VueUse from '@vueuse/core'\nimport dayjs from 'dayjs'\nimport * as LucideVue from 'lucide-vue-next'\nglobalThis.VueUse = VueUse\nglobalThis.dayjs = dayjs\nglobalThis.LucideVue = LucideVue\n`,
         resolveDir: process.cwd(),
         sourcefile: 'custom-html-sandbox-libs.js',
       },

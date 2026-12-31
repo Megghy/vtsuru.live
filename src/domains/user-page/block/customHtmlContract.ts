@@ -2,15 +2,20 @@ import type { APIFileModel } from '@/api/generated/model'
 
 export const CUSTOM_VUE_MAX_BYTES = 512 * 1024
 export const GLOBAL_CUSTOM_CSS_MAX_BYTES = 64 * 1024
+export const PAGE_CUSTOM_CSS_MAX_BYTES = 32 * 1024
 export const CUSTOM_HTML_MAX_ASSETS = 100
 export const CUSTOM_HTML_MIN_HEIGHT = 80
 export const CUSTOM_HTML_MAX_HEIGHT = 10000
 export const CUSTOM_HTML_MIN_AUTO_HEIGHT = 160
 export const CUSTOM_HTML_ASSET_KEY_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+export const BLOCK_CUSTOM_CLASS_MAX_LENGTH = 100
+export const BLOCK_CUSTOM_CLASS_MAX_COUNT = 5
+export const BLOCK_CUSTOM_CLASS_TOKEN_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/
 export const CUSTOM_HTML_ALLOWED_IMPORTS = {
   vue: 'Vue',
   dayjs: 'dayjs',
   '@vueuse/core': 'VueUse',
+  'lucide-vue-next': 'LucideVue',
 } as const
 
 export interface CustomHtmlAsset {
@@ -89,24 +94,47 @@ function boundedInteger(value: unknown, fallback: number, min: number, max: numb
   return Number.isInteger(value) ? Math.min(max, Math.max(min, Number(value))) : fallback
 }
 
+export function normalizeCustomAssets(value: unknown): CustomHtmlAsset[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    const asset = asObject(item)
+    const file = asObject(asset?.file)
+    if (
+      !asset ||
+      typeof asset.key !== 'string' ||
+      !CUSTOM_HTML_ASSET_KEY_PATTERN.test(asset.key) ||
+      !file ||
+      typeof file.id !== 'number' ||
+      typeof file.path !== 'string'
+    )
+      return []
+    return [{ key: asset.key, file: file as unknown as APIFileModel }]
+  })
+}
+
+export function validateBlockCustomClass(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (trimmed.length > BLOCK_CUSTOM_CLASS_MAX_LENGTH)
+    return `customClass 不能超过 ${BLOCK_CUSTOM_CLASS_MAX_LENGTH} 字符`
+  const tokens = trimmed.split(/\s+/)
+  if (tokens.length > BLOCK_CUSTOM_CLASS_MAX_COUNT)
+    return `customClass 最多包含 ${BLOCK_CUSTOM_CLASS_MAX_COUNT} 个类名`
+  const invalid = tokens.find((token) => !BLOCK_CUSTOM_CLASS_TOKEN_PATTERN.test(token))
+  if (invalid) return `customClass 包含不合法类名：${invalid}`
+  return null
+}
+
+export function parseBlockCustomClasses(value: unknown): string[] {
+  if (typeof value !== 'string') return []
+  const trimmed = value.trim()
+  if (!trimmed || validateBlockCustomClass(trimmed)) return []
+  return trimmed.split(/\s+/)
+}
+
 export function normalizeCustomHtmlProps(value: unknown): CustomHtmlProps {
   const source = asObject(value) ?? {}
-  const assets = Array.isArray(source.assets)
-    ? source.assets.flatMap((item) => {
-        const asset = asObject(item)
-        const file = asObject(asset?.file)
-        if (
-          !asset ||
-          typeof asset.key !== 'string' ||
-          !CUSTOM_HTML_ASSET_KEY_PATTERN.test(asset.key) ||
-          !file ||
-          typeof file.id !== 'number' ||
-          typeof file.path !== 'string'
-        )
-          return []
-        return [{ key: asset.key, file: file as unknown as APIFileModel }]
-      })
-    : []
+  const assets = normalizeCustomAssets(source.assets)
 
   return {
     source: typeof source.source === 'string' ? source.source : '',

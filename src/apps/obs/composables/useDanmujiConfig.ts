@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { DownloadConfig, GetConfigHash, useAccount } from '@/api/account'
+import { useAccount } from '@/api/account'
+import { fetchPublicObsWidget } from '@/domains/obs-widgets/api'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { normalizeDanmujiConfig, type DanmujiConfig } from '@/shared/danmujiConfig'
 import { normalizeDanmujiStyle } from '@/shared/danmujiStyle'
@@ -50,7 +51,9 @@ const ALL_QUERY_KEYS = [
 export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConfig }) {
   const account = useAccount()
   const idFromQuery = useRouteQueryParam('id')
+  const previewTokenFromQuery = useRouteQueryParam('previewToken')
   const cloud = ref(normalizeDanmujiConfig())
+  const cloudCustomCss = ref('')
   const query = Object.fromEntries(ALL_QUERY_KEYS.map((key) => [key, useRouteQueryParam(key)]))
 
   const effectiveUid = computed(() => {
@@ -58,12 +61,13 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
     if (queryUid) return Number(queryUid)
     return account.value?.id && account.value.id > 0 ? account.value.id : 0
   })
+  const previewToken = computed(() => firstQueryValue(previewTokenFromQuery.value).trim())
 
   const bus = getRealtimeBus()
   const realtimeStatus = bus.getStatus()
 
   const danmujiTopic = computed(() => {
-    if (props.preview || !effectiveUid.value || !realtimeStatus.value.connected) return ''
+    if (props.preview || previewToken.value || !effectiveUid.value || !realtimeStatus.value.connected) return ''
     return `obs:display:danmuji:${effectiveUid.value}`
   })
 
@@ -71,13 +75,13 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
     const { on: onDanmujiEvent } = useRealtimeTopic(danmujiTopic)
     onDanmujiEvent('ConfigChanged', () => {
       if (props.preview) return
-      hash = undefined
+      lastCommitId = undefined
       void refresh(true)
     })
 
     watch(bus.getReconnectedCount(), () => {
       if (props.preview || disposed) return
-      hash = undefined
+      lastCommitId = undefined
       void refresh(true)
     })
 
@@ -109,10 +113,16 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
         overrides[key] = Number(raw)
       }
     }
-    return { ...base, style: normalizeDanmujiStyle({ ...base.style, ...overrides }) }
+    const mergedStyle = normalizeDanmujiStyle({
+      ...base.style,
+      ...overrides,
+      ...(!props.config ? { customCss: cloudCustomCss.value || base.style.customCss } : {}),
+    })
+    return { ...base, style: mergedStyle }
   })
 
-  let hash: string | null | undefined
+  let lastCommitId: string | null | undefined
+  let fetchSeq = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
 
@@ -127,18 +137,23 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
   }
 
   async function refresh(force = false, propagateError = false) {
+    const seq = ++fetchSeq
     try {
-      const nextHash = await GetConfigHash('danmuji-config')
-      // GetConfigHash 失败时返回 null，已同步过有效哈希时避免把失败误判为配置变更并触发重复下载
-      if (!force && nextHash === null && hash !== undefined) {
-        return
-      }
-      if (force || nextHash !== hash) {
-        const result = await DownloadConfig<unknown>('danmuji-config')
-        if (result.status === 'success') cloud.value = normalizeDanmujiConfig(result.data)
-        else if (result.status === 'notfound') cloud.value = normalizeDanmujiConfig()
-        else throw new Error(result.msg || '读取弹幕机配置失败')
-        hash = nextHash
+      const uid = effectiveUid.value
+      const token = previewToken.value
+      if (uid <= 0) return
+      const snapshot = await fetchPublicObsWidget<unknown>(uid, 'danmuji', token || undefined)
+      if (disposed || seq !== fetchSeq) return
+      if (!snapshot) {
+        if (force || lastCommitId !== null) {
+          cloud.value = normalizeDanmujiConfig()
+          cloudCustomCss.value = ''
+          lastCommitId = null
+        }
+      } else if (force || snapshot.commitId !== lastCommitId || Boolean(token)) {
+        cloud.value = normalizeDanmujiConfig(snapshot.config)
+        cloudCustomCss.value = snapshot.customCss
+        lastCommitId = snapshot.commitId
       }
     } catch (error) {
       if (propagateError) {
@@ -146,9 +161,17 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
       }
       console.error('[useDanmujiConfig] 刷新配置失败:', error)
     } finally {
-      scheduleNext()
+      if (!disposed && seq === fetchSeq) scheduleNext()
     }
   }
+
+  watch([effectiveUid, previewToken], () => {
+    if (!props.preview) {
+      fetchSeq++
+      lastCommitId = undefined
+      void refresh(true)
+    }
+  })
 
   onMounted(() => {
     if (!props.preview) return refresh(false, true)

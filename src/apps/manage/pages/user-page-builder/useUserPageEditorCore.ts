@@ -2,6 +2,7 @@ import { useRefHistory } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
+import type { UserPageRefDto } from '@/domains/user-page/api'
 import type { BlockPageProject } from '@/domains/user-page/block/schema'
 import type { ContribPageRef, UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
@@ -44,10 +45,12 @@ function createCoreState() {
     loadStatus: ref<'loading' | 'ready' | 'error'>('loading'),
     isSaving: ref(false),
     error: ref<string | null>(null),
-    rollbackAvailable: ref(false),
+    activeRef: ref('draft'),
+    activeCommitId: ref<string | null>(null),
+    publishedCommitId: ref<string | null>(null),
+    refs: ref<UserPageRefDto[]>([]),
     loadedDraft: ref<UserPagesSettings | null>(null),
     loadedPublished: ref<UserPagesSettings | null>(null),
-    loadedRollback: ref<UserPagesSettings | null>(null),
     loadedFrom: ref<'draft' | 'published' | 'default'>('default'),
     isDirty: ref(false),
     lastSavedAt: ref<number | null>(null),
@@ -107,7 +110,8 @@ export function useUserPageEditorCore(options: UseUserPageEditorCoreOptions) {
     state.currentPage.value.mode === 'contrib' ? (state.currentPage.value.contrib ?? null) : null,
   )
   const loadedFromLabel = computed(() => {
-    if (state.loadedFrom.value === 'draft') return '草稿'
+    if (state.activeRef.value !== 'draft') return `分支 ${state.activeRef.value}`
+    if (state.loadedFrom.value === 'draft') return '草稿分支'
     if (state.loadedFrom.value === 'published') return '已发布'
     return '默认配置'
   })
@@ -168,7 +172,10 @@ function createCoreResult(
     loadStatus: state.loadStatus,
     isSaving: state.isSaving,
     error: state.error,
-    rollbackAvailable: state.rollbackAvailable,
+    activeRef: state.activeRef,
+    activeCommitId: state.activeCommitId,
+    publishedCommitId: state.publishedCommitId,
+    refs: state.refs,
     settings: state.settings,
     currentKey: state.currentKey,
     currentLabel: features.currentLabel,

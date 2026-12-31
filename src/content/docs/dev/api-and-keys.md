@@ -14,7 +14,7 @@ tags:
   - 实时推送
 manageRoute: manage-apiKeys
 manageLabel: 管理 API 与实时推送
-updatedAt: '2026-12-30'
+updatedAt: '2026-12-31'
 ---
 
 外部脚本、Bot、OBS 联动工具或 AI Agent 可通过个人开放接口读写直播间业务数据，或通过原生 WebSocket 与 Webhook 实时接收弹幕、礼物、醒目留言、大航海与开下播事件。
@@ -105,7 +105,7 @@ curl -H "X-API-Key: vts_your_api_key" \
 | `/queues` / `status` / `finish-and-next` / `next-batch` / `pin` / `delete` / `deactivate` / `reorder` / `replace` / `item` | `POST` | `write:queue` | 加队、推进批次、替换成员、改状态、置顶、排序、编辑与清空队列 |
 | `/votes/active` / `history` / `config` | `GET` | `read:vote` | 查询当前弹幕投票、历史记录与投票配置 |
 | `/votes` / `extend` / `end` / `pause` / `resume` / `config` / `options/remove` / `options/merge` / `tiebreak/draw` / `tiebreak/overtime` / `cast` | `POST` | `write:vote` | 发起、延长、暂停、恢复、结束投票，处理选项与平票，或提交投票事件 |
-| `/lottery/live/users` | `GET` / `POST` | `read:lottery` / `write:lottery` | 读取或更新直播间抽奖名单并同步至 OBS 挂件 |
+| `/lottery/live/users` | `GET` / `POST` | `read:lottery` / `write:lottery` | 读取或更新直播间抽奖名单并同步至 OBS 组件 |
 
 ### 歌单、日程、提问箱与视频征集
 
@@ -142,6 +142,22 @@ curl -H "X-API-Key: vts_your_api_key" \
 | `/tts/synthesize` | `POST` | `write:tts` | 合成播报语音并返回音频二进制流 |
 | `/webhooks` / `deliveries` / `/ws/sessions` | `GET` | `read:webhook` | 查询 Webhook 端点配置、投递记录与当前在线 WebSocket 会话 |
 | `/webhooks` / `update` / `toggle` / `delete` / `ping` / `/ws/sessions/kick` | `POST` | `write:webhook` | 增改停删 Webhook 端点、发起连通测试或断开在线 WebSocket 会话 |
+
+### 创作与样式仓库（`/api/open/v1/studio/*`）
+
+主页装修（`user_page/default`）、OBS 场景项目（`obs_scene/{projectId}`）与 OBS 组件外观（`obs_widgets/default`，涵盖弹幕机、提问箱展示页及点歌/歌词/排队/抽奖/投票组件）共用同一套分支版本仓库。所有仓库的 `published` 分支均受保护，API Key 仅可操作工作分支与生成预览链接，不能直接发布上线。
+
+| 相对路径（基于 `/api/open/v1`） | 方法 | 所需权限 | 用途 |
+| --- | --- | --- | --- |
+| `/studio/repos` | `GET` | `read:studio` | 列出当前账号下可编辑的创作仓库 |
+| `/studio/{repoType}/{repoKey}` / `refs` / `commits` / `tree` / `diff` | `GET` | `read:studio` | 读取分支与已发布状态、分支列表、提交历史、虚拟文件树与文件级差异 |
+| `/studio/{repoType}/{repoKey}/refs` / `refs/{name}` | `POST` / `DELETE` | `write:studio_draft` | 从已有分支或提交新建工作分支，或删除非受保护分支 |
+| `/studio/{repoType}/{repoKey}/commits` | `POST` | `write:studio_draft` | 向非 `published` 分支提交完整配置或增量文件改动（已有分支须携带 `If-Match`） |
+| `/studio/{repoType}/{repoKey}/validate` | `POST` | `read:studio` 或 `write:studio_draft` | 校验配置或文件改动，不写入数据 |
+| `/studio/{repoType}/{repoKey}/preview-token` | `POST` | `read:studio` 或 `write:studio_draft` | 签发分支或指定提交的短效预览链接（`?previewToken=...`，有效 60–3600 秒） |
+| `/studio/assets` / `/studio/assets/upload` | `GET` / `POST` | `read:studio` / `write:studio_draft` | 分页列出或批量上传图片/音频素材（单次最多 20 个） |
+
+外部开发工具或 AI Agent 可配合 `@vtsuru/studio`（`vtsuru-studio` CLI 与 stdio MCP 服务）拉取三类仓库的虚拟文件树（如 `global.css`、`pages/*.css`、`pages/*.vue`、`scenes/*.json`、`widgets/<mod>/custom.css`、`widgets/<mod>/template.vue`）、在本地执行与服务端一致的 CSS / Vue 校验、增量提交到独立分支并生成 `?previewToken=` 预览链接。预览页面暴露 `window.__VTSURU_PAGE_DEBUG__.inspect()` 与 `window.__VTSURU_WIDGET_DEBUG__.inspect()` 供自动化浏览器检查样式错误与布局溢出，审核通过后由主播在后台一键发布。
 
 ## 原生 WebSocket 实时事件流
 
@@ -347,7 +363,7 @@ WebSocket 事件帧与 Webhook 投递共享同一事件结构：
 
 ## 公开只读接口、SignalR 与事件上报
 
-- **公开只读接口（匿名访问）**：接收 `id` 的公开接口均支持数字站内 ID、用户名与主页短链别名；若主播关闭对应功能，返回未开放状态或业务码 `403`。包括用户信息（`/api/user/info`、`/api/user/basic/{id}`）、主页（`/api/user-index/get`）、歌单（`/api/song-list/get`）、日程与预约（`/api/schedule/get`、`/api/schedule/bili-reserve`）、视频征集（`/api/video-collect/get-active`）、在售积分商品（`/api/point/get-goods`）、签到榜（`/api/checkin/ranking`）、公开统计（`/api/public-stats/overview|guards|rankings|channel-profile`，服务端缓存 60 秒）以及 OBS 组件状态与立绘素材（`/api/obs-store/sync/get-state`、`/api/obs-store/pngtuber/assets/{userId}/{assetId}`）。
+- **公开只读接口（匿名访问）**：接收 `id` 的公开接口均支持数字站内 ID、用户名与主页短链别名；若主播关闭对应功能，返回未开放状态或业务码 `403`。包括用户信息（`/api/user/info`、`/api/user/basic/{id}`）、主页配置与预览（`/api/user-pages/public`、`/api/user-index/get`）、歌单（`/api/song-list/get`）、日程与预约（`/api/schedule/get`、`/api/schedule/bili-reserve`）、视频征集（`/api/video-collect/get-active`）、在售积分商品（`/api/point/get-goods`）、签到榜（`/api/checkin/ranking`）、公开统计（`/api/public-stats/overview|guards|rankings|channel-profile`，服务端缓存 60 秒）、OBS 组件公开外观（`/api/obs-widgets/public`）以及 OBS 组件状态与立绘素材（`/api/obs-store/sync/get-state`、`/api/obs-store/pngtuber/assets/{userId}/{assetId}`）。
 - **SignalR 实时网关（`/hub/realtime`）**：地址 `https://api.vtsuru.suki.club/hub/realtime`，面向 OBS 组件同步、PNGTuber 联动房间及站内实时订阅。
 - **事件上报（`POST /api/event/update-v3`）**：供采集器上传直播间事件（单次最多 200 条），需登录态、邮箱验证与 B 站主播认证，同一账号同时仅允许一个在线采集器。
 

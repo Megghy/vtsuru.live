@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { Monitor, Moon, Smartphone, Sun } from 'lucide-vue-next'
+import { Monitor, Moon, Smartphone, Sun, Terminal, Trash2 } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
 import CustomHtmlBlock from '@/domains/user-page/block/blocks/layout/CustomHtmlBlock.vue'
-import type { CustomHtmlProps } from '@/domains/user-page/block/customHtmlContract'
+import type { CustomHtmlAsset, CustomHtmlProps } from '@/domains/user-page/block/customHtmlContract'
 import type { CustomHtmlTheme } from '@/domains/user-page/block/customHtmlRuntime'
+import type { SandboxConsoleEntry } from '@/domains/user-page/runtime/customHtmlBridge'
+import type { ScopedCustomCssPart } from '@/domains/user-page/runtime/customCss'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -21,7 +25,8 @@ const props = defineProps<{
   userInfo?: ResponseUserInfo
   pageMode: 'block' | 'custom'
   pageSlug?: string | null
-  customCss?: string
+  customCss?: ScopedCustomCssPart[] | string
+  customCssAssets?: CustomHtmlAsset[]
 }>()
 
 const livePreview = defineModel<boolean>('livePreview', { required: true })
@@ -32,7 +37,31 @@ const emit = defineEmits<{
   refresh: []
 }>()
 
-useScopedCustomCssPreview('.custom-html-modal-preview-scope', () => props.customCss ?? '')
+const consoleOpen = ref(false)
+const consoleEntries = ref<SandboxConsoleEntry[]>([])
+const errorCount = computed(() => consoleEntries.value.filter((item) => item.level === 'error').length)
+
+useScopedCustomCssPreview(
+  '.custom-html-modal-preview-scope',
+  () => props.customCss ?? '',
+  () => props.customCssAssets,
+)
+
+watch(
+  () => props.previewProps.source,
+  () => {
+    consoleEntries.value = []
+  },
+)
+
+function pushConsole(entry: SandboxConsoleEntry) {
+  consoleEntries.value = [...consoleEntries.value.slice(-49), entry]
+  if (entry.level === 'error') consoleOpen.value = true
+}
+
+function pushRuntimeError(message: string) {
+  pushConsole({ level: 'error', message, at: Date.now() })
+}
 
 function handleDeviceChange(value: unknown) {
   if (value === 'desktop' || value === 'mobile') previewDevice.value = value
@@ -78,12 +107,27 @@ function handleDeviceChange(value: unknown) {
             <Smartphone class="size-3.5" />
           </ToggleGroupItem>
         </ToggleGroup>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          :aria-label="previewDark ? '切换亮色预览' : '切换暗色预览'"
-          @click="previewDark = !previewDark"
-        >
+          <Button
+            size="icon-xs"
+            :variant="consoleOpen ? 'secondary' : 'ghost'"
+            aria-label="切换沙盒控制台"
+            @click="consoleOpen = !consoleOpen"
+          >
+            <Terminal class="size-3.5" />
+          </Button>
+          <Badge
+            v-if="errorCount"
+            variant="destructive"
+            size="xs"
+          >
+            {{ errorCount }}
+          </Badge>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            :aria-label="previewDark ? '切换亮色预览' : '切换暗色预览'"
+            @click="previewDark = !previewDark"
+          >
           <Sun
             v-if="previewDark"
             class="size-4"
@@ -114,7 +158,48 @@ function handleDeviceChange(value: unknown) {
             :user-info="userInfo"
             :page-mode="pageMode"
             :page-slug="pageSlug"
+            enable-console
+            @console="pushConsole"
+            @error="pushRuntimeError"
           />
+        </div>
+      </div>
+    </div>
+    <div
+      v-if="consoleOpen"
+      class="border-t bg-card shrink-0 flex flex-col max-h-44"
+    >
+      <div class="flex items-center justify-between px-3 py-1.5 border-b text-xs">
+        <span class="font-medium text-foreground">沙盒控制台 ({{ consoleEntries.length }})</span>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="清空控制台"
+          :disabled="!consoleEntries.length"
+          @click="consoleEntries = []"
+        >
+          <Trash2 class="size-3.5" />
+        </Button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto px-3 py-1.5 font-mono text-[11px] space-y-1">
+        <div
+          v-if="!consoleEntries.length"
+          class="text-muted-foreground py-2"
+        >
+          暂无输出
+        </div>
+        <div
+          v-for="(entry, index) in consoleEntries"
+          :key="`${entry.at}-${index}`"
+          class="flex items-start gap-2 break-all"
+          :class="{
+            'text-destructive': entry.level === 'error',
+            'text-amber-600 dark:text-amber-400': entry.level === 'warn',
+            'text-foreground': entry.level === 'log' || entry.level === 'info',
+          }"
+        >
+          <span class="uppercase opacity-70 shrink-0">[{{ entry.level }}]</span>
+          <span>{{ entry.message }}</span>
         </div>
       </div>
     </div>

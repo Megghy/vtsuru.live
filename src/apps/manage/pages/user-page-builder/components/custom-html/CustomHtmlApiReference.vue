@@ -51,6 +51,8 @@ async function copySnippet(snippet: string) {
         <code class="font-mono text-foreground">'dayjs'</code>
         、
         <code class="font-mono text-foreground">'@vueuse/core'</code>
+        、
+        <code class="font-mono text-foreground">'lucide-vue-next'</code>
         ；网络类 API 不可用。点击方法插入到光标处。
       </p>
 
