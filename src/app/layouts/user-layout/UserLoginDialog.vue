@@ -17,14 +17,15 @@ const emit = defineEmits<{ openAudience: [] }>()
       </DialogHeader>
       <div class="flex flex-col gap-3 py-2">
         <Alert
+          v-if="isAudienceAuthed"
           size="sm"
           class="bg-primary/5 border-primary/20"
         >
           <AlertDescription>
-            <div class="text-center text-xs">查看积分、订单、提问、投稿与点播记录，发送一条B站弹幕即可登录。</div>
+            <div class="text-center text-xs">当前已通过B站弹幕登录，可直接进入观众用户中心。</div>
             <div class="flex justify-center mt-2">
               <Button @click="emit('openAudience')">
-                {{ isAudienceAuthed ? '进入用户中心' : 'B站弹幕登录' }}
+                进入用户中心
               </Button>
             </div>
           </AlertDescription>
@@ -32,6 +33,7 @@ const emit = defineEmits<{ openAudience: [] }>()
 
         <RegisterAndLogin
           closable
+          :show-bili-login="!isAudienceAuthed"
           @close="open = false"
         />
       </div>

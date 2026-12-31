@@ -44,10 +44,12 @@ const props = withDefaults(
   defineProps<{
     closable?: boolean
     initialTab?: 'login' | 'register'
+    showBiliLogin?: boolean
   }>(),
   {
     closable: false,
     initialTab: 'login',
+    showBiliLogin: true,
   },
 )
 
@@ -520,6 +522,35 @@ onUnmounted(() => {
       v-else
       class="pt-3 space-y-3"
     >
+      <div
+        v-if="props.showBiliLogin"
+        class="space-y-2.5"
+      >
+        <div class="space-y-1.5">
+          <Button
+            variant="outline"
+            size="default"
+            class="w-full gap-2 border-[#fb7299]/45 bg-[#fb7299]/10 text-foreground font-semibold hover:border-[#fb7299]/70 hover:bg-[#fb7299]/16"
+            @click="goBiliOneClickLogin"
+          >
+            <BilibiliIcon class="size-4 text-[#fb7299]" />
+            Bilibili 弹幕一键登录
+          </Button>
+          <p class="m-0 text-center text-[11px] text-muted-foreground leading-relaxed">
+            无需注册本站账号，观众与已绑定主播均可直接登录
+          </p>
+        </div>
+
+        <div class="relative py-0.5">
+          <div class="absolute inset-0 flex items-center">
+            <span class="w-full border-t border-border/70" />
+          </div>
+          <div class="relative flex justify-center text-[11px]">
+            <span class="bg-popover px-2 text-muted-foreground">或使用本站账号</span>
+          </div>
+        </div>
+      </div>
+
       <!-- 提示反馈行 -->
       <div
         class="p-2.5 rounded-lg border flex items-center gap-2 text-xs"
@@ -612,24 +643,6 @@ onUnmounted(() => {
               </Button>
             </div>
           </div>
-
-          <div class="relative py-1">
-            <div class="absolute inset-0 flex items-center">
-              <span class="w-full border-t border-border/70" />
-            </div>
-            <div class="relative flex justify-center text-[11px]">
-              <span class="bg-popover px-2 text-muted-foreground">或免密快捷登录</span>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            class="w-full gap-2"
-            @click="goBiliOneClickLogin"
-          >
-            <BilibiliIcon class="size-4 text-[#fb7299]" />
-            Bilibili 弹幕一键登录
-          </Button>
         </TabsContent>
 
         <!-- 注册面板 -->
@@ -697,10 +710,15 @@ onUnmounted(() => {
           class="pt-3 space-y-3"
         >
           <p class="text-xs text-muted-foreground leading-relaxed m-0">
-            已关联B站的账号，可直接通过弹幕登录后在账号设置中重设密码。
+            {{
+              props.showBiliLogin
+                ? '已关联B站的账号，可直接通过上方弹幕登录后在账号设置中重设密码。'
+                : '已关联B站的账号，可直接通过弹幕登录后在账号设置中重设密码。'
+            }}
           </p>
 
           <Button
+            v-if="!props.showBiliLogin"
             variant="outline"
             class="w-full gap-2"
             @click="goBiliOneClickLogin"

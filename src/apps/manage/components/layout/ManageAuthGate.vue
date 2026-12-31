@@ -125,7 +125,10 @@ async function handleEnterDemo() {
         v-if="!isUserWorkspace || showSiteLogin"
         class="min-w-0 p-5 box-border border border-border rounded-lg bg-[color-mix(in_srgb,var(--popover)_94%,transparent)] shadow-[0_18px_52px_color-mix(in_srgb,var(--foreground)_10%,transparent)] backdrop-blur-md"
       >
-        <RegisterAndLogin :initial-tab="initialAuthTab" />
+        <RegisterAndLogin
+          :initial-tab="initialAuthTab"
+          :show-bili-login="!isUserWorkspace"
+        />
       </div>
 
       <Alert
@@ -146,25 +149,6 @@ async function handleEnterDemo() {
               @click="handleEnterDemo"
             >
               {{ enteringDemo ? '正在进入体验模式...' : '免注册体验后台' }}
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-
-      <Alert
-        v-if="!isUserWorkspace"
-        class="bg-muted/30 border-border"
-      >
-        <AlertTitle>不是主播？</AlertTitle>
-        <AlertDescription class="text-muted-foreground mt-1 space-y-2">
-          <p>查积分、订单、提问箱和投稿记录，用B站发一条弹幕即可一键登录。</p>
-          <div>
-            <Button
-              size="xs"
-              variant="outline"
-              @click="router.push(buildBiliAuthRoute('/manage/user/points'))"
-            >
-              B站弹幕一键登录
             </Button>
           </div>
         </AlertDescription>
